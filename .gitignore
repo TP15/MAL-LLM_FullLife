@@ -227,3 +227,10 @@ logs/
 .env.*
 !.env.example
 eval/regression/.data/
+
+# web UI (frontend/): the Python rule "lib/" above must not hide frontend/src/lib
+!frontend/src/lib/
+frontend/node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/

@@ -1,0 +1,49 @@
+import type { ArtifactKind, LCO, StageArtifact, StageId } from "@/lib/types";
+
+export const PRIMARY_KIND: Record<StageId, ArtifactKind> = { dsl: "mal_source", instance: "instance_model", simulation: "sim_config" };
+
+export const STAGE_TEXT: Record<StageId, { generate: string; inputLabel?: string; placeholder?: string; refinePlaceholder: string }> = {
+  dsl: {
+    generate: "Generate language",
+    refinePlaceholder: "Ask the copilot to change something, e.g. “add a Router asset that firewalls the network”…",
+  },
+  instance: {
+    generate: "Generate instance model",
+    inputLabel: "System description",
+    placeholder: "Describe the concrete system: hosts, networks, users, credentials, data – and which defenses are in place…",
+    refinePlaceholder: "Ask the copilot to change something, e.g. “the database server also belongs to the DMZ”…",
+  },
+  simulation: {
+    generate: "Generate simulation config",
+    inputLabel: "Analysis intent",
+    placeholder: "e.g. Internet attacker with access to the DMZ – which paths reach the database, and what changes if MFA is enabled?",
+    refinePlaceholder: "Ask the copilot to change something, e.g. “add a variant with the database server patched”…",
+  },
+};
+
+export function versions(lco: LCO, stage: StageId, kind: ArtifactKind = PRIMARY_KIND[stage]): StageArtifact[] {
+  return lco.artifacts.filter((a) => a.stage === stage && a.kind === kind).sort((a, b) => b.version - a.version);
+}
+
+export function latestPrimary(lco: LCO, stage: StageId): StageArtifact | undefined {
+  return versions(lco, stage)[0];
+}
+
+/** Locally remembered instructions per artifact (the LCO stores decisions, not chat turns). */
+const KEY = "mal-copilot-turns";
+export function rememberTurn(runId: string, artifactId: string, text: string): void {
+  try {
+    const all = JSON.parse(sessionStorage.getItem(KEY) ?? "{}") as Record<string, string>;
+    all[`${runId}:${artifactId}`] = text;
+    sessionStorage.setItem(KEY, JSON.stringify(all));
+  } catch {
+    /* storage unavailable */
+  }
+}
+export function recalledTurn(runId: string, artifactId: string): string | undefined {
+  try {
+    return (JSON.parse(sessionStorage.getItem(KEY) ?? "{}") as Record<string, string>)[`${runId}:${artifactId}`];
+  } catch {
+    return undefined;
+  }
+}

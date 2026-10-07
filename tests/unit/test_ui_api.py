@@ -253,3 +253,14 @@ def test_frontend_is_served_with_spa_fallback(tmp_path: Path, monkeypatch: pytes
         assert client.get("/health").json()["status"] == "ok"
     finally:
         get_settings.cache_clear()
+
+
+def test_gate_explains_why_an_overridden_stage_cannot_be_approved(client: TestClient) -> None:
+    run_id = through_stage_2(client)
+    gate = client.get(f"/v1/runs/{run_id}/gates/instance").json()
+    body = {"actor": "supervisor", "decision_ids": gate["active_decision_ids"][:1], "reason": "wrong mapping"}
+    assert client.post(f"/v1/runs/{run_id}/gates/instance/override", json=body).status_code == 200
+    gate = client.get(f"/v1/runs/{run_id}/gates/instance").json()
+    ready = next(c for c in gate["conditions"] if c["id"] == "ready")
+    assert not gate["can_approve"] and ready["status"] == "fail" and "new version" in ready["reason"]
+    assert client.get(f"/v1/runs/{run_id}/gates/simulation").json()["status"] == "not_started"

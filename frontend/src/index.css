@@ -1,0 +1,103 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Look and feel of the original MAL-LLM frontend (dark only), extended by status colours (UI spec §3). */
+@layer base {
+  :root {
+    --background: 0 0% 7%;
+    --foreground: 0 0% 95%;
+    --card: 0 0% 10%;
+    --card-foreground: 0 0% 95%;
+    --popover: 0 0% 10%;
+    --popover-foreground: 0 0% 95%;
+    --primary: 142 70% 45%;
+    --primary-foreground: 0 0% 5%;
+    --secondary: 0 0% 14%;
+    --secondary-foreground: 0 0% 95%;
+    --muted: 0 0% 14%;
+    --muted-foreground: 0 0% 55%;
+    --accent: 142 50% 35%;
+    --accent-foreground: 0 0% 95%;
+    --destructive: 0 62% 50%;
+    --destructive-foreground: 0 0% 95%;
+    --border: 0 0% 18%;
+    --input: 0 0% 14%;
+    --ring: 142 70% 45%;
+    --radius: 0.75rem;
+    --surface-elevated: 0 0% 12%;
+    --surface-hover: 0 0% 16%;
+    --text-dim: 0 0% 45%;
+
+    /* status colours: never used alone - every chip also carries an icon and a word */
+    --ok: 142 70% 45%;
+    --warn: 38 92% 55%;
+    --error: 0 72% 58%;
+    --info: 210 90% 62%;
+    --stale: 265 70% 68%;
+    --locked: 0 0% 45%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+  code,
+  pre,
+  .font-mono {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+  }
+}
+
+@layer components {
+  .glass-card {
+    @apply bg-card/80 backdrop-blur-xl border border-border/50 rounded-xl;
+  }
+  .glass-input {
+    @apply bg-input border border-border/50 rounded-lg transition-all duration-200;
+    @apply focus:border-primary/50 focus:ring-2 focus:ring-primary/20;
+  }
+  .glow-button {
+    @apply relative overflow-hidden transition-all duration-300 hover:shadow-[0_0_30px_rgba(34,197,94,0.3)];
+  }
+  .upload-zone {
+    @apply border-2 border-dashed border-border/50 rounded-xl transition-all duration-200;
+  }
+  .upload-zone:hover {
+    @apply border-primary/50;
+    background-color: hsl(var(--surface-elevated) / 0.5);
+  }
+  .upload-zone-active {
+    @apply border-primary bg-primary/5;
+  }
+  .fade-in {
+    animation: fadeIn 0.3s ease-out;
+  }
+  .pulse-glow {
+    animation: pulseGlow 2s ease-in-out infinite;
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes pulseGlow {
+  0%, 100% { box-shadow: 0 0 20px rgba(34, 197, 94, 0.2); }
+  50% { box-shadow: 0 0 40px rgba(34, 197, 94, 0.4); }
+}
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: hsl(var(--background)); }
+::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: hsl(var(--muted-foreground)); }
+
+/* CodeMirror inside the dark theme */
+.cm-editor { font-size: 12.5px; }
+.cm-editor .cm-gutters { background: hsl(var(--card)); border-right: 1px solid hsl(var(--border)); }

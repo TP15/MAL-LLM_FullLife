@@ -336,17 +336,17 @@ enough for the MVP; WP6 replaces this with `run_id` + polling/SSE.
 - [x] **UI-M0 Backend API for the UI** (added during implementation). Endpoints of §9 that did not exist,
   per-request LLM selection via the headers of §10 (D-029), `{code, message, details}` errors, optional run
   name (D-031), serving the built UI from the API container (D-030). *Tests:* `tests/unit/test_ui_api.py`.
-- [ ] **UI-M1 Shell.** Routes, header with run selector, stepper, two-column workspace, context-panel toggle,
+- [x] **UI-M1 Shell.** Routes, header with run selector, stepper, two-column workspace, context-panel toggle,
   status tokens. `/classic` keeps the current page working.
-- [ ] **UI-M2 Models & keys.** Settings dialog with three providers, migration of the existing Gemini key,
+- [x] **UI-M2 Models & keys.** Settings dialog with three providers, migration of the existing Gemini key,
   model lists from backend, key check, header injection in the API client.
-- [ ] **UI-M3 Stage 1.** Copilot, artifact (versions, diff, edit), validation, glossary, open questions.
-- [ ] **UI-M4 Gate panel.** Conditions checklist, approve / override / reopen dialogs, digest view.
-- [ ] **UI-M5 LCO viewer.** All tabs of §8 incl. element chips and "Next context".
-- [ ] **UI-M6 Stage 2.** Tables, graph, gap report, coverage, conformance diagnostics.
-- [ ] **UI-M7 Stage 3 + results.** Config form, reachability warnings, run simulation, metrics, chart, paths,
+- [x] **UI-M3 Stage 1.** Copilot, artifact (versions, diff, edit), validation, glossary, open questions.
+- [x] **UI-M4 Gate panel.** Conditions checklist, approve / override / reopen dialogs, digest view.
+- [x] **UI-M5 LCO viewer.** All tabs of §8 incl. element chips and "Next context".
+- [x] **UI-M6 Stage 2.** Tables, graph, gap report, coverage, conformance diagnostics.
+- [x] **UI-M7 Stage 3 + results.** Config form, reachability warnings, run simulation, metrics, chart, paths,
   report with decision chips.
-- [ ] **UI-M8 Polish & checks.** Error mapping, empty states, safe Markdown rendering, keyboard access,
+- [x] **UI-M8 Polish & checks.** Error mapping, empty states, safe Markdown rendering, keyboard access,
   < 1024 px layout. End-to-end click-through on `cases/demo` against the backend with the fake LLM.
 
 Acceptance for the MVP: a supervisor can complete `cases/demo` from intent to report without leaving the UI,
@@ -366,3 +366,22 @@ on the current WP5 metrics; it will follow if D-010 changes.
 2. **Frontend codebase:** continue in the existing Lovable project, or a new repo next to the backend?
 3. **Keys in `localStorage` by default** (current behaviour) or session-only by default?
 4. Stage 3 details depend on D-010 (simulation engine) — the results view may change after WP5 M1.
+
+## Implementation status (October 2026)
+
+| Milestone | Where |
+|---|---|
+| UI-M0 | `src/mal_copilot/api/{app.py,llm_access.py}`, `lco/protocol.py` (`gate_conditions`), `tests/unit/test_ui_api.py` |
+| UI-M1 | `frontend/src/App.tsx`, `components/layout/`, `pages/` (runs, workspace, LCO, classic) |
+| UI-M2 | `components/layout/SettingsDialog.tsx`, `hooks/useSettings.tsx`, `lib/settings.ts`, `lib/api.ts` |
+| UI-M3 | `components/stage/` (Copilot, Artifact with versions/diff/edit, Validation, Decisions) |
+| UI-M4 | `components/gate/GatePanel.tsx` |
+| UI-M5 | `components/lco/LcoPanel.tsx`, `components/common/Chips.tsx` |
+| UI-M6 | `components/instance/` (tables, Cytoscape graph, gap report, coverage) |
+| UI-M7 | `components/simulation/` (config form, metrics, CDF chart, attack paths, report) |
+| UI-M8 | error mapping (`lib/api.ts`), empty states, safe Markdown, `< 1024 px` layout, `frontend/e2e/demo.spec.ts` |
+
+Acceptance (§13) is automated in `frontend/e2e/demo.spec.ts`: the demo case is completed from intent to report in
+the UI, one decision is overridden at gate 2 and is shown to be absent from "Next context", and the LCO export and
+token ledger CSV are downloaded. Not implemented (not in the milestones): research instrumentation of §12
+(gate-decision timing, `no_lco` condition) and server-reported progress steps (WP6).

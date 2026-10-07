@@ -319,6 +319,14 @@ def gate_conditions(lco: LifecycleContext, stage: StageId) -> dict[str, object]:
                 "ok" if bound else "fail",
                 "" if bound else "The validation result belongs to other content",
             )
+    passed = artifact is not None and artifact.validation is not None and artifact.validation.passed
+    if status == StageStatus.IN_PROGRESS and passed:
+        add(
+            "ready",
+            "Stage is ready for the gate",
+            "fail",
+            "The stage was reopened or overridden: create a new version (generate, refine or edit)",
+        )
     if status == StageStatus.STALE:
         add(
             "not_stale",

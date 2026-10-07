@@ -1,0 +1,330 @@
+// Types of the backend API. They mirror the Pydantic models in src/mal_copilot/lco/models.py and the
+// endpoint responses in src/mal_copilot/api/app.py; keep both in sync.
+
+export type StageId = "dsl" | "instance" | "simulation";
+export const STAGES: StageId[] = ["dsl", "instance", "simulation"];
+export const STAGE_LABEL: Record<StageId, string> = { dsl: "Language", instance: "Instance model", simulation: "Simulation" };
+export const STAGE_NUMBER: Record<StageId, number> = { dsl: 1, instance: 2, simulation: 3 };
+
+export type StageStatus = "not_started" | "in_progress" | "ready_for_gate" | "approved" | "stale";
+export type Severity = "error" | "warning" | "info";
+
+export interface Diagnostic {
+  severity: Severity;
+  code: string;
+  message: string;
+  location: string | null;
+}
+
+export interface ValidationResult {
+  validator: string;
+  validator_version: string;
+  passed: boolean;
+  diagnostics: Diagnostic[];
+  checked_artifact_sha256: string;
+  checked_at: string;
+}
+
+export type ArtifactKind =
+  | "mal_json"
+  | "mal_source"
+  | "instance_model"
+  | "gap_report"
+  | "sim_config"
+  | "sim_results"
+  | "metrics"
+  | "analyst_report"
+  | string;
+
+export interface StageArtifact {
+  artifact_id: string;
+  run_id: string;
+  stage: StageId;
+  kind: ArtifactKind;
+  version: number;
+  blob_uri: string;
+  sha256: string;
+  size_bytes: number;
+  media_type: string;
+  created_by: "copilot" | "human";
+  supersedes: string | null;
+  validation: ValidationResult | null;
+  created_at: string;
+}
+
+export interface DesignDecision {
+  decision_id: string;
+  run_id: string;
+  stage: StageId;
+  summary: string;
+  rationale: string;
+  assumptions: string[];
+  affected_elements: string[];
+  origin: "copilot_proposed" | "human_directed";
+  rationale_drafted_by_llm: boolean;
+  source_artifact_id: string | null;
+  status: "active" | "invalidated";
+  invalidated_by_event: string | null;
+  invalidation_reason: string | null;
+  created_at: string;
+}
+
+export interface OpenQuestion {
+  question_id: string;
+  raised_in_stage: StageId;
+  target_stage: StageId;
+  text: string;
+  status: "open" | "resolved";
+  resolution: string | null;
+  created_at: string;
+}
+
+export interface GlossaryEntry {
+  stage: StageId;
+  element: string;
+  kind: string;
+  definition: string;
+  source_artifact_id: string;
+}
+
+export interface StageDigest {
+  stage: StageId;
+  intent_summary: string;
+  key_decision_ids: string[];
+  open_question_ids: string[];
+  glossary_elements: string[];
+  based_on_artifact_id: string;
+  based_on_artifact_sha256?: string;
+  generated_by_model: string;
+  seq: number;
+  generated_at: string;
+}
+
+export interface GateEvent {
+  event_id: string;
+  stage: StageId;
+  action: "approve" | "override" | "reopen" | string;
+  actor: string;
+  comment: string | null;
+  artifact_id: string | null;
+  invalidated_decision_ids: string[];
+  stale_stages: StageId[];
+  timestamp: string;
+}
+
+export interface TokenLedgerEntry {
+  stage: StageId | null;
+  purpose: string;
+  provider: string;
+  model: string;
+  input_tokens: number;
+  output_tokens: number;
+  cached_tokens: number;
+  latency_ms: number;
+  attempt: number;
+  succeeded: boolean;
+  timestamp: string;
+}
+
+export interface AttachmentRef {
+  filename: string;
+  blob_uri: string;
+  sha256: string;
+  size_bytes: number;
+  media_type: string;
+}
+
+export interface LCO {
+  schema_version: string;
+  run_id: string;
+  name: string | null;
+  created_at: string;
+  user_intent: { text: string; attachments: AttachmentRef[]; created_at: string };
+  stage_status: Record<StageId, StageStatus>;
+  artifacts: StageArtifact[];
+  decisions: DesignDecision[];
+  open_questions: OpenQuestion[];
+  glossary: GlossaryEntry[];
+  digests: StageDigest[];
+  gate_events: GateEvent[];
+  token_ledger: TokenLedgerEntry[];
+}
+
+export interface RunSummary {
+  run_id: string;
+  name: string | null;
+  created_at: string;
+  stage_status: Record<StageId, StageStatus>;
+  intent_preview: string;
+  total_tokens: number;
+  last_activity: string | null;
+}
+
+export interface StageRunResult {
+  run_id: string;
+  stage: StageId;
+  status: StageStatus;
+  passed: boolean;
+  attempts: number;
+  primary_artifact_id: string | null;
+  diagnostics: Diagnostic[];
+  decision_ids: string[];
+  question_ids: string[];
+  message: string;
+}
+
+export interface GateCondition {
+  id: string;
+  label: string;
+  status: "ok" | "fail" | "warn" | "pending";
+  required: boolean;
+  reason: string;
+}
+
+export interface GateStatus {
+  stage: StageId;
+  status: StageStatus;
+  artifact: StageArtifact | null;
+  conditions: GateCondition[];
+  can_approve: boolean;
+  can_override: boolean;
+  can_reopen: boolean;
+  can_regenerate_digest: boolean;
+  active_decision_ids: string[];
+  stale_on_override_or_reopen: StageId[];
+  digest: StageDigest | null;
+}
+
+export interface ContextSection {
+  name: string;
+  tier: 0 | 1 | 9;
+  content: string;
+  est_tokens: number;
+}
+
+export interface AssembledContext {
+  target_stage: StageId;
+  sections: ContextSection[];
+  total_est_tokens: number;
+}
+
+export interface ProviderInfo {
+  id: string;
+  label: string;
+  models: string[];
+  default_main: string;
+  default_light: string;
+  server_credentials: boolean;
+  key_help_url: string | null;
+}
+
+export interface ModelCatalogue {
+  client_selection: boolean;
+  default: { provider: string; main_model: string; light_model: string };
+  providers: ProviderInfo[];
+}
+
+// ---- stage 2 ----------------------------------------------------------------------------------
+
+export interface AssetSpec {
+  id: string;
+  name: string;
+  type: string;
+  source_component: string;
+  defenses: { name: string; enabled: boolean }[];
+}
+export interface LinkSpec {
+  source_id: string;
+  field: string;
+  target_id: string;
+}
+export interface InstanceSpec {
+  assets: AssetSpec[];
+  links: LinkSpec[];
+}
+export interface Component {
+  component_id: string;
+  name: string;
+  description: string;
+  source_quote: string;
+}
+export interface GapReport {
+  inventory: Component[];
+  gaps: { component: string; reason: string; closest_type: string | null }[];
+  mapping_notes: { asset_id: string; note: string }[];
+}
+
+// ---- stage 3 ----------------------------------------------------------------------------------
+
+export interface StepRef {
+  asset_id: string;
+  attack_step: string;
+}
+export interface SimulationConfig {
+  scenario_name: string;
+  attackers: { name: string; entry_points: StepRef[] }[];
+  targets: StepRef[];
+  defense_states: { asset_id: string; defense: string; enabled: boolean }[];
+  ttc_overrides: {
+    asset_id: string | null;
+    asset_type: string | null;
+    attack_step: string;
+    distribution: { distribution: string; parameters: number[] };
+  }[];
+  variants: { name: string; description: string; defense_states: { asset_id: string; defense: string; enabled: boolean }[] }[];
+  monte_carlo: { iterations: number; seed: number; time_horizon: number };
+  rationale_notes: { about: string; note: string }[];
+}
+
+export interface TargetMetrics {
+  iterations: number;
+  successes: number;
+  p_success: number;
+  ttc_mean?: number;
+  ttc_median?: number;
+  ttc_p10?: number;
+  ttc_p90?: number;
+  delta_p_success?: number;
+  delta_ttc_mean?: number;
+  top_paths: { path: string[]; frequency: number }[];
+}
+export interface Metrics {
+  engine: string;
+  horizon: number;
+  variants: Record<string, Record<string, TargetMetrics>>;
+  flat: Record<string, number>;
+}
+export interface Findings {
+  [target: string]: {
+    paths: { variant: string; path: string[]; frequency: number; decisions: string[] }[];
+    decisions: string[];
+  };
+}
+export interface SimulationStatus {
+  state: "done" | "not_run";
+  config_approved: boolean;
+  sim_results: StageArtifact | null;
+  metrics: StageArtifact | null;
+  report: StageArtifact | null;
+}
+export interface RawResults {
+  engine: string;
+  seed: number;
+  iterations: number;
+  variants: Record<string, Record<string, number | null>[]>;
+}
+
+// ---- mal-toolbox analysis (WP4b) ----------------------------------------------------------------
+
+export interface ToolboxReport {
+  passed: boolean;
+  diagnostics: Diagnostic[];
+  analysis: {
+    entry_points: string[];
+    targets: string[];
+    target_findings: { target: string; reached: boolean; depth: number | null; witness: string[] }[];
+    warnings: string[];
+    variants: { name: string; reached_steps: number; reached_targets: string[] }[];
+    reachability: { attack_steps_total: number; reached_steps: number };
+  } | null;
+}

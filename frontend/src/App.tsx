@@ -1,0 +1,42 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { Toaster } from "sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { SettingsProvider } from "@/hooks/useSettings";
+import RunsPage from "@/pages/RunsPage";
+import WorkspacePage from "@/pages/WorkspacePage";
+import LcoPage from "@/pages/LcoPage";
+import ClassicPage from "@/pages/ClassicPage";
+import NotFound from "@/pages/NotFound";
+import { ApiError } from "@/lib/api";
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false,
+      retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 2,
+    },
+  },
+});
+
+export default function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <SettingsProvider>
+        <TooltipProvider delayDuration={200}>
+          <Toaster theme="dark" richColors closeButton position="bottom-right" />
+          <BrowserRouter>
+            <Routes>
+              <Route path="/" element={<RunsPage />} />
+              <Route path="/classic" element={<ClassicPage />} />
+              <Route path="/runs/:runId" element={<Navigate to="dsl" replace />} />
+              <Route path="/runs/:runId/lco" element={<LcoPage />} />
+              <Route path="/runs/:runId/:stage" element={<WorkspacePage />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </BrowserRouter>
+        </TooltipProvider>
+      </SettingsProvider>
+    </QueryClientProvider>
+  );
+}
