@@ -118,68 +118,94 @@ test helper to override values.
 ### 5.2 Models
 
 ```python
-class StageId(StrEnum):            # order matters: dsl < instance < simulation
-    DSL = "dsl"; INSTANCE = "instance"; SIMULATION = "simulation"
+class StageId(StrEnum):  # order matters: dsl < instance < simulation
+    DSL = "dsl"
+    INSTANCE = "instance"
+    SIMULATION = "simulation"
+
 
 class StageStatus(StrEnum):
-    NOT_STARTED = "not_started"; IN_PROGRESS = "in_progress"
-    READY_FOR_GATE = "ready_for_gate"; APPROVED = "approved"; STALE = "stale"
+    NOT_STARTED = "not_started"
+    IN_PROGRESS = "in_progress"
+    READY_FOR_GATE = "ready_for_gate"
+    APPROVED = "approved"
+    STALE = "stale"
+
 
 class ArtifactKind(StrEnum):
-    MAL_JSON = "mal_json"; MAL_SOURCE = "mal_source"
-    INSTANCE_MODEL = "instance_model"; GAP_REPORT = "gap_report"
-    SIM_CONFIG = "sim_config"; SIM_RESULTS = "sim_results"; METRICS = "metrics"
-    ANALYST_REPORT = "analyst_report"; ATTACHMENT = "attachment"
+    MAL_JSON = "mal_json"
+    MAL_SOURCE = "mal_source"
+    INSTANCE_MODEL = "instance_model"
+    GAP_REPORT = "gap_report"
+    SIM_CONFIG = "sim_config"
+    SIM_RESULTS = "sim_results"
+    METRICS = "metrics"
+    ANALYST_REPORT = "analyst_report"
+    ATTACHMENT = "attachment"
 
-class Severity(StrEnum): ERROR = "error"; WARNING = "warning"; INFO = "info"
+
+class Severity(StrEnum):
+    ERROR = "error"
+    WARNING = "warning"
+    INFO = "info"
+
 
 class Diagnostic(BaseModel):
     severity: Severity
-    code: str                       # stable, UPPER_SNAKE, e.g. "MALC_SYNTAX", "CONF_UNKNOWN_TYPE"
+    code: str  # stable, UPPER_SNAKE, e.g. "MALC_SYNTAX", "CONF_UNKNOWN_TYPE"
     message: str
-    location: str | None = None     # e.g. "line 12", "assets[3].type", "inst:web01"
+    location: str | None = None  # e.g. "line 12", "assets[3].type", "inst:web01"
+
 
 class ValidationResult(BaseModel):
-    validator: str                  # "malc", "conformance", "sim_config", "dummy" ...
+    validator: str  # "malc", "conformance", "sim_config", "dummy" ...
     validator_version: str
-    passed: bool                    # must equal: no diagnostic with severity=error
+    passed: bool  # must equal: no diagnostic with severity=error
     diagnostics: list[Diagnostic]
     checked_artifact_sha256: str
     checked_at: AwareDatetime
     # model_validator: passed == (no error diagnostics)
 
+
 class AttachmentRef(BaseModel):
-    filename: str; blob_uri: str; sha256: str; size_bytes: int; media_type: str
+    filename: str
+    blob_uri: str
+    sha256: str
+    size_bytes: int
+    media_type: str
+
 
 class UserIntent(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
-    text: str                       # verbatim, never edited
+    text: str  # verbatim, never edited
     attachments: list[AttachmentRef] = []
     created_at: AwareDatetime
 
+
 class StageArtifact(BaseModel):
-    artifact_id: str                # UUID4
+    artifact_id: str  # UUID4
     run_id: str
     stage: StageId
     kind: ArtifactKind
-    version: int                    # 1.. per (run, stage, kind), assigned by repository
+    version: int  # 1.. per (run, stage, kind), assigned by repository
     blob_uri: str
-    sha256: str                     # hex, 64 chars
+    sha256: str  # hex, 64 chars
     size_bytes: int
     media_type: str
     created_by: Literal["copilot", "human"]
-    supersedes: str | None = None   # artifact_id of the previous version
+    supersedes: str | None = None  # artifact_id of the previous version
     validation: ValidationResult | None = None
     created_at: AwareDatetime
 
+
 class DesignDecision(BaseModel):
-    decision_id: str                # "D-001" sequential per run
+    decision_id: str  # "D-001" sequential per run
     run_id: str
     stage: StageId
     summary: str
     rationale: str
     assumptions: list[str] = []
-    affected_elements: list[str]    # qualified names (§5.3), computed in code, sorted, unique
+    affected_elements: list[str]  # qualified names (§5.3), computed in code, sorted, unique
     origin: Literal["copilot_proposed", "human_directed"]
     rationale_drafted_by_llm: bool = False
     status: Literal["active", "invalidated"] = "active"
@@ -188,26 +214,30 @@ class DesignDecision(BaseModel):
     source_artifact_id: str | None = None
     created_at: AwareDatetime
 
+
 class OpenQuestion(BaseModel):
-    question_id: str                # "Q-001"
+    question_id: str  # "Q-001"
     raised_in_stage: StageId
-    target_stage: StageId           # must be >= raised_in_stage
+    target_stage: StageId  # must be >= raised_in_stage
     text: str
     status: Literal["open", "resolved"] = "open"
     resolution: str | None = None
     created_at: AwareDatetime
 
+
 class GlossaryEntry(BaseModel):
     stage: StageId
-    element: str                    # qualified name
-    kind: Literal["asset_type", "attack_step", "defense", "association",
-                  "instance_asset", "instance_step", "other"]
+    element: str  # qualified name
+    kind: Literal[
+        "asset_type", "attack_step", "defense", "association", "instance_asset", "instance_step", "other"
+    ]
     definition: str
     source_artifact_id: str
 
+
 class StageDigest(BaseModel):
     stage: StageId
-    seq: int                        # 1.. per stage; re-approval creates a new one
+    seq: int  # 1.. per stage; re-approval creates a new one
     intent_summary: str
     key_decision_ids: list[str]
     open_question_ids: list[str]
@@ -217,30 +247,39 @@ class StageDigest(BaseModel):
     generated_by_model: str
     generated_at: AwareDatetime
 
-class GateAction(StrEnum): APPROVE = "approve"; OVERRIDE = "override"; REOPEN = "reopen"
+
+class GateAction(StrEnum):
+    APPROVE = "approve"
+    OVERRIDE = "override"
+    REOPEN = "reopen"
+
 
 class GateEvent(BaseModel):
-    event_id: str                   # "G-001"
+    event_id: str  # "G-001"
     stage: StageId
     action: GateAction
-    actor: str                      # user identifier
+    actor: str  # user identifier
     comment: str | None = None
     artifact_id: str | None = None  # artifact the decision was about
     invalidated_decision_ids: list[str] = []
     stale_stages: list[StageId] = []
     timestamp: AwareDatetime
 
+
 class TokenLedgerEntry(BaseModel):
     stage: StageId | None
-    purpose: str                    # generation, retry, rationale, glossary, digest, report, ...
+    purpose: str  # generation, retry, rationale, glossary, digest, report, ...
     model: str
-    input_tokens: int; output_tokens: int; cached_tokens: int = 0
+    input_tokens: int
+    output_tokens: int
+    cached_tokens: int = 0
     latency_ms: int
     attempt: int = 1
     succeeded: bool
     timestamp: AwareDatetime
 
-class LifecycleContext(BaseModel):     # read model = full snapshot of one run
+
+class LifecycleContext(BaseModel):  # read model = full snapshot of one run
     schema_version: str = "1.0"
     run_id: str
     created_at: AwareDatetime
@@ -290,9 +329,13 @@ diagnostics instead of failing.
 class StageAdapter(Protocol):
     stage: StageId
     primary_kind: ArtifactKind
-    def elements(self, artifact_bytes: bytes) -> set[str]: ...          # qualified names in the artifact
-    def digest_material(self, lco: LifecycleContext, artifact_bytes: bytes) -> str: ...  # compact text for the digest writer
-    def render_tier0(self, artifact_bytes: bytes) -> str: ...           # how the artifact appears in prompts
+
+    def elements(self, artifact_bytes: bytes) -> set[str]: ...  # qualified names in the artifact
+    def digest_material(
+        self, lco: LifecycleContext, artifact_bytes: bytes
+    ) -> str: ...  # compact text for the digest writer
+    def render_tier0(self, artifact_bytes: bytes) -> str: ...  # how the artifact appears in prompts
+
 
 register_adapter(adapter) / get_adapter(stage)
 ```
@@ -305,11 +348,16 @@ WP2 ships `DummyAdapter` in `tests/` (artifact = JSON list of element names) use
 
 ### 7.1 BlobStore (`storage/base.py`)
 ```python
-class BlobRef(BaseModel): uri: str; sha256: str; size_bytes: int; media_type: str
+class BlobRef(BaseModel):
+    uri: str
+    sha256: str
+    size_bytes: int
+    media_type: str
+
 
 class BlobStore(Protocol):
     def put(self, run_id: str, stage: StageId | None, data: bytes, media_type: str, ext: str) -> BlobRef: ...
-    def get(self, uri: str, expected_sha256: str) -> bytes: ...   # raises BlobIntegrityError on mismatch
+    def get(self, uri: str, expected_sha256: str) -> bytes: ...  # raises BlobIntegrityError on mismatch
     def exists(self, uri: str) -> bool: ...
 ```
 - Content-addressed path `runs/{run_id}/{stage or "_run"}/{sha256}.{ext}` → `put` is idempotent.
@@ -500,19 +548,49 @@ All carry machine-readable `code` attributes; the API layer (WP3+) maps them to 
 
 ```python
 @dataclass(frozen=True)
-class CallContext: run_id: str | None; stage: StageId | None; purpose: str; attempt: int = 1
+class CallContext:
+    run_id: str | None
+    stage: StageId | None
+    purpose: str
+    attempt: int = 1
+
 
 @dataclass(frozen=True)
-class LLMUsage: model: str; input_tokens: int; output_tokens: int; cached_tokens: int; latency_ms: int
+class LLMUsage:
+    model: str
+    input_tokens: int
+    output_tokens: int
+    cached_tokens: int
+    latency_ms: int
+
 
 @dataclass(frozen=True)
-class StructuredResult(Generic[T]): value: T; raw_text: str; usage: LLMUsage
+class StructuredResult(Generic[T]):
+    value: T
+    raw_text: str
+    usage: LLMUsage
+
 
 class LLMClient(Protocol):
-    def generate_structured(self, *, system: str, prompt: str, schema: type[T], ctx: CallContext,
-                            model: str | None = None, temperature: float | None = None) -> StructuredResult[T]: ...
-    def generate_text(self, *, system: str, prompt: str, ctx: CallContext,
-                      model: str | None = None, temperature: float | None = None) -> TextResult: ...
+    def generate_structured(
+        self,
+        *,
+        system: str,
+        prompt: str,
+        schema: type[T],
+        ctx: CallContext,
+        model: str | None = None,
+        temperature: float | None = None,
+    ) -> StructuredResult[T]: ...
+    def generate_text(
+        self,
+        *,
+        system: str,
+        prompt: str,
+        ctx: CallContext,
+        model: str | None = None,
+        temperature: float | None = None,
+    ) -> TextResult: ...
 ```
 - **Sync API** for now (D-012); WP6 runs it in worker threads.
 - `GeminiClient`: Vertex AI via ADC/service account (D-005). Schema conversion via `schema_utils.py`

@@ -1,0 +1,321 @@
+{
+  "language_id": "org.mal-lang.webshoplang",
+  "version": "1.0.0",
+  "categories": [
+    {
+      "name": "Infrastructure",
+      "description": "Networks and machines of the web shop.",
+      "assets": [
+        {
+          "name": "Network",
+          "description": "A network segment through which machines can be reached.",
+          "is_abstract": false,
+          "extends": null,
+          "attack_steps": [
+            {
+              "name": "access",
+              "step_type": "or",
+              "description": "The attacker can send traffic inside the network.",
+              "ttc": null,
+              "reaches": [
+                "machines.connect"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Machine",
+          "description": "Any computer that runs software and stores data.",
+          "is_abstract": true,
+          "extends": null,
+          "attack_steps": [
+            {
+              "name": "connect",
+              "step_type": "or",
+              "description": "Network connection to the machine's services.",
+              "ttc": null,
+              "reaches": [
+                "login",
+                "exploitVulnerability"
+              ]
+            },
+            {
+              "name": "authenticate",
+              "step_type": "or",
+              "description": "Valid credentials for the machine are available to the attacker.",
+              "ttc": null,
+              "reaches": [
+                "login"
+              ]
+            },
+            {
+              "name": "login",
+              "step_type": "and",
+              "description": "Log in over the network; needs a connection and valid credentials.",
+              "ttc": null,
+              "reaches": [
+                "compromise"
+              ]
+            },
+            {
+              "name": "exploitVulnerability",
+              "step_type": "or",
+              "description": "Exploit an unpatched remote vulnerability.",
+              "ttc": {
+                "distribution": "Exponential",
+                "parameters": [
+                  0.1
+                ]
+              },
+              "reaches": [
+                "compromise"
+              ]
+            },
+            {
+              "name": "patched",
+              "step_type": "defense",
+              "description": "Security updates are applied promptly.",
+              "ttc": {
+                "distribution": "Disabled",
+                "parameters": []
+              },
+              "reaches": [
+                "exploitVulnerability"
+              ]
+            },
+            {
+              "name": "compromise",
+              "step_type": "or",
+              "description": "Full control over the machine.",
+              "ttc": null,
+              "reaches": [
+                "storedData.read",
+                "cachedCredentials.steal"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Workstation",
+          "description": "An employee's desktop or laptop.",
+          "is_abstract": false,
+          "extends": "Machine",
+          "attack_steps": []
+        },
+        {
+          "name": "Server",
+          "description": "A server hosting a business application.",
+          "is_abstract": false,
+          "extends": "Machine",
+          "attack_steps": []
+        },
+        {
+          "name": "DatabaseServer",
+          "description": "A server running a database management system.",
+          "is_abstract": false,
+          "extends": "Machine",
+          "attack_steps": []
+        }
+      ]
+    },
+    {
+      "name": "Identity",
+      "description": "People and their credentials.",
+      "assets": [
+        {
+          "name": "User",
+          "description": "An employee who can be targeted by social engineering.",
+          "is_abstract": false,
+          "extends": null,
+          "attack_steps": [
+            {
+              "name": "receivePhishing",
+              "step_type": "or",
+              "description": "The user receives a phishing e-mail.",
+              "ttc": null,
+              "reaches": [
+                "clickLink"
+              ]
+            },
+            {
+              "name": "clickLink",
+              "step_type": "or",
+              "description": "The user follows the link and enters credentials on a fake page.",
+              "ttc": {
+                "distribution": "Exponential",
+                "parameters": [
+                  0.5
+                ]
+              },
+              "reaches": [
+                "ownedCredentials.steal"
+              ]
+            },
+            {
+              "name": "securityAwarenessTraining",
+              "step_type": "defense",
+              "description": "The user is trained to recognise phishing.",
+              "ttc": {
+                "distribution": "Disabled",
+                "parameters": []
+              },
+              "reaches": [
+                "clickLink"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Credentials",
+          "description": "A username/password pair that grants access to machines.",
+          "is_abstract": false,
+          "extends": null,
+          "attack_steps": [
+            {
+              "name": "steal",
+              "step_type": "or",
+              "description": "The attacker obtains the credentials.",
+              "ttc": null,
+              "reaches": [
+                "use"
+              ]
+            },
+            {
+              "name": "use",
+              "step_type": "or",
+              "description": "The attacker authenticates with the credentials.",
+              "ttc": {
+                "distribution": "EasyAndCertain",
+                "parameters": []
+              },
+              "reaches": [
+                "machines.authenticate"
+              ]
+            },
+            {
+              "name": "mfa",
+              "step_type": "defense",
+              "description": "Multi-factor authentication prevents use of stolen passwords.",
+              "ttc": {
+                "distribution": "Disabled",
+                "parameters": []
+              },
+              "reaches": [
+                "use"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DataResources",
+      "description": "Information assets.",
+      "assets": [
+        {
+          "name": "Data",
+          "description": "Business data stored on a machine, e.g. customer records.",
+          "is_abstract": false,
+          "extends": null,
+          "attack_steps": [
+            {
+              "name": "read",
+              "step_type": "or",
+              "description": "The attacker can read the data.",
+              "ttc": null,
+              "reaches": [
+                "exfiltrate"
+              ]
+            },
+            {
+              "name": "exfiltrate",
+              "step_type": "or",
+              "description": "The data is copied to attacker infrastructure.",
+              "ttc": {
+                "distribution": "Exponential",
+                "parameters": [
+                  0.5
+                ]
+              },
+              "reaches": []
+            },
+            {
+              "name": "encrypted",
+              "step_type": "defense",
+              "description": "Data at rest is encrypted with keys outside the host.",
+              "ttc": {
+                "distribution": "Disabled",
+                "parameters": []
+              },
+              "reaches": [
+                "read"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "associations": [
+    {
+      "name": "NetworkAccess",
+      "description": "Machines connected to a network.",
+      "left_asset": "Network",
+      "left_field": "networks",
+      "left_multiplicity": "*",
+      "right_asset": "Machine",
+      "right_field": "machines",
+      "right_multiplicity": "*"
+    },
+    {
+      "name": "CredentialAccess",
+      "description": "Credentials that are valid on a machine.",
+      "left_asset": "Machine",
+      "left_field": "machines",
+      "left_multiplicity": "*",
+      "right_asset": "Credentials",
+      "right_field": "credentials",
+      "right_multiplicity": "*"
+    },
+    {
+      "name": "CredentialCache",
+      "description": "Credentials cached in memory of a machine.",
+      "left_asset": "Machine",
+      "left_field": "cachedOn",
+      "left_multiplicity": "*",
+      "right_asset": "Credentials",
+      "right_field": "cachedCredentials",
+      "right_multiplicity": "*"
+    },
+    {
+      "name": "Ownership",
+      "description": "Credentials owned by a user.",
+      "left_asset": "User",
+      "left_field": "owners",
+      "left_multiplicity": "*",
+      "right_asset": "Credentials",
+      "right_field": "ownedCredentials",
+      "right_multiplicity": "*"
+    },
+    {
+      "name": "Usage",
+      "description": "Workstations used by a user.",
+      "left_asset": "User",
+      "left_field": "users",
+      "left_multiplicity": "*",
+      "right_asset": "Workstation",
+      "right_field": "workstations",
+      "right_multiplicity": "*"
+    },
+    {
+      "name": "DataStorage",
+      "description": "Data stored on exactly one machine.",
+      "left_asset": "Machine",
+      "left_field": "host",
+      "left_multiplicity": "1",
+      "right_asset": "Data",
+      "right_field": "storedData",
+      "right_multiplicity": "*"
+    }
+  ]
+}
