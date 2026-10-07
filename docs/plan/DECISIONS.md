@@ -166,3 +166,11 @@ mismatches, does not check lower multiplicities, and aborts at the first other f
 (`docs/notes/maltoolbox_api.md`). `ToolboxModelChecker` therefore checks the raw model file completely, with stable
 `TBX_*` codes, and builds the toolbox `Model`/`AttackGraph` only when no error was found. The stage-2 conformance
 checker (WP4) stays the stage-2 validator; the new checker serves models that do not come from the copilot.
+
+### D-027 Qualitative reachability semantics — PROPOSED
+The WP4b analyses decide reachability as the least fixpoint of the MAL rules: entry points are reached; an OR step
+needs one reached attack-step parent; an AND step needs all its attack-step parents and every condition parent to
+hold (defense not enabled, `E` requirement met, `!E` requirement not met). Conditions never block OR steps. TTCs are
+ignored. A defense counts as enabled only with probability 1; uncertain defenses are treated as disabled (worst case
+for the defender) and listed. This deliberately differs from the Monte Carlo engine's OR-step treatment (open point
+in `docs/notes/simulation_engine.md`), which stays unchanged until the owner provides the simulation context.

@@ -41,7 +41,7 @@ docs/notes/maltoolbox_api.md
   silently accepts several faults and aborts at the first of the others. Stable `TBX_*` codes; afterwards the model
   is built and an attack graph generated (`TBX_TOOLBOX` on failure). *Tests:* one test per code, the demo model is
   clean, a model that mal-toolbox accepts silently is rejected.
-- [ ] **M2 Qualitative reachability.** Least-fixpoint reachability with MAL semantics on the attack graph (D-027):
+- [x] **M2 Qualitative reachability.** Least-fixpoint reachability with MAL semantics on the attack graph (D-027):
   OR steps need one reached attack-step parent, AND steps all of them and no blocking condition (enabled defense,
   false existence step). Per step the attack depth (OR = min, AND = max over parents, +1) and for targets a witness
   (the set of steps that realise it). Comparison with plain graph reachability (`attack_graph_to_nx`), which ignores
@@ -74,6 +74,6 @@ byte; the new codes and the reachability semantics are documented in `docs/notes
 | Milestone | Status | Where |
 |---|---|---|
 | M1 | done | `validators/toolbox_model.py`, `docs/notes/maltoolbox_api.md`, `tests/unit/test_toolbox_model.py` |
-| M2 | open | `analysis/semantics.py`, `analysis/reachability.py`, `tests/unit/test_analysis.py` |
+| M2 | done | `analysis/semantics.py`, `analysis/reachability.py`, `tests/unit/test_analysis.py` |
 | M3 | open | `analysis/defenses.py`, `analysis/whatif.py`, `analysis/paths.py`, `tests/unit/test_analysis.py` |
 | M4 | open | `analysis/report.py`, `cli.py`, `api/app.py`, `pipeline.py`, `cases/demo/expected/toolbox_analysis.*` |
