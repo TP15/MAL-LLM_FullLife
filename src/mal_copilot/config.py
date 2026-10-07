@@ -101,6 +101,11 @@ class Settings(BaseSettings):
     sim_max_iterations: int = 20000
     sim_max_horizon: float = 10000.0
 
+    # --- mal-toolbox analyses (WP4b) ----------------------------------------------------------------
+    analysis_max_cut_size: int = 2  # largest blocking defense set that is searched
+    analysis_max_path_hops: int = 8  # longest path (in edges) the path search enumerates
+    analysis_max_paths: int = 20  # paths returned per query (shortest first)
+
     # --- API -------------------------------------------------------------------------------------
     cors_origins: list[str] = Field(default_factory=lambda: ["*"])
 

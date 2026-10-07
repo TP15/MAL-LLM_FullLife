@@ -1,0 +1,119 @@
+{
+  "mal_toolbox_version": "2.11.0",
+  "language": "org.mal-lang.webshoplang 1.0.0",
+  "model_name": "instance",
+  "stats": {
+    "assets": 7,
+    "nodes": 25,
+    "or_steps": 11,
+    "and_steps": 8,
+    "defenses": 6,
+    "existence_steps": 0,
+    "edges": 28
+  },
+  "entry_points": [
+    "alice:receivePhishing",
+    "office-lan:access"
+  ],
+  "entry_point_source": "request",
+  "targets": [
+    "customer-db:exfiltrate"
+  ],
+  "enabled_defenses": [
+    "laptop-alice:patched"
+  ],
+  "uncertain_defenses": [],
+  "reachability": {
+    "attack_steps_total": 19,
+    "reached_steps": 18,
+    "plain_reachable_steps": 19,
+    "over_approximated": [
+      "laptop-alice:exploitVulnerability"
+    ],
+    "blocked_steps": {
+      "laptop-alice:exploitVulnerability": [
+        "laptop-alice:patched"
+      ]
+    }
+  },
+  "target_findings": [
+    {
+      "target": "customer-db:exfiltrate",
+      "reached": true,
+      "depth": 5,
+      "witness": [
+        "office-lan:access",
+        "db-server:connect",
+        "db-server:exploitVulnerability",
+        "db-server:compromise",
+        "customer-db:read",
+        "customer-db:exfiltrate"
+      ]
+    }
+  ],
+  "defense_impact": [
+    {
+      "defense": "customer-db:encrypted",
+      "blocked_targets": [
+        "customer-db:exfiltrate"
+      ],
+      "steps_lost": 2
+    },
+    {
+      "defense": "alice:securityAwarenessTraining",
+      "blocked_targets": [],
+      "steps_lost": 10
+    },
+    {
+      "defense": "cred-alice:mfa",
+      "blocked_targets": [],
+      "steps_lost": 8
+    },
+    {
+      "defense": "cred-admin:mfa",
+      "blocked_targets": [],
+      "steps_lost": 3
+    },
+    {
+      "defense": "db-server:patched",
+      "blocked_targets": [],
+      "steps_lost": 1
+    }
+  ],
+  "blocking_sets": [
+    [
+      "customer-db:encrypted"
+    ],
+    [
+      "alice:securityAwarenessTraining",
+      "db-server:patched"
+    ],
+    [
+      "cred-admin:mfa",
+      "db-server:patched"
+    ],
+    [
+      "cred-alice:mfa",
+      "db-server:patched"
+    ]
+  ],
+  "max_cut_size": 2,
+  "variants": [
+    {
+      "name": "mfa_everywhere",
+      "reached_steps": 10,
+      "reached_targets": [
+        "customer-db:exfiltrate"
+      ]
+    },
+    {
+      "name": "patched_db_server",
+      "reached_steps": 17,
+      "reached_targets": [
+        "customer-db:exfiltrate"
+      ]
+    }
+  ],
+  "what_if": null,
+  "warnings": []
+}

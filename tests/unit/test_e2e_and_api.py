@@ -37,7 +37,8 @@ def demo_settings(tmp_path: Path) -> Settings:
 def test_offline_case_study_reproduces_expected_outputs(tmp_path: Path) -> None:
     copilots = build_copilots(demo_settings(tmp_path))
     out = run_case(copilots, DEMO, tmp_path / "out")
-    for name in ("report.md", "language.mal", "metrics.json", "sim_config.json", "instance_model.json"):
+    names = ("report.md", "language.mal", "metrics.json", "sim_config.json", "instance_model.json")
+    for name in names + ("toolbox_analysis.json", "toolbox_analysis.md"):
         assert (out / name).read_text() == (DEMO / "expected" / name).read_text(), name
     lco = copilots.repo.get_run(out.name)
     assert all(lco.status(s) == StageStatus.APPROVED for s in StageId)
@@ -177,12 +178,16 @@ def test_api_full_flow(client: TestClient) -> None:
     early = client.post(f"/v1/runs/{run_id}/instance/generate", json={"text": "x"})
     assert early.status_code == 409 and early.json()["code"] == "PREV_STAGE_NOT_APPROVED"
     assert client.post(f"/v1/runs/{run_id}/gates/dsl/approve", json={"actor": "analyst"}).status_code == 200
+    assert client.get(f"/v1/runs/{run_id}/instance/analysis").status_code == 404  # no instance model yet
     system = (DEMO / "system.md").read_text()
     assert client.post(f"/v1/runs/{run_id}/instance/generate", json={"text": system}).json()["passed"]
     client.post(f"/v1/runs/{run_id}/gates/instance/approve", json={"actor": "analyst"})
     analysis = (DEMO / "analysis.md").read_text()
     assert client.post(f"/v1/runs/{run_id}/simulation/configure", json={"text": analysis}).json()["passed"]
     client.post(f"/v1/runs/{run_id}/gates/simulation/approve", json={"actor": "analyst"})
+    toolbox = client.get(f"/v1/runs/{run_id}/instance/analysis").json()
+    assert toolbox["passed"]
+    assert toolbox["analysis"] == json.loads((DEMO / "expected/toolbox_analysis.json").read_text())
     assert "flat" in client.post(f"/v1/runs/{run_id}/simulation/run").json()
     assert client.post(f"/v1/runs/{run_id}/simulation/report").json()["passed"]
     report = client.get(f"/v1/runs/{run_id}/simulation/report").text

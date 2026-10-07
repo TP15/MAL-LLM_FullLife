@@ -153,3 +153,26 @@ language is valid MAL) but are shown to the human reviewer; the prompt states th
 Identifiers must be MAL identifiers and must not be words reserved by malc; step expressions may only contain
 characters of MAL step expressions; TTC distributions must have the right number of parameters. These checks run
 before compilation and feed `SCHEMA_*` diagnostics into the repair loop.
+
+### D-026 mal-toolbox analyses are advisory, not a gate — PROPOSED
+WP4b adds deterministic analyses on the mal-toolbox attack graph (reachability, defense impact, what-if association
+cuts, paths). They are available on demand (CLI, API) and in the e2e outputs, but they are neither part of a gate
+nor of the assembled context. Making them a gate condition or Tier 0/1 context changes the protocol the paper
+describes and needs the owner's decision (WP4b *Stop and ask*).
+
+### D-028 External instance models are validated before mal-toolbox loads them — PROPOSED
+mal-toolbox 2.11.0 silently accepts abstract types, unknown defenses, duplicate names (renamed) and language
+mismatches, does not check lower multiplicities, and aborts at the first other fault with a bare `KeyError`
+(`docs/notes/maltoolbox_api.md`). `ToolboxModelChecker` therefore checks the raw model file completely, with stable
+`TBX_*` codes, and builds the toolbox `Model`/`AttackGraph` only when no error was found. The stage-2 conformance
+checker (WP4) stays the stage-2 validator; the new checker serves models that do not come from the copilot.
+
+### D-027 Qualitative reachability semantics — PROPOSED
+The WP4b analyses decide reachability as the least fixpoint of the MAL rules: entry points are reached; an OR step
+needs one reached attack-step parent; an AND step needs all its attack-step parents and every condition parent to
+hold (defense not enabled, `E` requirement met, `!E` requirement not met). Conditions never block OR steps. TTCs are
+ignored. Entry points are an assumption ("the attacker already holds this step") and are reached unconditionally,
+even if a condition guards them; an AND step without attack-step parents is reachable only as an entry point. A defense counts as enabled only with probability 1; uncertain defenses are treated as disabled (worst case
+for the defender) and listed. This deliberately differs from the Monte Carlo engine in three places – OR steps with an enabled defense
+parent, guarded entry points, existence steps (`docs/notes/analysis.md` §2) – which stays unchanged until the owner
+provides the simulation context.

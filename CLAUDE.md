@@ -23,7 +23,8 @@ StageArtifact · StageDigest · DesignDecision · ValidationResult · Tier 0 / T
 
 ## Repo layout
 - `src/mal_copilot/` — package: `config.py`, `lco/`, `llm/` (Gemini, Claude, OpenAI, fake), `storage/`,
-  `validators/`, `stages/{common,stage1_dsl,stage2_instance,stage3_sim}/`, `api/app.py`, `cli.py`, `pipeline.py`
+  `validators/`, `analysis/` (mal-toolbox attack-graph analyses, WP4b),
+  `stages/{common,stage1_dsl,stage2_instance,stage3_sim}/`, `api/app.py`, `cli.py`, `pipeline.py`
 - `MAL-LLM Backend/` and `MAL-LLM Frontend/` — the original MAL-LLM system (reference only, do not modify).
   Its HTTP contract `/generate-mal` is served by `api/app.py` and must keep working; its `malc` binary and
   CAPEC `faiss_index` are reused (D-017, D-018). Differences: `docs/notes/legacy_comparison.md`.
