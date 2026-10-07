@@ -144,7 +144,9 @@ class Stage1Service(StageService):
 
     # ---- operations ----------------------------------------------------------------------------
 
-    def create_run(self, prompt: str, files: list[tuple[str, bytes]] | None = None) -> str:
+    def create_run(
+        self, prompt: str, files: list[tuple[str, bytes]] | None = None, name: str | None = None
+    ) -> str:
         """Create a run whose user intent is ``prompt`` verbatim plus the uploaded files."""
         run_id = new_uuid()
         attachments = []
@@ -162,7 +164,7 @@ class Stage1Service(StageService):
                 )
             )
         intent = UserIntent(text=prompt, attachments=attachments, created_at=utcnow())
-        return self.repo.create_run(intent, run_id=run_id)
+        return self.repo.create_run(intent, run_id=run_id, name=name)
 
     def generate(
         self,

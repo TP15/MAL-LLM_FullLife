@@ -176,3 +176,22 @@ even if a condition guards them; an AND step without attack-step parents is reac
 for the defender) and listed. This deliberately differs from the Monte Carlo engine in three places – OR steps with an enabled defense
 parent, guarded entry points, existence steps (`docs/notes/analysis.md` §2) – which stays unchanged until the owner
 provides the simulation context.
+
+### D-029 Per-request LLM selection from the web UI — PROPOSED
+The UI sends provider, main model, light model and API key in the headers `X-LLM-Provider`, `X-LLM-Model`,
+`X-LLM-Light-Model`, `X-LLM-Api-Key` (UI spec §10). The server checks provider and models against an allow-list
+(`MALC_LLM_ALLOWED_MODELS`, default: the two default models per provider), builds the copilots for that request
+only, never stores or logs the key (it is redacted from error messages; fixture recording is disabled for client
+keys) and records provider and model in the token ledger. Without the headers the server-side credentials apply
+(D-005). `MALC_CLIENT_LLM_SELECTION=false` disables the mechanism. Keys are kept in the browser's
+`localStorage` by default (as in the original frontend); the settings dialog offers session-only storage.
+
+### D-030 One container serves API and web UI — PROPOSED
+The built UI (`frontend/dist`) is served by the FastAPI application (`MALC_FRONTEND_DIST`) from the same Cloud Run
+service: one deployment, one URL, no CORS configuration, and API keys never cross origins. Client-side routes fall
+back to `index.html`; API paths (`/v1`, `/health`, `/generate-mal`, `/docs`) are never shadowed.
+
+### D-031 Optional run name — PROPOSED
+`LifecycleContext.name` (optional, set at creation) is a display name for the runs list. It is metadata only and
+never part of an assembled context; the immutable user intent stays the only description of the task.
+`RunSummary` additionally reports total tokens and the time of the last activity.

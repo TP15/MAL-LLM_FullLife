@@ -29,12 +29,13 @@ from mal_copilot.config import Settings, get_settings
 from mal_copilot.lco import protocol
 from mal_copilot.lco.assembler import assemble
 from mal_copilot.lco.export import export_run, import_run
-from mal_copilot.lco.models import ArtifactKind, StageId, ValidationResult
+from mal_copilot.lco.models import StageId, ValidationResult
 from mal_copilot.pipeline import (
     Copilots,
     analyse_run,
     analysis_request,
     build_copilots,
+    handoff_package,
     ledger_csv,
     run_case,
     write_outputs,
@@ -248,35 +249,9 @@ def gate_reopen(
 @app.command("export-handoff")
 def export_handoff(run_id: str, stage: StageId = typer.Option(...), out: Path = typer.Option(...)) -> None:
     """Write the hand-over package of an approved stage (artifacts, digest, decisions, glossary)."""
-    c = _copilots()
-    lco = c.repo.get_run(run_id)
     out.mkdir(parents=True, exist_ok=True)
-    kinds = {
-        StageId.DSL: [(ArtifactKind.MAL_SOURCE, "language.mal"), (ArtifactKind.MAL_JSON, "mal.json")],
-        StageId.INSTANCE: [
-            (ArtifactKind.INSTANCE_MODEL, "instance_model.json"),
-            (ArtifactKind.GAP_REPORT, "gap_report.json"),
-        ],
-        StageId.SIMULATION: [
-            (ArtifactKind.SIM_CONFIG, "sim_config.json"),
-            (ArtifactKind.METRICS, "metrics.json"),
-        ],
-    }
-    for kind, name in kinds[stage]:
-        artifact = lco.latest_artifact(stage, kind)
-        if artifact:
-            (out / name).write_bytes(c.blobs.get(artifact.blob_uri, artifact.sha256))
-    digest = lco.current_digest(stage)
-    payloads = {
-        "digest.json": digest.model_dump(mode="json") if digest else None,
-        "decisions.json": [d.model_dump(mode="json") for d in lco.decisions if d.stage == stage],
-        "open_questions.json": [
-            q.model_dump(mode="json") for q in lco.open_questions if q.raised_in_stage == stage
-        ],
-        "glossary.json": [g.model_dump(mode="json") for g in lco.glossary_for(stage)],
-    }
-    for name, payload in payloads.items():
-        (out / name).write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    for name, data in handoff_package(_copilots(), run_id, stage).items():
+        (out / name).write_bytes(data)
     typer.echo(f"hand-over package written to {out}")
 
 

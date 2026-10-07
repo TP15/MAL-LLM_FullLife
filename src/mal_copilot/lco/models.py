@@ -288,9 +288,12 @@ class TokenLedgerEntry(_Model):
 
 class RunSummary(_Model):
     run_id: str
+    name: str | None = None
     created_at: AwareDatetime
     stage_status: dict[StageId, StageStatus]
     intent_preview: str
+    total_tokens: int = 0
+    last_activity: AwareDatetime | None = None
 
 
 # --------------------------------------------------------------------------------------------------
@@ -303,6 +306,7 @@ class LifecycleContext(_Model):
 
     schema_version: str = SCHEMA_VERSION
     run_id: str
+    name: str | None = None  # display name chosen in the UI (D-031); not part of any context
     created_at: AwareDatetime
     user_intent: UserIntent
     stage_status: dict[StageId, StageStatus]
@@ -315,6 +319,13 @@ class LifecycleContext(_Model):
     token_ledger: list[TokenLedgerEntry] = []
 
     # ---- helpers -------------------------------------------------------------------------------
+
+    def last_activity(self) -> AwareDatetime:
+        """Time of the latest recorded change (artifact, gate event, digest, ledger entry)."""
+        times = [self.created_at]
+        times += [a.created_at for a in self.artifacts] + [e.timestamp for e in self.gate_events]
+        times += [d.generated_at for d in self.digests] + [t.timestamp for t in self.token_ledger]
+        return max(times)
 
     def status(self, stage: StageId) -> StageStatus:
         return self.stage_status.get(stage, StageStatus.NOT_STARTED)

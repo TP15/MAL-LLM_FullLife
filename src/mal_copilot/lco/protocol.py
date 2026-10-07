@@ -266,3 +266,113 @@ def reopen(repo: LCORepository, run_id: str, stage: StageId, actor: str, reason:
         _mark_later_stages_stale(repo, lco, stage)
         repo.set_stage_status(run_id, stage, StageStatus.IN_PROGRESS)
         return event
+
+
+# ---- read model for the gate panel (UI spec §7) ------------------------------------------------
+
+
+def gate_conditions(lco: LifecycleContext, stage: StageId) -> dict[str, object]:
+    """The crossing conditions of ``stage`` as a checklist, computed from the protocol rules.
+
+    Each condition is ``{id, label, status, required, reason}`` with ``status`` one of ``ok``,
+    ``fail``, ``warn``, ``pending``. ``approve`` is possible exactly when the stage is
+    ``ready_for_gate`` and no required condition fails - the same checks :func:`approve` makes.
+    """
+    status = lco.status(stage)
+    conditions: list[dict[str, object]] = []
+
+    def add(cid: str, label: str, state: str, reason: str = "", required: bool = True) -> None:
+        conditions.append(
+            {"id": cid, "label": label, "status": state, "required": required, "reason": reason}
+        )
+
+    previous = stage.previous()
+    if previous is not None:
+        ok = lco.status(previous) == StageStatus.APPROVED
+        add(
+            "previous_approved",
+            f"Stage {previous.value} approved",
+            "ok" if ok else "fail",
+            "" if ok else f"Gate of stage {previous.value} not approved yet",
+        )
+    artifact = lco.latest_artifact(stage, PRIMARY_KIND[stage])
+    if artifact is None:
+        add("artifact", "Primary artifact exists", "fail", "Nothing generated yet")
+    else:
+        result = artifact.validation
+        if result is None:
+            add("validated", f"Latest artifact v{artifact.version} validated", "fail", "Not validated")
+        else:
+            validator = f"{result.validator} {result.validator_version}"
+            label = f"Latest artifact v{artifact.version} validated by {validator}"
+            errors = sum(1 for d in result.diagnostics if d.severity == "error")
+            add(
+                "validated",
+                label,
+                "ok" if result.passed else "fail",
+                "" if result.passed else f"Validation failed ({errors} errors)",
+            )
+            bound = result.checked_artifact_sha256 == artifact.sha256
+            add(
+                "hash_bound",
+                "Validation bound to the artifact hash",
+                "ok" if bound else "fail",
+                "" if bound else "The validation result belongs to other content",
+            )
+    if status == StageStatus.STALE:
+        add(
+            "not_stale",
+            "Stage is up to date",
+            "fail",
+            "An upstream stage was reopened: regenerate this stage",
+        )
+    later = stage.later()
+    open_next = [q for q in lco.open_questions if q.status == "open" and q.target_stage in later]
+    open_here = [q for q in lco.open_questions if q.status == "open" and q.target_stage == stage]
+    if open_here:
+        add(
+            "questions_here",
+            f"{len(open_here)} open question(s) targeted at this stage",
+            "warn",
+            ", ".join(q.question_id for q in open_here),
+            required=False,
+        )
+    if open_next:
+        add(
+            "questions_next",
+            f"{len(open_next)} open question(s) for later stages (non-blocking)",
+            "warn",
+            ", ".join(q.question_id for q in open_next),
+            required=False,
+        )
+    digest = lco.current_digest(stage)
+    if status == StageStatus.APPROVED:
+        if digest is None:
+            add(
+                "digest",
+                "Digest generated",
+                "fail",
+                "Digest generation failed: regenerate it",
+                required=False,
+            )
+        else:
+            add("digest", "Digest generated", "ok", required=False)
+    else:
+        add("digest", "Digest will be generated after approval", "pending", required=False)
+
+    blocking = [c for c in conditions if c["required"] and c["status"] == "fail"]
+    active = [d for d in lco.decisions if d.stage == stage and d.status == "active"]
+    stale_on_change = [s.value for s in later if lco.status(s) != StageStatus.NOT_STARTED]
+    return {
+        "stage": stage.value,
+        "status": status.value,
+        "artifact": artifact.model_dump(mode="json") if artifact else None,
+        "conditions": conditions,
+        "can_approve": status == StageStatus.READY_FOR_GATE and not blocking,
+        "can_override": status in (StageStatus.READY_FOR_GATE, StageStatus.APPROVED) and bool(active),
+        "can_reopen": status == StageStatus.APPROVED,
+        "can_regenerate_digest": status == StageStatus.APPROVED,
+        "active_decision_ids": [d.decision_id for d in active],
+        "stale_on_override_or_reopen": stale_on_change,
+        "digest": digest.model_dump(mode="json") if digest else None,
+    }

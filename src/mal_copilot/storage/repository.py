@@ -93,10 +93,11 @@ class LCORepository:
 
     # ---- runs ----------------------------------------------------------------------------------
 
-    def create_run(self, intent: UserIntent, run_id: str | None = None) -> str:
+    def create_run(self, intent: UserIntent, run_id: str | None = None, name: str | None = None) -> str:
         run_id = run_id or new_uuid()
         lco = LifecycleContext(
             run_id=run_id,
+            name=name,
             created_at=utcnow(),
             user_intent=intent,
             stage_status={s: StageStatus.NOT_STARTED for s in StageId},
@@ -119,9 +120,12 @@ class LCORepository:
             summaries.append(
                 RunSummary(
                     run_id=run_id,
+                    name=lco.name,
                     created_at=lco.created_at,
                     stage_status=lco.stage_status,
                     intent_preview=lco.user_intent.text[:120],
+                    total_tokens=sum(t.input_tokens + t.output_tokens for t in lco.token_ledger),
+                    last_activity=lco.last_activity(),
                 )
             )
         summaries.sort(key=lambda s: s.created_at, reverse=True)
