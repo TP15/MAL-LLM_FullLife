@@ -9,8 +9,12 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from mal_copilot.analysis.defenses import minimal_blocking_sets, single_defense_impact
+from mal_copilot.analysis.paths import find_paths
 from mal_copilot.analysis.reachability import analyse_reachability, reach
 from mal_copilot.analysis.semantics import Step, StepGraph, defense_probability
+from mal_copilot.analysis.whatif import AssociationCut, apply_cuts, copy_model
+from mal_copilot.validators.maltoolbox_env import maltoolbox_modules
 from mal_copilot.validators.toolbox_model import ToolboxModelChecker, load_language
 from tests.conftest import DEMO
 
@@ -205,3 +209,97 @@ def test_depths_satisfy_the_or_min_and_max_rules(case: tuple[StepGraph, list[str
         reached_parents = [result.depth[p] for p in g.parents[name] if p in result.depth]
         expected = min(reached_parents) if g.steps[name].kind == "or" else max(reached_parents)
         assert d == expected + 1 and all(p in result.depth for p in result.via[name])
+
+
+# ---- defenses (M3) ---------------------------------------------------------------------------
+
+
+def test_single_defense_impact_on_the_demo(demo: StepGraph) -> None:
+    impacts = single_defense_impact(demo, ENTRIES, [TARGET], demo.enabled_defenses())
+    assert [(i.defense, i.blocked_targets, i.steps_lost) for i in impacts] == [
+        ("customer-db:encrypted", [TARGET], 2),
+        ("alice:securityAwarenessTraining", [], 10),
+        ("cred-alice:mfa", [], 8),
+        ("cred-admin:mfa", [], 3),
+        ("db-server:patched", [], 1),
+    ]
+
+
+def test_minimal_blocking_sets_on_the_demo(demo: StepGraph) -> None:
+    enabled = demo.enabled_defenses()
+    sets = minimal_blocking_sets(demo, ENTRIES, [TARGET], enabled, max_size=3)
+    assert sets == [
+        ["customer-db:encrypted"],
+        ["alice:securityAwarenessTraining", "db-server:patched"],
+        ["cred-admin:mfa", "db-server:patched"],
+        ["cred-alice:mfa", "db-server:patched"],
+    ]
+    for chosen in sets:  # every set blocks, no proper subset does
+        assert not reach(demo, ENTRIES, enabled | set(chosen)).reached(TARGET)
+        for drop in chosen:
+            assert reach(demo, ENTRIES, enabled | (set(chosen) - {drop})).reached(TARGET)
+    assert minimal_blocking_sets(demo, ENTRIES, [TARGET], enabled, max_size=1) == [["customer-db:encrypted"]]
+    assert minimal_blocking_sets(demo, ENTRIES, [], enabled, max_size=2) == []
+
+
+# ---- what-if (M3) ----------------------------------------------------------------------------
+
+
+def _signature(attack_graph: Any) -> list[tuple[str, tuple[str, ...]]]:
+    return sorted(
+        (n.full_name, tuple(sorted(c.full_name for c in n.children))) for n in attack_graph.nodes.values()
+    )
+
+
+def test_association_cut_uses_partial_regeneration_correctly(demo_check: Any) -> None:
+    cut = AssociationCut.parse("db-server.networks=office-lan")
+    model, partial = apply_cuts(demo_check.model, [cut])
+    full = maltoolbox_modules().AttackGraph(model.lang_graph, copy_model(model))
+    assert _signature(partial) == _signature(full)
+    summary = analyse_reachability(StepGraph.from_attack_graph(partial), ENTRIES, [TARGET])
+    assert not summary.targets[0].reached
+    original = demo_check.model.get_asset_by_name("db-server").associated_assets["networks"]
+    assert {a.name for a in original} == {"office-lan"}  # the analysed model is not modified
+
+
+@pytest.mark.parametrize("text", ["db-server.networks", "networks=office-lan", ".x=y", "a.=b"])
+def test_cut_syntax(text: str) -> None:
+    with pytest.raises(ValueError, match="ASSET.FIELD=OTHER_ASSET"):
+        AssociationCut.parse(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [("db-server.networks=alice", "no such association"), ("mainframe.networks=office-lan", "unknown asset")],
+)
+def test_cut_must_exist(demo_check: Any, text: str, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        apply_cuts(demo_check.model, [AssociationCut.parse(text)])
+
+
+# ---- paths (M3) ------------------------------------------------------------------------------
+
+
+def test_paths_with_the_pattern_finder(demo: StepGraph, demo_check: Any) -> None:
+    reached = reach(demo, ENTRIES, demo.enabled_defenses()).depth
+    paths = find_paths(demo_check.attack_graph, "office-lan:access", TARGET, 8, 20, reached)
+    assert [(p.hops, p.steps[2]) for p in paths] == [
+        (5, "db-server:exploitVulnerability"),
+        (5, "db-server:login"),
+    ]
+    assert all(p.unreachable_steps == [] for p in paths)
+    assert find_paths(demo_check.attack_graph, "office-lan:access", TARGET, 4, 20) == []
+    assert len(find_paths(demo_check.attack_graph, "office-lan:access", TARGET, 8, 1)) == 1
+
+
+def test_paths_mark_steps_blocked_under_mal_semantics(demo: StepGraph, demo_check: Any) -> None:
+    reached = reach(demo, ENTRIES, demo.enabled_defenses()).depth
+    paths = find_paths(
+        demo_check.attack_graph, "office-lan:access", "laptop-alice:compromise", 3, 20, reached
+    )
+    assert [p.unreachable_steps for p in paths] == [["laptop-alice:exploitVulnerability"], []]
+
+
+def test_paths_reject_unknown_steps(demo_check: Any) -> None:
+    with pytest.raises(LookupError, match="Did you mean"):
+        find_paths(demo_check.attack_graph, "office-lan:acess", TARGET, 8, 20)

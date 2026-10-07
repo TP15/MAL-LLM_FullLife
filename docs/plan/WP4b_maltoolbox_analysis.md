@@ -47,7 +47,7 @@ docs/notes/maltoolbox_api.md
   (the set of steps that realise it). Comparison with plain graph reachability (`attack_graph_to_nx`), which ignores
   AND semantics and defenses. *Tests:* hand-built graphs for OR/AND/defense/existence cases, the demo instance,
   over-approximation is a superset.
-- [ ] **M3 Defenses, what-if, paths.** For every defense that is not enabled: which targets become unreachable when
+- [x] **M3 Defenses, what-if, paths.** For every defense that is not enabled: which targets become unreachable when
   it alone is enabled. Minimal blocking defense sets up to size `MALC_ANALYSIS_MAX_CUT_SIZE`. What-if association
   cuts: remove associations in a copy of the model, update the attack graph with `partially_regenerate_graph` and
   compare with the baseline. Path enumeration between two steps with the pattern finder (bounded by
@@ -75,5 +75,5 @@ byte; the new codes and the reachability semantics are documented in `docs/notes
 |---|---|---|
 | M1 | done | `validators/toolbox_model.py`, `docs/notes/maltoolbox_api.md`, `tests/unit/test_toolbox_model.py` |
 | M2 | done | `analysis/semantics.py`, `analysis/reachability.py`, `tests/unit/test_analysis.py` |
-| M3 | open | `analysis/defenses.py`, `analysis/whatif.py`, `analysis/paths.py`, `tests/unit/test_analysis.py` |
+| M3 | done | `analysis/defenses.py`, `analysis/whatif.py`, `analysis/paths.py`, `tests/unit/test_analysis.py` |
 | M4 | open | `analysis/report.py`, `cli.py`, `api/app.py`, `pipeline.py`, `cases/demo/expected/toolbox_analysis.*` |
