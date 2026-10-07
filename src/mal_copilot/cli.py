@@ -9,6 +9,8 @@ Examples::
     mal-copilot runs show <run>
     mal-copilot context <run> --stage instance --task "..." # inspect the assembled context
     mal-copilot ledger <run> --csv ledger.csv               # token ledger for the evaluation
+    mal-copilot toolbox validate language.mal model.json    # any mal-toolbox model file
+    mal-copilot toolbox analyze language.mal model.json --config sim_config.json --cut a.field=b
 """
 
 from __future__ import annotations
@@ -18,12 +20,27 @@ from pathlib import Path
 
 import typer
 
+from mal_copilot.analysis.paths import find_paths
+from mal_copilot.analysis.reachability import reach
+from mal_copilot.analysis.report import ToolboxReport, analyse_files
+from mal_copilot.analysis.semantics import StepGraph
+from mal_copilot.analysis.whatif import AssociationCut
 from mal_copilot.config import Settings, get_settings
 from mal_copilot.lco import protocol
 from mal_copilot.lco.assembler import assemble
 from mal_copilot.lco.export import export_run, import_run
-from mal_copilot.lco.models import ArtifactKind, StageId
-from mal_copilot.pipeline import Copilots, build_copilots, ledger_csv, run_case, write_outputs
+from mal_copilot.lco.models import ArtifactKind, StageId, ValidationResult
+from mal_copilot.pipeline import (
+    Copilots,
+    analyse_run,
+    analysis_request,
+    build_copilots,
+    ledger_csv,
+    run_case,
+    write_outputs,
+)
+from mal_copilot.stages.stage3_sim.config_schema import SimulationConfig
+from mal_copilot.validators.toolbox_model import ToolboxModelChecker, load_language, parse_model
 
 app = typer.Typer(help="LLM copilots across the MAL lifecycle.", no_args_is_help=True)
 runs_app = typer.Typer(help="Inspect, export and import runs.", no_args_is_help=True)
@@ -31,12 +48,16 @@ dsl_app = typer.Typer(help="Stage 1: MAL language.", no_args_is_help=True)
 instance_app = typer.Typer(help="Stage 2: instance model.", no_args_is_help=True)
 sim_app = typer.Typer(help="Stage 3: simulation and report.", no_args_is_help=True)
 gate_app = typer.Typer(help="Human gate decisions.", no_args_is_help=True)
+toolbox_app = typer.Typer(
+    help="mal-toolbox: validate instance models and analyse their attack graphs.", no_args_is_help=True
+)
 for sub, name in (
     (runs_app, "runs"),
     (dsl_app, "dsl"),
     (instance_app, "instance"),
     (sim_app, "sim"),
     (gate_app, "gate"),
+    (toolbox_app, "toolbox"),
 ):
     app.add_typer(sub, name=name)
 
@@ -257,6 +278,128 @@ def export_handoff(run_id: str, stage: StageId = typer.Option(...), out: Path = 
     for name, payload in payloads.items():
         (out / name).write_text(json.dumps(payload, indent=2), encoding="utf-8")
     typer.echo(f"hand-over package written to {out}")
+
+
+# ---- mal-toolbox (WP4b) ----------------------------------------------------------------------
+
+
+def _toolbox_check(language: Path, model: Path) -> tuple[ValidationResult | None, ToolboxReport]:
+    return analyse_files(language.read_bytes(), language.name, model.read_bytes())
+
+
+def _print_diagnostics(report: ToolboxReport) -> None:
+    for d in report.diagnostics:
+        typer.echo(f"{d.severity.value:7} {d.code:28} {d.location or '-':24} {d.message}")
+    typer.echo("model is valid" if report.passed else "model is NOT valid")
+
+
+@toolbox_app.command("validate")
+def toolbox_validate(language: Path, model: Path, as_json: bool = typer.Option(False, "--json")) -> None:
+    """Validate a mal-toolbox model file (JSON/YAML) against a language (.mal/.mar/.json/.yml)."""
+    result, report = _toolbox_check(language, model)
+    if as_json:
+        _print(result if result is not None else report)
+    else:
+        _print_diagnostics(report)
+    if not report.passed:
+        raise typer.Exit(code=1)
+
+
+def _defense_flags(values: list[str]) -> dict[str, bool]:
+    flags = {}
+    for value in values:
+        name, _, state = value.rpartition("=")
+        if not name or state not in ("on", "off"):
+            raise typer.BadParameter(f"'{value}' is not of the form ASSET:DEFENSE=on|off")
+        flags[name] = state == "on"
+    return flags
+
+
+@toolbox_app.command("analyze")
+def toolbox_analyze(
+    language: Path,
+    model: Path,
+    entry: list[str] = typer.Option(
+        [], "--entry", help="Entry point ASSET:STEP (default: @entrypoint tags)."
+    ),
+    target: list[str] = typer.Option([], "--target", help="Target ASSET:STEP."),
+    defense: list[str] = typer.Option([], "--defense", help="Defense state ASSET:DEFENSE=on|off."),
+    cut: list[str] = typer.Option([], "--cut", help="What-if: remove association ASSET.FIELD=OTHER."),
+    config: Path | None = typer.Option(None, help="Take entry points, targets, variants from a sim config."),
+    out: Path | None = typer.Option(None, help="Directory for toolbox_analysis.json/.md."),
+) -> None:
+    """Validate, then analyse reachability, defenses and what-if cuts (no LLM involved)."""
+    settings = get_settings()
+    sim_config = SimulationConfig.model_validate_json(config.read_bytes()) if config else None
+    request = analysis_request(settings, sim_config)
+    request.entry_points += entry
+    request.targets += target
+    request.defense_overrides.update(_defense_flags(defense))
+    request.cuts += [AssociationCut.parse(c) for c in cut]
+    _, report = analyse_files(language.read_bytes(), language.name, model.read_bytes(), request)
+    if report.analysis is None:
+        _print_diagnostics(report)
+        raise typer.Exit(code=1)
+    if out:
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "toolbox_analysis.json").write_text(report.analysis.model_dump_json(indent=2) + "\n", "utf-8")
+        (out / "toolbox_analysis.md").write_text(report.analysis.to_markdown(), "utf-8")
+    typer.echo(report.analysis.to_markdown())
+
+
+@toolbox_app.command("paths")
+def toolbox_paths(
+    language: Path,
+    model: Path,
+    source: str,
+    target: str,
+    max_hops: int | None = None,
+    max_paths: int | None = None,
+) -> None:
+    """Graph paths SOURCE -> TARGET (pattern finder).
+
+    Steps an attacker starting at SOURCE alone cannot reach under MAL semantics are marked.
+    """
+    settings = get_settings()
+    lg, diagnostics = load_language(language.read_bytes(), language.name)
+    check = (
+        ToolboxModelChecker(lg).check(parse_model(model.read_bytes())[0] or {}) if lg is not None else None
+    )
+    if check is None or check.attack_graph is None:
+        _print_diagnostics(
+            ToolboxReport(passed=False, diagnostics=check.diagnostics if check else diagnostics)
+        )
+        raise typer.Exit(code=1)
+    graph = StepGraph.from_attack_graph(check.attack_graph)
+    reached = reach(graph, [source], graph.enabled_defenses()).depth
+    paths = find_paths(
+        check.attack_graph,
+        source,
+        target,
+        max_hops or settings.analysis_max_path_hops,
+        max_paths or settings.analysis_max_paths,
+        reached,
+    )
+    for path in paths:
+        marks = [f"{s} [unreachable]" if s in path.unreachable_steps else s for s in path.steps]
+        typer.echo(f"{path.hops:2} hops: " + " -> ".join(marks))
+    if not paths:
+        typer.echo("no path within the hop limit")
+
+
+@toolbox_app.command("run")
+def toolbox_run(run_id: str, out: Path | None = None) -> None:
+    """Analyse the latest instance model of a run (entry points/targets from its sim config)."""
+    report = analyse_run(_copilots(), run_id)
+    if report is None:
+        typer.echo("the run has no language and instance model yet")
+        raise typer.Exit(code=1)
+    if report.analysis is None:
+        _print_diagnostics(report)
+        raise typer.Exit(code=1)
+    if out:
+        out.write_text(report.analysis.to_markdown(), encoding="utf-8")
+    typer.echo(report.analysis.to_markdown())
 
 
 @app.command()

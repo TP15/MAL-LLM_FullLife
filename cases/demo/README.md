@@ -23,5 +23,10 @@ Expected result (baseline): the customer database is exfiltrated within the hori
 path remains), prompt patching of the database server alone has almost no effect because the
 credential path stays open. See `expected/report.md`.
 
+The qualitative mal-toolbox analysis (`expected/toolbox_analysis.md`) adds the exact counterpart:
+the target is reachable in the baseline and in both variants; the only single defense that cuts
+it off is encryption of the customer database, and patching the database server works only in
+combination with awareness training or MFA.
+
 Note: the fixtures were written by hand to illustrate the pipeline; they are not output of a real
 model. Record real answers with `MALC_RECORD_FIXTURES_DIR` for empirical case studies.

@@ -14,6 +14,9 @@ Endpoints (synchronous, D-012; handlers stay thin so they can move behind a queu
     GET  /v1/runs/{run_id}/simulation/report       rendered Markdown of the validated report
     POST /v1/runs/{run_id}/gates/{stage}/approve | override | reopen
     GET  /v1/runs/{run_id}/export                  complete run export (LCO + blobs)
+    GET  /v1/runs/{run_id}/instance/analysis       mal-toolbox analysis of the current instance model
+    POST /v1/toolbox/validate                      validate a mal-toolbox model file (language + model)
+    POST /v1/toolbox/analyze                       validate + qualitative attack-graph analysis
     POST /generate-mal                             legacy MAL-LLM contract (form fields)
 
 Domain errors are mapped to HTTP status codes: invalid protocol transitions -> 409, unknown runs
@@ -22,6 +25,7 @@ Domain errors are mapped to HTTP status codes: invalid protocol transitions -> 4
 
 from __future__ import annotations
 
+import json
 import logging
 from functools import lru_cache
 from typing import Any
@@ -29,9 +33,10 @@ from typing import Any
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from mal_copilot import __version__
+from mal_copilot.analysis.report import AnalysisOptions, analyse_files
 from mal_copilot.config import get_settings
 from mal_copilot.errors import (
     CapExceeded,
@@ -46,7 +51,7 @@ from mal_copilot.lco import protocol
 from mal_copilot.lco.assembler import assemble
 from mal_copilot.lco.export import export_run
 from mal_copilot.lco.models import StageId
-from mal_copilot.pipeline import Copilots, build_copilots
+from mal_copilot.pipeline import Copilots, analyse_run, build_copilots
 from mal_copilot.stages.stage1_dsl.service import Stage1Service
 from mal_copilot.stages.stage2_instance.service import Stage2Service
 from mal_copilot.stages.stage3_sim.service import Stage3Service
@@ -198,6 +203,45 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
         if current is None:
             raise HTTPException(404, "no instance model yet")
         return {"instance": current[0].model_dump(), "gap_report": current[1].model_dump()}
+
+    @app.get("/v1/runs/{run_id}/instance/analysis")
+    def instance_analysis(run_id: str, c: Copilots = C) -> dict[str, Any]:
+        """mal-toolbox validation and analysis; entry points/targets from the stage-3 config."""
+        report = analyse_run(c, run_id)
+        if report is None:
+            raise HTTPException(404, "no language and instance model yet")
+        return report.model_dump(mode="json")
+
+    # ---- mal-toolbox (WP4b) ------------------------------------------------------------------
+
+    @app.post("/v1/toolbox/validate")
+    async def toolbox_validate(
+        language: UploadFile = File(...), model: UploadFile = File(...)
+    ) -> dict[str, Any]:
+        """Validate any mal-toolbox model file (JSON/YAML) against a language (.mal/.mar/.json/.yml)."""
+        _, report = analyse_files(
+            await language.read(), language.filename or "language.mal", await model.read()
+        )
+        return report.model_dump(mode="json")
+
+    @app.post("/v1/toolbox/analyze")
+    async def toolbox_analyze(
+        language: UploadFile = File(...),
+        model: UploadFile = File(...),
+        options: str = Form("{}", description="JSON of AnalysisOptions"),
+        c: Copilots = C,
+    ) -> dict[str, Any]:
+        """Validate, then analyse reachability, defenses, variants and association cuts."""
+        try:
+            request = AnalysisOptions.model_validate(json.loads(options)).to_request(
+                c.settings.analysis_max_cut_size
+            )
+            _, report = analyse_files(
+                await language.read(), language.filename or "language.mal", await model.read(), request
+            )
+        except (json.JSONDecodeError, ValidationError, ValueError, LookupError) as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return report.model_dump(mode="json")
 
     # ---- stage 3 -----------------------------------------------------------------------------
 

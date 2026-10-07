@@ -87,7 +87,10 @@ src/mal_copilot/
   storage/               run documents and content-addressed blobs (memory / local disk / Cloud Storage)
   llm/                   provider-neutral LLM interface; Gemini, Claude, OpenAI, offline fake,
                          fixture recorder, token ledger
-  validators/            deterministic validators: MAL compiler, conformance, simulation config
+  validators/            deterministic validators: MAL compiler, conformance, simulation config,
+                         mal-toolbox model files
+  analysis/              qualitative attack-graph analyses with mal-toolbox (reachability, defenses,
+                         what-if association cuts, paths)
   stages/common/         repair loop, rationale capture, glossary, compiled-language view
   stages/stage1_dsl/     MAL JSON schema, transpiler, prompts, RAG, ingest, service
   stages/stage2_instance/ dynamic schema, inventory, conversion to mal-toolbox, service
@@ -160,6 +163,22 @@ uv run mal-copilot context <run_id> --stage instance         # inspect what a co
 uv run mal-copilot ledger <run_id> --csv ledger.csv          # tokens, latency per call
 ```
 
+### mal-toolbox: validating instance models and analysing attack graphs
+
+Independent of the copilots, any instance model in mal-toolbox format can be validated against a
+MAL language and analysed qualitatively (reachability under MAL semantics, defenses that cut off
+the attacker, what-if association cuts, graph paths). No LLM is involved; see
+[docs/notes/analysis.md](docs/notes/analysis.md).
+
+```bash
+E=cases/demo/expected
+uv run mal-copilot toolbox validate $E/language.mal $E/instance_model.json
+uv run mal-copilot toolbox analyze  $E/language.mal $E/instance_model.json --config $E/sim_config.json \
+    --cut db-server.networks=office-lan --defense db-server:patched=on
+uv run mal-copilot toolbox paths    $E/language.mal $E/instance_model.json office-lan:access customer-db:exfiltrate
+uv run mal-copilot toolbox run <run_id>                       # current instance model of a run
+```
+
 ### HTTP API
 
 `uv run uvicorn mal_copilot.api.app:app --reload` starts the API locally (OpenAPI UI at `/docs`).
@@ -184,6 +203,8 @@ All settings are environment variables with the prefix `MALC_` (see
 | `MALC_RAG_INDEX_PATH` | – (image: `/app/faiss_index`) | FAISS index of a knowledge base; the original CAPEC index is supported as-is |
 | `MALC_RECORD_FIXTURES_DIR` | – | record real model answers for offline replay |
 | `MALC_CAP_*` | see config | configurable length caps of LCO text fields |
+| `MALC_ANALYSIS_MAX_CUT_SIZE` | `2` | largest defense combination searched by the toolbox analysis |
+| `MALC_ANALYSIS_MAX_PATH_HOPS` / `MALC_ANALYSIS_MAX_PATHS` | `8` / `20` | bounds of the path search |
 
 ## 6. Deployment on Google Cloud
 
@@ -220,7 +241,7 @@ PROJECT_ID=<project> PROVIDER=gemini ./deploy/deploy.sh        # build + deploy
 | [docs/deployment_gcp.md](docs/deployment_gcp.md) | Google Cloud deployment |
 | [docs/evaluation.md](docs/evaluation.md) | how to run the experiments for the paper |
 | [docs/notes/legacy_comparison.md](docs/notes/legacy_comparison.md) | comparison with the original MAL-LLM implementation, MAL correctness checks |
-| [docs/notes/](docs/notes/) | technical notes (mal-toolbox format, MAL validator, simulation engine, schema honesty) |
+| [docs/notes/](docs/notes/) | technical notes (mal-toolbox format and API, MAL validator, attack-graph analysis, simulation engine, schema honesty) |
 | [docs/plan/DECISIONS.md](docs/plan/DECISIONS.md) | architecture decision records (ADR) |
 | [docs/plan/](docs/plan/) | work-package specifications WP2–WP5 with implementation status |
 

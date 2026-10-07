@@ -13,6 +13,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+from mal_copilot.analysis.report import AnalysisRequest, ToolboxReport, analyse_files
 from mal_copilot.config import Settings
 from mal_copilot.lco.export import export_run
 from mal_copilot.lco.models import ArtifactKind, StageId
@@ -21,6 +22,7 @@ from mal_copilot.llm.factory import build_llm
 from mal_copilot.stages.common.base import StageService
 from mal_copilot.stages.stage1_dsl.service import Stage1Service
 from mal_copilot.stages.stage2_instance.service import Stage2Service
+from mal_copilot.stages.stage3_sim.config_schema import SimulationConfig
 from mal_copilot.stages.stage3_sim.report import render_html
 from mal_copilot.stages.stage3_sim.service import Stage3Service
 from mal_copilot.storage.base import BlobStore
@@ -150,6 +152,57 @@ def write_outputs(copilots: Copilots, run_id: str, out: Path) -> None:
         (out / "report.html").write_text(render_html(report), encoding="utf-8")
     except Exception:  # no validated report (yet)
         pass
+    toolbox = analyse_run(copilots, run_id)
+    if toolbox is not None and toolbox.analysis is not None:
+        (out / "toolbox_analysis.json").write_text(
+            toolbox.analysis.model_dump_json(indent=2) + "\n", encoding="utf-8"
+        )
+        (out / "toolbox_analysis.md").write_text(toolbox.analysis.to_markdown(), encoding="utf-8")
     (out / "ledger.csv").write_text(ledger_csv(copilots.repo, run_id), encoding="utf-8")
     export = export_run(copilots.repo, copilots.blobs, run_id, include_blobs=True)
     (out / "lco_export.json").write_text(json.dumps(export, indent=1, sort_keys=True), encoding="utf-8")
+
+
+# ---- mal-toolbox analysis of a run (WP4b) ---------------------------------------------------------
+
+
+def analysis_request(settings: Settings, config: SimulationConfig | None) -> AnalysisRequest:
+    """Entry points, targets, defense states and variants of the stage-3 configuration, as full
+    step names ``"<asset id>:<step>"`` (the instance model uses the asset id as toolbox name)."""
+    request = AnalysisRequest(max_cut_size=settings.analysis_max_cut_size)
+    if config is None:
+        return request  # entry points from @entrypoint tags, no targets
+    request.entry_points = [f"{e.asset_id}:{e.attack_step}" for a in config.attackers for e in a.entry_points]
+    request.targets = [f"{t.asset_id}:{t.attack_step}" for t in config.targets]
+    request.defense_overrides = {f"{d.asset_id}:{d.defense}": d.enabled for d in config.defense_states}
+    request.variants = {
+        v.name: {f"{d.asset_id}:{d.defense}": d.enabled for d in v.defense_states} for v in config.variants
+    }
+    return request
+
+
+def analyse_run(
+    copilots: Copilots, run_id: str, request: AnalysisRequest | None = None
+) -> ToolboxReport | None:
+    """Validate and analyse the run's latest instance model with mal-toolbox (``None`` before stage 2).
+
+    Without an explicit request, entry points, targets and variants come from the latest stage-3
+    configuration, if there is one.
+    """
+    lco = copilots.repo.get_run(run_id)
+
+    def latest(stage: StageId, kind: ArtifactKind) -> bytes | None:
+        artifact = lco.latest_artifact(stage, kind)
+        return copilots.blobs.get(artifact.blob_uri, artifact.sha256) if artifact else None
+
+    language, model = (
+        latest(StageId.DSL, ArtifactKind.MAL_SOURCE),
+        latest(StageId.INSTANCE, ArtifactKind.INSTANCE_MODEL),
+    )
+    if language is None or model is None:
+        return None
+    if request is None:
+        config_bytes = latest(StageId.SIMULATION, ArtifactKind.SIM_CONFIG)
+        config = SimulationConfig.model_validate_json(config_bytes) if config_bytes else None
+        request = analysis_request(copilots.settings, config)
+    return analyse_files(language, "language.mal", model, request)[1]

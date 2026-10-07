@@ -53,7 +53,7 @@ docs/notes/maltoolbox_api.md
   compare with the baseline. Path enumeration between two steps with the pattern finder (bounded by
   `MALC_ANALYSIS_MAX_PATH_HOPS`, `MALC_ANALYSIS_MAX_PATHS`). *Tests:* demo results, partial regeneration equals full
   regeneration, minimality of reported sets.
-- [ ] **M4 Report and integration.** `ToolboxAnalysis` (JSON) and Markdown rendering; CLI `mal-copilot toolbox
+- [x] **M4 Report and integration.** `ToolboxAnalysis` (JSON) and Markdown rendering; CLI `mal-copilot toolbox
   validate | analyze | paths`; API `POST /v1/toolbox/validate`, `POST /v1/toolbox/analyze`,
   `GET /v1/runs/{id}/instance/analysis` (entry points and targets from the stage-3 configuration if present,
   otherwise from `@entrypoint` tags). The offline e2e writes `toolbox_analysis.json/.md` to the outputs;
@@ -76,4 +76,4 @@ byte; the new codes and the reachability semantics are documented in `docs/notes
 | M1 | done | `validators/toolbox_model.py`, `docs/notes/maltoolbox_api.md`, `tests/unit/test_toolbox_model.py` |
 | M2 | done | `analysis/semantics.py`, `analysis/reachability.py`, `tests/unit/test_analysis.py` |
 | M3 | done | `analysis/defenses.py`, `analysis/whatif.py`, `analysis/paths.py`, `tests/unit/test_analysis.py` |
-| M4 | open | `analysis/report.py`, `cli.py`, `api/app.py`, `pipeline.py`, `cases/demo/expected/toolbox_analysis.*` |
+| M4 | done | `analysis/report.py`, `cli.py`, `api/app.py`, `pipeline.py`, `cases/demo/expected/toolbox_analysis.*` |

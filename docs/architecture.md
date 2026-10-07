@@ -121,6 +121,13 @@ sequenceDiagram
 * **Output format.** The instance model is stored in the mal-toolbox model format (ADR D-007), so the
   attack graph can be generated without conversion ([notes/maltoolbox_format.md](notes/maltoolbox_format.md)).
 
+* **mal-toolbox analysis (WP4b).** Independently of the gate, the instance model can be analysed
+  with mal-toolbox: reachability under MAL semantics, defenses that cut off the attacker, what-if
+  association cuts and graph paths ([notes/analysis.md](notes/analysis.md)). The analysis is
+  advisory (ADR D-026): it is shown to the human and written to the e2e outputs, but it is not a
+  gate condition and not part of the assembled context. Model files that do not come from the
+  copilot are validated first by `ToolboxModelChecker` (ADR D-028).
+
 ### 3.3 Stage 3 – simulation copilot
 
 * **Configuration.** Entry points, targets, defense states, TTC overrides, defense variants and Monte
