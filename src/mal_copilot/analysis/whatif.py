@@ -45,7 +45,8 @@ def copy_model(model: Any) -> Any:
 def apply_cuts(model: Any, cuts: Iterable[AssociationCut]) -> tuple[Any, Any]:
     """Return ``(model copy without the associations, its attack graph)``.
 
-    Raises ``ValueError`` if a cut names an asset or association that does not exist.
+    Raises ``ValueError`` if a cut names an asset or association that does not exist. A link given
+    from both sides (``a.f=b`` and ``b.g=a``) is removed once.
     """
     mt = maltoolbox_modules()
     copy = copy_model(model)
@@ -55,6 +56,10 @@ def apply_cuts(model: Any, cuts: Iterable[AssociationCut]) -> tuple[Any, Any]:
         asset, other = copy.get_asset_by_name(cut.asset), copy.get_asset_by_name(cut.other)
         if asset is None or other is None:
             raise ValueError(f"cut {cut}: unknown asset '{cut.asset if asset is None else cut.other}'")
+        assoc = asset.lg_asset.associations.get(cut.field)
+        reverse = (other, assoc.get_opposite_fieldname(cut.field), asset) if assoc is not None else None
+        if reverse in removed:  # the same link was already cut from the other side
+            continue
         if other not in asset.associated_assets.get(cut.field, set()):
             raise ValueError(f"cut {cut}: no such association in the model")
         asset.remove_associated_assets(cut.field, {other})

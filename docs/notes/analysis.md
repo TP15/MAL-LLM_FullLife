@@ -35,19 +35,29 @@ it leads to. Attack steps are `or` and `and` nodes. *Conditions* are defense (`#
 
 Given entry points *E*, the set *R* of reached steps is the least set such that
 
-1. *E* ⊆ *R*;
+1. *E* ⊆ *R* – entry points are an assumption about what the attacker already holds and are
+   reached unconditionally, even if a condition guards them;
 2. an OR step is in *R* if at least one of its attack-step parents is in *R*;
 3. an AND step is in *R* if all of its attack-step parents (at least one) are in *R* and all its
-   condition parents hold.
+   condition parents hold. An AND step without attack-step parents is therefore reachable only as an
+   entry point.
 
 Conditions never block OR steps: an enabled defense only blocks AND steps (MAL semantics; the
 stage-1 lint `MAL_DEFENSE_GUARDS_OR_STEP` warns about defenses on OR steps). Time-to-compromise
 distributions are ignored.
 
-**Note on the Monte Carlo engine.** The engine of WP5 currently blocks *any* step with an enabled
-defense parent, including OR steps (open point in [simulation_engine.md](simulation_engine.md)).
-The two agree on languages that follow the MAL defense pattern (defenses guard AND steps), such as
-the demo language. The engine is left unchanged until the owner provides the simulation context.
+**Differences to the Monte Carlo engine.** The engine of WP5 (left unchanged until the owner provides
+the simulation context) treats three cases differently:
+
+| Case | This analysis | Engine (WP5) |
+|---|---|---|
+| OR step with an enabled defense parent | reachable via its other parents | blocked ([simulation_engine.md](simulation_engine.md), open point) |
+| entry point guarded by an enabled defense | reached (assumption) | skipped |
+| AND step with an `E`/`!E` parent | condition evaluated from `existence_status` | the existence step counts as an attack parent that is never reached, so the AND step is never reached |
+
+Results of the two can therefore be compared only for models in which none of these cases occurs. The
+demo case with its configured entry points (`alice:receivePhishing`, `office-lan:access`) is such a
+model; an entry point like `alice:clickLink` with `alice:securityAwarenessTraining` enabled is not.
 
 ## 3. Algorithms
 

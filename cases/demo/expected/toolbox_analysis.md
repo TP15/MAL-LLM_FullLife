@@ -1,6 +1,6 @@
 # Attack-graph analysis (mal-toolbox)
 
-Language `org.mal-lang.webshoplang 1.0.0`, model `instance`, mal-toolbox 2.11.0. Qualitative analysis: time-to-compromise is ignored; a step is reachable if the MAL rules allow it at all (OR: one parent, AND: all parents and no enabled defense).
+Language `org.mal-lang.webshoplang 1.0.0`, model `instance`, mal-toolbox 2.11.0. Qualitative analysis: time-to-compromise is ignored; a step is reachable if the MAL rules allow it at all (OR: one parent; AND: all attack-step parents, no enabled defense, existence conditions met; entry points are assumed).
 
 ## Attack graph
 
@@ -23,9 +23,11 @@ Language `org.mal-lang.webshoplang 1.0.0`, model `instance`, mal-toolbox 2.11.0.
 
 ## Targets
 
+The witness lists the steps that together realise a target (an attack tree), ordered by depth.
+
 | Target | Reachable | Attack depth | Witness |
 |---|---|---|---|
-| `customer-db:exfiltrate` | yes | 5 | office-lan:access → db-server:connect → db-server:exploitVulnerability → db-server:compromise → customer-db:read → customer-db:exfiltrate |
+| `customer-db:exfiltrate` | yes | 5 | `office-lan:access`, `db-server:connect`, `db-server:exploitVulnerability`, `db-server:compromise`, `customer-db:read`, `customer-db:exfiltrate` |
 
 ## Defenses
 

@@ -13,8 +13,9 @@ with stable codes, and only then builds the toolbox ``Model`` and ``AttackGraph`
 =============================== ==================================================================
 ``TBX_LANGUAGE``                the language file cannot be loaded (compiler diagnostics for ``.mal``)
 ``TBX_PARSE``                   file is not JSON/YAML or not a mapping
-``TBX_FORMAT``                  required keys missing (``metadata.name``, ``assets``, per asset
-                                ``name``/``type``/``associated_assets``) or asset key not an integer
+``TBX_FORMAT``                  required keys missing or of the wrong kind (``metadata.name``,
+                                ``assets``, per asset a non-empty ``name``, ``type``,
+                                ``associated_assets``), asset key not an integer or repeated
 ``TBX_DUPLICATE_NAME``          two assets share a name (mal-toolbox would silently rename one,
                                 which changes attack-graph full names)
 ``TBX_UNKNOWN_TYPE``            asset type does not exist in the language
@@ -101,6 +102,15 @@ def parse_model(content: bytes) -> tuple[dict[str, Any] | None, list[Diagnostic]
     return data, []
 
 
+def _asset_id(key: Any) -> int | None:
+    """Asset ids are integers; JSON gives them as digit strings (``bool`` and ``1.5`` are rejected)."""
+    if isinstance(key, int) and not isinstance(key, bool):
+        return key
+    if isinstance(key, str) and key.strip().isdigit():
+        return int(key)
+    return None
+
+
 # ---- result ------------------------------------------------------------------------------------
 
 
@@ -139,12 +149,18 @@ class ToolboxModelChecker:
         entries: dict[int, dict[str, Any]] = {}
         types: dict[int, Any] = {}  # asset id -> LanguageGraphAsset (only for known types)
         seen_names: dict[str, int] = {}
+        seen_ids: set[int] = set()
         for key, entry in raw_assets.items():
-            try:
-                asset_id = int(key)
-            except (TypeError, ValueError):
+            asset_id = _asset_id(key)
+            if asset_id is None:
                 found.append(_d("TBX_FORMAT", f"asset key '{key}' is not an integer id", f"assets.{key}"))
                 continue
+            if asset_id in seen_ids:
+                found.append(
+                    _d("TBX_FORMAT", f"asset key '{key}' repeats the id {asset_id}", f"assets.{key}")
+                )
+                continue
+            seen_ids.add(asset_id)
             if not isinstance(entry, dict):
                 found.append(
                     _d(
@@ -158,9 +174,17 @@ class ToolboxModelChecker:
             missing = [k for k in ("name", "type", "associated_assets") if k not in entry]
             if missing:
                 found.append(_d("TBX_FORMAT", f"asset {key} lacks {missing}", f"assets.{key}"))
-                if "name" not in entry or "type" not in entry:
-                    continue
-            name = str(entry["name"])
+            name, type_name = entry.get("name"), entry.get("type")
+            if not (isinstance(name, str) and name.strip()) or not isinstance(type_name, str):
+                if "name" in entry and "type" in entry:
+                    found.append(
+                        _d(
+                            "TBX_FORMAT",
+                            "'name' must be a non-empty string, 'type' a string",
+                            f"assets.{key}",
+                        )
+                    )
+                continue
             names[asset_id], entries[asset_id] = name, entry
             loc = f"inst:{name}"
             if name in seen_names:
@@ -173,14 +197,14 @@ class ToolboxModelChecker:
                     )
                 )
             seen_names.setdefault(name, asset_id)
-            lg_asset = self.lg.assets.get(entry["type"])
+            lg_asset = self.lg.assets.get(type_name)
             if lg_asset is None:
-                found.append(_d("TBX_UNKNOWN_TYPE", f"type '{entry['type']}' is not in the language", loc))
+                found.append(_d("TBX_UNKNOWN_TYPE", f"type '{type_name}' is not in the language", loc))
                 continue
             types[asset_id] = lg_asset
             if lg_asset.is_abstract:
                 found.append(_d("TBX_ABSTRACT_TYPE", f"type '{lg_asset.name}' is abstract", loc))
-            found += self._defenses(entry.get("defenses") or {}, lg_asset, loc)
+            found += self._defenses(entry.get("defenses", {}), lg_asset, loc)
 
         members, linked = self._links(entries, names, types, found)
         found += self._multiplicities(names, types, members, linked)
@@ -259,7 +283,7 @@ class ToolboxModelChecker:
         members: dict[tuple[int, str], set[int]] = defaultdict(set)
         linked: set[int] = set()
         for asset_id, lg_asset in types.items():
-            fields = entries[asset_id].get("associated_assets") or {}
+            fields = entries[asset_id].get("associated_assets", {})
             loc = f"inst:{names[asset_id]}"
             if not isinstance(fields, dict):
                 found.append(_d("TBX_FORMAT", "'associated_assets' must be a mapping field -> assets", loc))
@@ -278,12 +302,12 @@ class ToolboxModelChecker:
                     continue
                 target_type = assoc.get_field(fieldname).asset
                 reverse = assoc.get_opposite_fieldname(fieldname)
-                for key in targets or {}:
-                    try:
-                        target_id = int(key)
-                    except (TypeError, ValueError):
-                        target_id = -1
-                    if target_id not in names:
+                if not isinstance(targets, (dict, list)):
+                    found.append(_d("TBX_FORMAT", f"'{fieldname}' must map asset ids to names", loc))
+                    continue
+                for key in targets:
+                    target_id = _asset_id(key)
+                    if target_id is None or target_id not in names:
                         found.append(
                             _d("TBX_UNKNOWN_ASSET", f"'{fieldname}' refers to unknown id {key}", loc)
                         )

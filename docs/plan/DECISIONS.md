@@ -171,6 +171,8 @@ checker (WP4) stays the stage-2 validator; the new checker serves models that do
 The WP4b analyses decide reachability as the least fixpoint of the MAL rules: entry points are reached; an OR step
 needs one reached attack-step parent; an AND step needs all its attack-step parents and every condition parent to
 hold (defense not enabled, `E` requirement met, `!E` requirement not met). Conditions never block OR steps. TTCs are
-ignored. A defense counts as enabled only with probability 1; uncertain defenses are treated as disabled (worst case
-for the defender) and listed. This deliberately differs from the Monte Carlo engine's OR-step treatment (open point
-in `docs/notes/simulation_engine.md`), which stays unchanged until the owner provides the simulation context.
+ignored. Entry points are an assumption ("the attacker already holds this step") and are reached unconditionally,
+even if a condition guards them; an AND step without attack-step parents is reachable only as an entry point. A defense counts as enabled only with probability 1; uncertain defenses are treated as disabled (worst case
+for the defender) and listed. This deliberately differs from the Monte Carlo engine in three places – OR steps with an enabled defense
+parent, guarded entry points, existence steps (`docs/notes/analysis.md` §2) – which stays unchanged until the owner
+provides the simulation context.

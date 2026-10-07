@@ -362,24 +362,29 @@ def toolbox_paths(
     """
     settings = get_settings()
     lg, diagnostics = load_language(language.read_bytes(), language.name)
-    check = (
-        ToolboxModelChecker(lg).check(parse_model(model.read_bytes())[0] or {}) if lg is not None else None
-    )
+    check = None
+    if lg is not None:
+        data, diagnostics = parse_model(model.read_bytes())
+        check = ToolboxModelChecker(lg).check(data) if data is not None else None
     if check is None or check.attack_graph is None:
         _print_diagnostics(
             ToolboxReport(passed=False, diagnostics=check.diagnostics if check else diagnostics)
         )
         raise typer.Exit(code=1)
     graph = StepGraph.from_attack_graph(check.attack_graph)
-    reached = reach(graph, [source], graph.enabled_defenses()).depth
-    paths = find_paths(
-        check.attack_graph,
-        source,
-        target,
-        max_hops or settings.analysis_max_path_hops,
-        max_paths or settings.analysis_max_paths,
-        reached,
-    )
+    try:
+        reached = reach(graph, [source], graph.enabled_defenses()).depth
+        paths = find_paths(
+            check.attack_graph,
+            source,
+            target,
+            settings.analysis_max_path_hops if max_hops is None else max_hops,
+            settings.analysis_max_paths if max_paths is None else max_paths,
+            reached,
+        )
+    except (ValueError, LookupError) as exc:
+        typer.echo(str(exc).strip("'\""))
+        raise typer.Exit(code=1) from exc
     for path in paths:
         marks = [f"{s} [unreachable]" if s in path.unreachable_steps else s for s in path.steps]
         typer.echo(f"{path.hops:2} hops: " + " -> ".join(marks))

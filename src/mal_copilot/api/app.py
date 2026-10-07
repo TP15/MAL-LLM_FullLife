@@ -207,7 +207,10 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
     @app.get("/v1/runs/{run_id}/instance/analysis")
     def instance_analysis(run_id: str, c: Copilots = C) -> dict[str, Any]:
         """mal-toolbox validation and analysis; entry points/targets from the stage-3 config."""
-        report = analyse_run(c, run_id)
+        try:
+            report = analyse_run(c, run_id)
+        except (ValueError, LookupError) as exc:
+            raise HTTPException(422, str(exc)) from exc
         if report is None:
             raise HTTPException(404, "no language and instance model yet")
         return report.model_dump(mode="json")

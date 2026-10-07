@@ -10,6 +10,8 @@ import pytest
 import yaml
 
 from mal_copilot.lco.models import Severity
+from mal_copilot.validators import toolbox_model
+from mal_copilot.validators.maltoolbox_env import maltoolbox_modules
 from mal_copilot.validators.toolbox_model import ToolboxModelChecker, load_language, parse_model
 from tests.conftest import DEMO
 
@@ -63,6 +65,8 @@ def test_faults_mal_toolbox_accepts_silently_are_errors(
     model["assets"][DB_SERVER]["defenses"]["firewall"] = 1.0  # not a defense of Machine
     model["assets"][LAPTOP]["name"] = "alice"  # duplicate name
     model["metadata"]["langVersion"] = "9.9.9"
+    loaded = maltoolbox_modules().Model._from_dict(copy.deepcopy(model), checker.lg)  # mal-toolbox: no error
+    assert "alice" in {a.name for a in loaded.assets.values()}
     found = codes(checker, model)
     assert {
         ("TBX_ABSTRACT_TYPE", "inst:db-server"),
@@ -99,6 +103,18 @@ def test_faults_mal_toolbox_accepts_silently_are_errors(
         (lambda m: m["assets"].update({"7": "Data"}), ("TBX_FORMAT", "assets.7")),
         (lambda m: m["assets"].update({"x": m["assets"][LAN]}), ("TBX_FORMAT", "assets.x")),
         (lambda m: m.pop("metadata"), ("TBX_FORMAT", "metadata")),
+        # malformed values must be reported, not raised (review of WP4b)
+        (
+            lambda m: m["assets"][CUSTOMER_DB]["associated_assets"].update(host=3),
+            ("TBX_FORMAT", "inst:customer-db"),
+        ),
+        (lambda m: m["assets"][CUSTOMER_DB].update(type=["Data"]), ("TBX_FORMAT", f"assets.{CUSTOMER_DB}")),
+        (lambda m: m["assets"][CRED_ADMIN].update(name=""), ("TBX_FORMAT", f"assets.{CRED_ADMIN}")),
+        (lambda m: m["assets"][CRED_ADMIN].update(name=None), ("TBX_FORMAT", f"assets.{CRED_ADMIN}")),
+        (lambda m: m["assets"][CRED_ADMIN].update(defenses=None), ("TBX_FORMAT", "inst:cred-admin")),
+        (lambda m: m["assets"][CRED_ADMIN].update(associated_assets=None), ("TBX_FORMAT", "inst:cred-admin")),
+        (lambda m: m["assets"].update({"03": m["assets"][LAN]}), ("TBX_FORMAT", "assets.03")),
+        (lambda m: m["assets"].update({1.5: m["assets"][LAN]}), ("TBX_FORMAT", "assets.1.5")),
     ],
 )
 def test_each_error_code(
@@ -148,3 +164,35 @@ def test_mar_archive_round_trip(checker: ToolboxModelChecker, model: dict[str, A
     graph, diagnostics = load_language((tmp_path / "lang.mar").read_bytes(), "lang.mar")
     assert graph is not None and not diagnostics
     assert ToolboxModelChecker(graph).check(model).passed
+
+
+def test_duplicate_ids_from_yaml_int_and_string_keys(
+    checker: ToolboxModelChecker, model: dict[str, Any]
+) -> None:
+    model["assets"][7] = {"name": "spare-a", "type": "Data", "associated_assets": {}}
+    model["assets"]["7"] = {"name": "spare-b", "type": "Data", "associated_assets": {}}
+    result, check = checker.validate(yaml.safe_dump(model, sort_keys=False).encode())
+    assert not result.passed and ("TBX_FORMAT", "assets.7") in {
+        (d.code, d.location) for d in check.diagnostics
+    }
+
+
+def test_toolbox_failures_after_the_checks_are_reported(
+    checker: ToolboxModelChecker, model: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Broken:
+        @staticmethod
+        def _from_dict(*_: Any) -> Any:
+            raise RuntimeError("boom")
+
+    real = maltoolbox_modules()
+    monkeypatch.setattr(
+        toolbox_model, "maltoolbox_modules", lambda: type(real)(**{**vars(real), "Model": Broken})
+    )
+    result = checker.check(model)
+    assert [d.code for d in result.diagnostics] == ["TBX_TOOLBOX"] and result.model is None
+
+
+def test_broken_language_archive() -> None:
+    graph, diagnostics = load_language(b"not a zip", "lang.mar")
+    assert graph is None and diagnostics[0].code == "TBX_LANGUAGE"

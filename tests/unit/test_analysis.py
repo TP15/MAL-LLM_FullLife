@@ -262,6 +262,15 @@ def test_association_cut_uses_partial_regeneration_correctly(demo_check: Any) ->
     assert {a.name for a in original} == {"office-lan"}  # the analysed model is not modified
 
 
+def test_cut_given_from_both_sides_is_removed_once(demo_check: Any) -> None:
+    cuts = [
+        AssociationCut.parse("db-server.networks=office-lan"),
+        AssociationCut.parse("office-lan.machines=db-server"),
+    ]
+    model, _ = apply_cuts(demo_check.model, cuts)
+    assert "networks" not in model.get_asset_by_name("db-server").associated_assets
+
+
 @pytest.mark.parametrize("text", ["db-server.networks", "networks=office-lan", ".x=y", "a.=b"])
 def test_cut_syntax(text: str) -> None:
     with pytest.raises(ValueError, match="ASSET.FIELD=OTHER_ASSET"):

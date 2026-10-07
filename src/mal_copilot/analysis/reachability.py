@@ -2,10 +2,12 @@
 
 Given entry points and the set of enabled defenses, the *reached* steps are the least fixpoint of
 
-* every entry point is reached (depth 0);
+* every entry point is reached (depth 0), unconditionally: an entry point is an assumption about
+  what the attacker already holds, so conditions guarding it are not applied;
 * an **OR** step is reached if at least one of its attack-step parents is reached;
 * an **AND** step is reached if *all* its attack-step parents are reached (at least one) **and**
   every condition parent holds (no enabled defense, existence requirement met);
+* an AND step without attack-step parents is reachable only as an entry point;
 * conditions never block an OR step. This is MAL semantics: an enabled defense only blocks AND
   steps, and the stage-1 lint ``MAL_DEFENSE_GUARDS_OR_STEP`` warns about defenses on OR steps.
 

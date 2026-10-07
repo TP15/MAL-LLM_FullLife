@@ -122,6 +122,7 @@ class ToolboxAnalysis(BaseModel):
     max_cut_size: int
     variants: list[VariantFinding] = Field(default_factory=list)
     what_if: WhatIfOut | None = None
+    warnings: list[str] = Field(default_factory=list)
 
     def to_markdown(self) -> str:
         return render_markdown(self)
@@ -169,6 +170,14 @@ def run_analysis(check: ToolboxModelCheck, request: AnalysisRequest) -> ToolboxA
     targets = sorted(set(request.targets))
     summary, findings = _findings(graph, entries, targets, request.defense_overrides)
     enabled = set(summary.enabled_defenses)
+    warnings = []
+    if not entries:
+        warnings.append(
+            "no entry points: none were given and the language tags no step with @entrypoint, "
+            "so nothing is reachable"
+        )
+    if not targets:
+        warnings.append("no targets given: target findings and blocking sets are empty")
 
     variants = []
     for name, overrides in request.variants.items():
@@ -219,6 +228,7 @@ def run_analysis(check: ToolboxModelCheck, request: AnalysisRequest) -> ToolboxA
         max_cut_size=request.max_cut_size,
         variants=variants,
         what_if=what_if,
+        warnings=warnings,
     )
 
 
@@ -254,8 +264,12 @@ def render_markdown(a: ToolboxAnalysis) -> str:
         "",
         f"Language `{a.language}`, model `{a.model_name}`, mal-toolbox {a.mal_toolbox_version}. "
         "Qualitative analysis: time-to-compromise is ignored; a step is reachable if the MAL rules allow it "
-        "at all (OR: one parent, AND: all parents and no enabled defense).",
+        "at all (OR: one parent; AND: all attack-step parents, no enabled defense, existence conditions met; "
+        "entry points are assumed).",
         "",
+    ]
+    lines += [f"> **Warning:** {w}" for w in a.warnings] + ([""] if a.warnings else [])
+    lines += [
         "## Attack graph",
         "",
         "| Assets | Nodes | OR steps | AND steps | Defenses | Existence steps | Edges |",
@@ -280,10 +294,17 @@ def render_markdown(a: ToolboxAnalysis) -> str:
         lines += [f"| `{k}` | {_list(v)} |" for k, v in r.blocked_steps.items()]
         lines.append("")
     if a.target_findings:
-        lines += ["## Targets", "", "| Target | Reachable | Attack depth | Witness |", "|---|---|---|---|"]
+        lines += [
+            "## Targets",
+            "",
+            "The witness lists the steps that together realise a target (an attack tree), ordered by depth.",
+            "",
+            "| Target | Reachable | Attack depth | Witness |",
+            "|---|---|---|---|",
+        ]
         for t in a.target_findings:
             depth = "–" if t.depth is None else str(t.depth)
-            witness = " → ".join(t.witness) or "–"
+            witness = _list(t.witness)
             lines.append(f"| `{t.target}` | {'yes' if t.reached else 'no'} | {depth} | {witness} |")
         lines.append("")
     lines += [

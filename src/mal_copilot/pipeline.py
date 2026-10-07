@@ -152,7 +152,10 @@ def write_outputs(copilots: Copilots, run_id: str, out: Path) -> None:
         (out / "report.html").write_text(render_html(report), encoding="utf-8")
     except Exception:  # no validated report (yet)
         pass
-    toolbox = analyse_run(copilots, run_id)
+    try:
+        toolbox = analyse_run(copilots, run_id)
+    except (ValueError, LookupError):  # step names that do not resolve - the outputs stay usable
+        toolbox = None
     if toolbox is not None and toolbox.analysis is not None:
         (out / "toolbox_analysis.json").write_text(
             toolbox.analysis.model_dump_json(indent=2) + "\n", encoding="utf-8"
@@ -184,15 +187,22 @@ def analysis_request(settings: Settings, config: SimulationConfig | None) -> Ana
 def analyse_run(
     copilots: Copilots, run_id: str, request: AnalysisRequest | None = None
 ) -> ToolboxReport | None:
-    """Validate and analyse the run's latest instance model with mal-toolbox (``None`` before stage 2).
+    """Validate and analyse the run's instance model with mal-toolbox (``None`` before stage 2).
 
-    Without an explicit request, entry points, targets and variants come from the latest stage-3
-    configuration, if there is one.
+    Only artifacts that passed their stage validator are used (the latest such version of the
+    language, the instance model and the stage-3 configuration): an advisory report must not rest
+    on an artifact that failed validation. Without an explicit request, entry points, targets and
+    variants come from the configuration, if there is a valid one.
     """
     lco = copilots.repo.get_run(run_id)
 
     def latest(stage: StageId, kind: ArtifactKind) -> bytes | None:
-        artifact = lco.latest_artifact(stage, kind)
+        valid = [
+            a
+            for a in lco.artifacts
+            if a.stage == stage and a.kind == kind and a.validation is not None and a.validation.passed
+        ]
+        artifact = max(valid, key=lambda a: a.version) if valid else None
         return copilots.blobs.get(artifact.blob_uri, artifact.sha256) if artifact else None
 
     language, model = (

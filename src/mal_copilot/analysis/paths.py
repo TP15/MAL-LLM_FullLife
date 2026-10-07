@@ -14,6 +14,8 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Any
 
+from mal_copilot.validators.maltoolbox_env import maltoolbox_modules
+
 
 @dataclass
 class AttackPath:
@@ -34,6 +36,7 @@ def find_paths(
     reached: Collection[str] | None = None,
 ) -> list[AttackPath]:
     """Shortest ``max_paths`` paths (ties by name) with at most ``max_hops`` edges."""
+    maltoolbox_modules()  # configure mal-toolbox before importing any of its modules
     from maltoolbox.patternfinder.attackgraph_patterns import SearchCondition, SearchPattern
 
     for name in (source, target):

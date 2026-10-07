@@ -49,6 +49,15 @@ def test_entry_points_default_to_entrypoint_tags() -> None:
     assert report.analysis.entry_points == ["office-lan:access"]
 
 
+def test_missing_entry_points_and_targets_are_warned_about() -> None:
+    _, report = analyse_files(
+        LANGUAGE.read_bytes(), "language.mal", MODEL.read_bytes(), AnalysisOptions().to_request(2)
+    )
+    assert report.analysis is not None and report.analysis.reachability.reached_steps == 0
+    assert [w.split(":")[0] for w in report.analysis.warnings] == ["no entry points", "no targets given"]
+    assert "> **Warning:** no entry points" in report.analysis.to_markdown()
+
+
 def test_invalid_model_has_no_analysis() -> None:
     model = json.loads(MODEL.read_text())
     model["assets"]["3"]["type"] = "Machine"
@@ -139,3 +148,29 @@ def test_api_analyze(client: TestClient) -> None:
 )
 def test_api_analyze_rejects_bad_options(client: TestClient, options: str) -> None:
     assert client.post("/v1/toolbox/analyze", files=files(), data={"options": options}).status_code == 422
+
+
+def test_cli_paths_reports_problems_without_traceback(tmp_path: Path) -> None:
+    bad = tmp_path / "model.json"
+    bad.write_text("[]")
+    result = runner.invoke(cli, ["toolbox", "paths", str(LANGUAGE), str(bad), "office-lan:access", TARGET])
+    assert result.exit_code == 1 and "TBX_PARSE" in result.output
+    result = runner.invoke(cli, ["toolbox", "paths", str(LANGUAGE), str(MODEL), "office-lan:acess", TARGET])
+    assert result.exit_code == 1 and "e.g. ['office-lan:access']" in result.output
+    assert isinstance(result.exception, SystemExit)  # a clean exit, not a traceback
+
+
+def test_run_analysis_ignores_configs_that_failed_validation(client: TestClient) -> None:
+    run_id = client.post("/v1/runs", data={"prompt": (DEMO / "cti.md").read_text()}).json()["run_id"]
+    client.post(f"/v1/runs/{run_id}/dsl/generate")
+    client.post(f"/v1/runs/{run_id}/gates/dsl/approve", json={"actor": "analyst"})
+    client.post(f"/v1/runs/{run_id}/instance/generate", json={"text": (DEMO / "system.md").read_text()})
+    client.post(f"/v1/runs/{run_id}/gates/instance/approve", json={"actor": "analyst"})
+    config = json.loads(CONFIG.read_text())
+    config["targets"][0]["attack_step"] = "exfiltrat"  # fails SIM_UNKNOWN_STEP
+    edit = client.post(f"/v1/runs/{run_id}/simulation/edit", json={"content": config}).json()
+    assert not edit["passed"]
+    response = client.get(f"/v1/runs/{run_id}/instance/analysis")
+    assert response.status_code == 200
+    analysis = response.json()["analysis"]
+    assert analysis["targets"] == [] and analysis["entry_point_source"] == "entrypoint-tags"
