@@ -6,7 +6,7 @@ language – to the **full threat-modelling lifecycle of the MAL framework**:
 
 | Stage | Input | Copilot output | Independent validator |
 |---|---|---|---|
-| 1 `dsl` | CTI reports, domain documentation | domain-specific MAL language (`.mal`) | MAL compiler (mal-toolbox, optional reference `malc`) |
+| 1 `dsl` | CTI reports, domain documentation | domain-specific MAL language (`.mal`) | MAL compilers (mal-toolbox + reference `malc` 0.2.0) |
 | 2 `instance` | description of a concrete system | instance model conforming to the language + gap report | conformance checker |
 | 3 `simulation` | analyst question | simulation configuration → Monte Carlo results → analyst report | configuration validator, report validator |
 
@@ -97,6 +97,8 @@ src/mal_copilot/
   pipeline.py            wiring of all services; end-to-end case-study driver
 cases/demo/              demo case study: inputs, recorded LLM answers (fixtures), expected outputs
 eval/                    evaluation scripts for the paper (stage-1 regression, provider comparison)
+MAL-LLM Backend/         original MAL-LLM backend (ER 2025): main.py, reference compiler malc 0.2.0, CAPEC index
+MAL-LLM Frontend/        original React frontend (calls POST /generate-mal)
 tests/unit/              offline test suite (no network)
 tests/integration/       tests against real providers / Cloud Storage (skipped without credentials)
 deploy/                  Google Cloud setup and deployment scripts
@@ -178,8 +180,8 @@ All settings are environment variables with the prefix `MALC_` (see
 | `MALC_GCS_BUCKET` | – | bucket for run documents and artifacts |
 | `MALC_MAX_RETRIES` | `3` | validator-driven repair attempts per artifact |
 | `MALC_RETRY_STRATEGY` | `patch` | `patch` (JSON-Patch repairs) or `full` (regeneration) – ablation switch |
-| `MALC_MALC_PATH` | – | optional reference MAL compiler binary |
-| `MALC_RAG_INDEX_PATH` | – | optional FAISS index of a knowledge base (e.g. CAPEC) |
+| `MALC_MALC_PATH` | – (image: `/app/malc`) | reference MAL compiler binary (malc 0.2.0 of the original backend) |
+| `MALC_RAG_INDEX_PATH` | – (image: `/app/faiss_index`) | FAISS index of a knowledge base; the original CAPEC index is supported as-is |
 | `MALC_RECORD_FIXTURES_DIR` | – | record real model answers for offline replay |
 | `MALC_CAP_*` | see config | configurable length caps of LCO text fields |
 
@@ -217,15 +219,17 @@ PROJECT_ID=<project> PROVIDER=gemini ./deploy/deploy.sh        # build + deploy
 | [docs/llm_providers.md](docs/llm_providers.md) | provider abstraction, structured output, authentication, model choice |
 | [docs/deployment_gcp.md](docs/deployment_gcp.md) | Google Cloud deployment |
 | [docs/evaluation.md](docs/evaluation.md) | how to run the experiments for the paper |
+| [docs/notes/legacy_comparison.md](docs/notes/legacy_comparison.md) | comparison with the original MAL-LLM implementation, MAL correctness checks |
 | [docs/notes/](docs/notes/) | technical notes (mal-toolbox format, MAL validator, simulation engine, schema honesty) |
 | [docs/plan/DECISIONS.md](docs/plan/DECISIONS.md) | architecture decision records (ADR) |
 | [docs/plan/](docs/plan/) | work-package specifications WP2–WP5 with implementation status |
 
 ## 9. Limitations
 
-* The original MAL-LLM implementation was not available in this repository; its schema, transpiler
-  and prompt were re-implemented from the published description (ADR D-018). The regression against
-  the original outputs therefore still has to be run (`eval/`, inputs to be added).
+* Stage 1 re-implements the original MAL-LLM representation (now in `MAL-LLM Backend/`) and fixes
+  three problems found in it (inverted role-name description, AND/OR mapping, TTC parameter order;
+  [docs/notes/legacy_comparison.md](docs/notes/legacy_comparison.md)). The regression against the
+  original outputs still has to be run (`eval/`, inputs to be added).
 * The default model IDs are configuration and must be checked against the providers' current
   catalogues before an experiment.
 * The simulation engine implements the standard MAL earliest-compromise semantics (OR = min,

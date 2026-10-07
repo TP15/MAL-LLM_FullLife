@@ -1,0 +1,1 @@
+[ANALYZER WARNING] <demo.mal:114:3> Association 'User [users] <-- Usage --> Workstation [workstations]' is never used

@@ -47,6 +47,9 @@ from mal_copilot.lco.assembler import assemble
 from mal_copilot.lco.export import export_run
 from mal_copilot.lco.models import StageId
 from mal_copilot.pipeline import Copilots, build_copilots
+from mal_copilot.stages.stage1_dsl.service import Stage1Service
+from mal_copilot.stages.stage2_instance.service import Stage2Service
+from mal_copilot.stages.stage3_sim.service import Stage3Service
 
 log = logging.getLogger(__name__)
 
@@ -244,25 +247,47 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
 
     # ---- legacy MAL-LLM contract -------------------------------------------------------------
 
-    @app.post("/generate-mal")
+    @app.post("/generate-mal", response_model=None)
     async def generate_mal(
         prompt: str = Form(...),
         api_key: str | None = Form(default=None),
         files: list[UploadFile] = File(default=[]),
         c: Copilots = C,
-    ) -> dict[str, Any]:
+    ) -> dict[str, Any] | JSONResponse:
         """Original endpoint of MAL-LLM: ``{status, mal_code, compiler_status, parsed_json}``.
 
-        The ``api_key`` form field is deprecated and ignored: credentials are configured on the
-        server (service account / Secret Manager), never sent from the browser.
+        The ``api_key`` form field is deprecated (WP3 M2): if the old frontend sends a Gemini key,
+        it is still used for this request (Gemini Developer API, key never stored or logged);
+        without it the server-side credentials apply (D-005).
         """
-        if api_key:
-            log.warning("/generate-mal: the api_key form field is deprecated and ignored")
         uploads = [(f.filename or "upload", await f.read()) for f in files]
-        result = c.dsl.generate(prompt, uploads)
-        return c.dsl.legacy_response(result)
+        service = c.dsl
+        if api_key:
+            log.warning("/generate-mal: the api_key form field is deprecated; use server-side credentials")
+            service = _with_request_key(c, api_key).dsl
+        result = service.generate(prompt, uploads)
+        response = service.legacy_response(result)
+        if response["status"] != "success":  # no language at all - as in the original backend
+            return JSONResponse(status_code=500, content={**response, "error": response["compiler_status"]})
+        return response
 
     return app
+
+
+def _with_request_key(c: Copilots, api_key: str) -> Copilots:
+    """Services for one legacy request that uses the caller's Gemini API key (same storage)."""
+    from pydantic import SecretStr
+
+    from mal_copilot.llm.factory import build_llm
+
+    settings = c.settings.model_copy(
+        update={"llm_provider": "gemini", "gemini_use_vertex": False, "gemini_api_key": SecretStr(api_key)}
+    )
+    llm = build_llm(settings, c.repo)
+    args = (c.repo, c.blobs, llm, settings)
+    return Copilots(
+        settings, c.repo, c.blobs, llm, Stage1Service(*args), Stage2Service(*args), Stage3Service(*args)
+    )
 
 
 def _attachments(c: Copilots, run_id: str) -> list[tuple[str, bytes]]:

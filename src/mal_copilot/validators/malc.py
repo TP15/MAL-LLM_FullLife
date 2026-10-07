@@ -10,8 +10,20 @@ the first failing layer:
    inheritance, invalid distributions, ...): ``MALC_SEMANTIC`` / ``MALC_DISTRIBUTION``.
 3. **Language graph** - building a ``LanguageGraph`` from the compiled specification, which is
    exactly what stage 2 and 3 need later: ``MALC_LANGUAGE_GRAPH``.
-4. **Official compiler (optional)** - if ``MALC_PATH`` points to the reference ``malc`` binary
-   (https://github.com/mal-lang/malc), it is run as well: ``MALC_BINARY``.
+4. **Reference compiler (optional)** - if ``MALC_MALC_PATH`` points to the reference ``malc`` binary
+   (https://github.com/mal-lang/malc; v0.2.0 ships in ``MAL-LLM Backend/deployment_folder``), it is
+   run as well. Its errors become ``MALC_BINARY`` diagnostics, its warnings ``MALC_BINARY_WARNING``.
+
+If the language compiles, modelling **lint checks** add warnings (they never fail the gate but are
+shown to the human reviewer):
+
+* ``MAL_DEFENSE_GUARDS_OR_STEP`` - a defense reaches an OR step. In MAL semantics an enabled
+  defense blocks an AND step, but an OR step stays reachable through any other parent, so the
+  defense is usually ineffective; the common MAL pattern is ``& step`` with the defense and the
+  enabling attack step as parents.
+* ``MAL_UNUSED_ASSOCIATION`` - neither field of an association is used in any step expression
+  (the reference compiler warns about this as well).
+* ``MAL_EMPTY_ASSET`` - a concrete asset has no attack steps or defenses (also inherited).
 
 Pydantic errors of the JSON intermediate representation are converted into ``SCHEMA_*``
 diagnostics by :func:`schema_diagnostics`, so that the retry loop sees one uniform format.
@@ -32,6 +44,10 @@ from mal_copilot.storage.base import sha256_hex
 from mal_copilot.validators.maltoolbox_env import maltoolbox_modules
 
 _LINE_RE = re.compile(r"[Ll]ine (\d+)")
+# malc output: "[ANALYZER ERROR] <file.mal:12:10> Field 'hosts' not defined for asset 'Network'"
+_MALC_LINE = re.compile(
+    r"^\[(?P<phase>[A-Z]+) (?P<level>ERROR|WARNING)\] <[^:>]*:(?P<line>\d+):\d+> (?P<msg>.*)$"
+)
 
 
 def _error(code: str, message: str, location: str | None = None) -> Diagnostic:
@@ -80,6 +96,66 @@ def compile_mal(source: str) -> tuple[dict[str, Any] | None, list[Diagnostic]]:
     return spec, []
 
 
+def _warning(code: str, message: str, location: str | None = None) -> Diagnostic:
+    return Diagnostic(severity=Severity.WARNING, code=code, message=message, location=location)
+
+
+def _fields_used(node: Any, found: set[str]) -> None:
+    """Collect association field names referenced anywhere in a compiled step expression."""
+    if isinstance(node, dict):
+        if node.get("type") == "field" and isinstance(node.get("name"), str):
+            found.add(node["name"])
+        for value in node.values():
+            _fields_used(value, found)
+    elif isinstance(node, list):
+        for value in node:
+            _fields_used(value, found)
+
+
+def lint_language(spec: dict[str, Any]) -> list[Diagnostic]:
+    """MAL modelling checks on a compiled language specification (warnings only)."""
+    found: list[Diagnostic] = []
+    used: set[str] = set()
+    for asset in spec["assets"]:
+        _fields_used(asset.get("variables"), used)
+        for step in asset["attackSteps"]:
+            for key in ("reaches", "requires", "append_reaches", "remove_reaches"):
+                _fields_used(step.get(key), used)
+    for assoc in spec["associations"]:
+        if assoc["leftField"] not in used and assoc["rightField"] not in used:
+            found.append(
+                _warning(
+                    "MAL_UNUSED_ASSOCIATION",
+                    f"association {assoc['name']} ({assoc['leftAsset']}.{assoc['rightField']} / "
+                    f"{assoc['rightAsset']}.{assoc['leftField']}) is never used in a step expression",
+                    f"assoc:{assoc['name']}",
+                )
+            )
+
+    graph = maltoolbox_modules().LanguageGraph(spec)
+    seen: set[str] = set()
+    for name, asset in sorted(graph.assets.items()):
+        if not asset.is_abstract and not asset.attack_steps:
+            found.append(_warning("MAL_EMPTY_ASSET", f"asset {name} has no attack steps or defenses", name))
+        for step in asset.attack_steps.values():
+            # Report each defense once, at the asset that declares it (subtypes inherit a copy).
+            if step.type != "defense" or step.inherits is not None or step.full_name in seen:
+                continue
+            seen.add(step.full_name)
+            for child in step.children:
+                if child.type == "or":
+                    found.append(
+                        _warning(
+                            "MAL_DEFENSE_GUARDS_OR_STEP",
+                            f"defense {step.full_name} reaches OR step {child.full_name}; an enabled defense "
+                            "only blocks AND steps - model the guarded step as '& step' with the defense "
+                            "and its enabling attack step as parents",
+                            step.full_name.replace(":", ".#"),
+                        )
+                    )
+    return found
+
+
 def schema_diagnostics(exc: ValidationError) -> list[Diagnostic]:
     """Convert a Pydantic ``ValidationError`` into ``SCHEMA_*`` diagnostics."""
     result = []
@@ -122,7 +198,7 @@ class MalcValidator:
             path.write_text(source, encoding="utf-8")
             try:
                 proc = subprocess.run(
-                    [self.malc_path, str(path)],
+                    [self.malc_path, str(path), "-o", str(Path(tmp) / "language.mar")],
                     capture_output=True,
                     text=True,
                     timeout=self.timeout_s,
@@ -130,19 +206,30 @@ class MalcValidator:
                 )
             except subprocess.TimeoutExpired:
                 return [_error("MALC_BINARY", f"malc timed out after {self.timeout_s}s")]
-        if proc.returncode == 0:
-            return []
         found = []
-        for line in (proc.stderr or proc.stdout).splitlines():
-            if "error" in line.lower():
-                match = _LINE_RE.search(line) or re.search(r":(\d+):", line)
-                found.append(_error("MALC_BINARY", line, f"line {match.group(1)}" if match else None))
-        return found or [_error("MALC_BINARY", (proc.stderr or proc.stdout)[:500] or "malc failed")]
+        for line in (proc.stderr + "\n" + proc.stdout).splitlines():
+            match = _MALC_LINE.match(line.strip())
+            if not match:
+                continue
+            message = f"{match['phase'].lower()}: {match['msg']}"
+            location = f"line {match['line']}"
+            if match["level"] == "ERROR":
+                found.append(_error("MALC_BINARY", message, location))
+            else:
+                found.append(_warning("MALC_BINARY_WARNING", message, location))
+        if proc.returncode != 0 and not any(d.severity == Severity.ERROR for d in found):
+            found.append(_error("MALC_BINARY", (proc.stderr or proc.stdout)[:500] or "malc failed"))
+        return found
 
     def validate(self, source: str) -> ValidationResult:
-        _, diagnostics = compile_mal(source)
-        if not diagnostics and self.malc_path:
+        spec, diagnostics = compile_mal(source)
+        if spec is not None and self.malc_path:
             diagnostics = self._run_binary(source)
+        if spec is not None and not any(d.severity == Severity.ERROR for d in diagnostics):
+            lint = lint_language(spec)
+            if self.malc_path:  # malc reports unused associations itself
+                lint = [d for d in lint if d.code != "MAL_UNUSED_ASSOCIATION"]
+            diagnostics += lint
         return ValidationResult.from_diagnostics(
             self.name, self.version, sha256_hex(source.encode("utf-8")), diagnostics
         )

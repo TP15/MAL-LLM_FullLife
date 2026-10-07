@@ -148,13 +148,26 @@ def test_health(client: TestClient) -> None:
 
 
 def test_legacy_generate_mal_contract(client: TestClient) -> None:
-    response = client.post(
-        "/generate-mal", data={"prompt": (DEMO / "cti.md").read_text(), "api_key": "ignored"}
-    )
+    response = client.post("/generate-mal", data={"prompt": (DEMO / "cti.md").read_text()})
     body = response.json()
     assert response.status_code == 200
     assert {"status", "mal_code", "compiler_status", "parsed_json"} <= set(body)
+    assert body["status"] == "success" and body["compiler_status"] == "Compilation Successful"
     assert body["mal_code"] == (DEMO / "expected/language.mal").read_text()
+
+
+def test_legacy_api_key_is_used_for_the_request(client: TestClient, monkeypatch) -> None:
+    """The old frontend sends a Gemini key; it is used for that request only (WP3 M2)."""
+    seen = {}
+
+    def fake_build_llm(settings, repo=None):  # type: ignore[no-untyped-def]
+        seen["provider"] = settings.llm_provider
+        seen["key"] = settings.gemini_api_key.get_secret_value()
+        return FakeLLMClient(fixtures_dir=DEMO / "fixtures")
+
+    monkeypatch.setattr("mal_copilot.llm.factory.build_llm", fake_build_llm)
+    response = client.post("/generate-mal", data={"prompt": "phishing", "api_key": "user-key"})
+    assert response.status_code == 200 and seen == {"provider": "gemini", "key": "user-key"}
 
 
 def test_api_full_flow(client: TestClient) -> None:

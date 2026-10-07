@@ -313,14 +313,19 @@ class Stage1Service(StageService):
     # ---- legacy contract -----------------------------------------------------------------------
 
     def legacy_response(self, result: StageRunResult) -> dict:
-        """Response of the original ``POST /generate-mal`` endpoint (kept for the old frontend)."""
+        """Response of the original ``POST /generate-mal`` endpoint (kept for the old frontend).
+
+        As in the original backend, ``status`` is ``success`` whenever a language was generated -
+        also if it does not compile; the compiler verdict is reported in ``compiler_status``.
+        """
         model = self.current_model(result.run_id)
         source = self.current_source(result.run_id) or ""
+        errors = [d.render() for d in result.diagnostics if d.severity == "error"]
         compiler_status = (
-            "Compilation successful." if result.passed else "\n".join(d.render() for d in result.diagnostics)
+            "Compilation Successful" if result.passed else "Compilation Error:\n" + "\n".join(errors)
         )
         return {
-            "status": "success" if result.passed else "error",
+            "status": "success" if model is not None else "error",
             "mal_code": source,
             "compiler_status": compiler_status,
             "parsed_json": json.loads(model.model_dump_json()) if model else None,

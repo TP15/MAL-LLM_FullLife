@@ -16,5 +16,7 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy src
       - run: uv run pytest -m "not integration" -q
+      - name: Agreement with the reference MAL compiler (bundled malc 0.2.0)
+        run: uv run pytest -q tests/integration/test_compiler_agreement.py "tests/integration/test_live.py::test_reference_malc_binary"
       - name: Offline case study
         run: uv run mal-copilot e2e --case cases/demo --llm fake --out out

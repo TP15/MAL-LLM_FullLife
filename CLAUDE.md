@@ -24,8 +24,9 @@ StageArtifact · StageDigest · DesignDecision · ValidationResult · Tier 0 / T
 ## Repo layout
 - `src/mal_copilot/` — package: `config.py`, `lco/`, `llm/` (Gemini, Claude, OpenAI, fake), `storage/`,
   `validators/`, `stages/{common,stage1_dsl,stage2_instance,stage3_sim}/`, `api/app.py`, `cli.py`, `pipeline.py`
-- The legacy MAL-LLM `deployment_folder/` is not in this repository (D-018); its HTTP contract `/generate-mal`
-  is served by `api/app.py` and must keep working.
+- `MAL-LLM Backend/` and `MAL-LLM Frontend/` — the original MAL-LLM system (reference only, do not modify).
+  Its HTTP contract `/generate-mal` is served by `api/app.py` and must keep working; its `malc` binary and
+  CAPEC `faiss_index` are reused (D-017, D-018). Differences: `docs/notes/legacy_comparison.md`.
 - `tests/` — unit tests by default; tests needing malc, real LLMs or GCS are in `tests/integration/` (marked)
 - `cases/` — case-study inputs, fake-LLM fixtures, expected outputs (`cases/demo/expected/` is a regression oracle)
 - `eval/` — evaluation scripts for the paper
@@ -54,8 +55,10 @@ StageArtifact · StageDigest · DesignDecision · ValidationResult · Tier 0 / T
   if it changes the paper's claims.
 
 ## Gotchas
-- The stage-1 validator uses the mal-toolbox compiler (D-017); the reference `malc` binary is optional
-  (`MALC_MALC_PATH`). mal-toolbox silently recovers from syntax errors — keep the tree-sitter check first.
+- The stage-1 validator uses the mal-toolbox compiler plus, if `MALC_MALC_PATH` is set, the reference `malc`
+  (bundled at `MAL-LLM Backend/deployment_folder/malc`, not executable in git — copy + chmod). mal-toolbox
+  silently recovers from syntax errors — keep the tree-sitter check first. In MAL an enabled defense only
+  blocks AND steps: guarded steps must be `&` steps (lint `MAL_DEFENSE_GUARDS_OR_STEP`).
 - Import mal-toolbox only via `validators/maltoolbox_env.maltoolbox_modules()` (avoids a `logs/` dir in cwd).
 - Changing fixtures or deterministic code changes `cases/demo/expected/`; regenerate with the e2e command and review the diff.
 - mal-toolbox and mal-simulator APIs changed a lot between versions. Pin versions and inspect the installed API

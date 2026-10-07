@@ -105,9 +105,9 @@ unchanged; offline `e2e --case cases/demo --llm fake` reaches an approved stage 
 
 | Milestone | Status | Where |
 |---|---|---|
-| M1 | adapted (D-018): demo case + language fixture; golden `.mal` of the re-implemented transpiler | `cases/demo/`, `stages/stage1_dsl/` |
-| M2 | adapted (D-018): legacy contract `POST /generate-mal` provided by the new API; `api_key` ignored + logged | `api/app.py`, `test_legacy_generate_mal_contract` |
-| M3 | done with mal-toolbox compiler + tree-sitter syntax check; reference `malc` optional (D-017) | `validators/malc.py`, `docs/notes/mal_validator.md` |
+| M1 | adapted (D-018): demo case + language fixture; golden `.mal` of the re-implemented transpiler. The legacy code (added later in `MAL-LLM Backend/`) was reviewed: three representation bugs, therefore not moved verbatim (`docs/notes/legacy_comparison.md`) | `cases/demo/`, `stages/stage1_dsl/` |
+| M2 | adapted (D-018): legacy contract `POST /generate-mal` provided by the new API with the original semantics; `api_key` still used per request + deprecation warning | `api/app.py`, `test_legacy_*` |
+| M3 | done with mal-toolbox compiler + tree-sitter syntax check + reference `malc` 0.2.0 (bundled); recorded malc outputs as fixtures; agreement test; MAL lint (D-017, D-024) | `validators/malc.py`, `docs/notes/mal_validator.md` |
 | M4 | done – patch/full, fallback after 2 failed patches, every attempt versioned | `stages/common/retry.py`, `tests/unit/test_stage1.py` |
 | M5 | done – generate, refine, human edit; decisions with code-computed elements | `stages/stage1_dsl/service.py` |
 | M6 | done (D-019: descriptions first, LLM only for missing definitions) | `stages/common/glossary.py` |

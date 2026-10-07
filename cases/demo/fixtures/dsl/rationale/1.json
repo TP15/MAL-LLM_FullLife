@@ -14,13 +14,16 @@
       ]
     },
     {
-      "summary": "A login requires both a network connection and usable credentials.",
-      "rationale": "The incident describes logins over the office network with stolen passwords; login is an AND step over the network connection and an OR step 'authenticate' that any valid credential satisfies.",
+      "summary": "A login requires a network connection and usable credentials; defenses guard AND steps.",
+      "rationale": "Logins over the office network need both a connection and valid credentials, so login is an AND step over the connection and an OR step 'authenticate' that any credential satisfies. Because MAL defenses only block AND steps, exploitation, phishing success, credential use and data read are AND steps guarded by their defense.",
       "assumptions": [],
       "elements": [
         "Machine.login",
         "Machine.authenticate",
-        "Credentials.use"
+        "Credentials.use",
+        "Machine.exploitVulnerability",
+        "User.clickLink",
+        "Data.read"
       ]
     },
     {

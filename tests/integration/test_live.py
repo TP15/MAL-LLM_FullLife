@@ -24,7 +24,7 @@ from mal_copilot.lco.models import StageId, UserIntent, utcnow
 from mal_copilot.llm.base import CallContext
 from mal_copilot.llm.factory import build_llm
 from mal_copilot.validators.malc import MalcValidator
-from tests.conftest import DEMO
+from tests.conftest import DEMO, ROOT
 
 pytestmark = pytest.mark.integration
 
@@ -67,10 +67,18 @@ def test_structured_call_and_ledger(provider: str) -> None:
     assert entry.input_tokens > 0 and entry.output_tokens > 0
 
 
-def test_reference_malc_binary() -> None:
+def test_reference_malc_binary(tmp_path: Path) -> None:
     path = os.getenv("MALC_MALC_PATH")
+    bundled = ROOT / "MAL-LLM Backend" / "deployment_folder" / "malc"
+    if not path and bundled.exists():  # binary of the original MAL-LLM backend
+        import shutil
+        import stat
+
+        path = str(tmp_path / "malc")
+        shutil.copy(bundled, path)
+        Path(path).chmod(Path(path).stat().st_mode | stat.S_IEXEC)
     if not path:
-        pytest.skip("MALC_MALC_PATH not set")
+        pytest.skip("no malc binary")
     validator = MalcValidator(malc_path=path)
     assert validator.validate((DEMO / "expected/language.mal").read_text()).passed
     broken = (DEMO / "expected/language.mal").read_text().replace("-> machines.connect", "-> hosts.connect")

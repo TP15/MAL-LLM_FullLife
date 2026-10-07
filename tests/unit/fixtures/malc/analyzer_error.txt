@@ -1,0 +1,1 @@
+[ANALYZER ERROR] <broken.mal:12:10> Field 'hosts' not defined for asset 'Network'

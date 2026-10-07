@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the image with Cloud Build and deploy it to Cloud Run (see docs/deployment_gcp.md).
-# Usage: PROJECT_ID=my-project PROVIDER=gemini ./deploy/deploy.sh
+# Usage: PROJECT_ID=my-project PROVIDER=gemini [WITH_RAG=true] ./deploy/deploy.sh
 set -euo pipefail
 
 : "${PROJECT_ID:?set PROJECT_ID}"
@@ -8,11 +8,13 @@ REGION="${REGION:-europe-west1}"
 BUCKET="${BUCKET:-${PROJECT_ID}-mal-copilot}"
 PROVIDER="${PROVIDER:-gemini}"                 # gemini | anthropic | openai
 VERTEX_LOCATION="${VERTEX_LOCATION:-global}"
+WITH_RAG="${WITH_RAG:-false}"                  # true: CAPEC retrieval as in MAL-LLM (larger image)
 TAG="${TAG:-$(git rev-parse --short HEAD)}"
 IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/mal-copilot/api:${TAG}"
 SA="mal-copilot-api@${PROJECT_ID}.iam.gserviceaccount.com"
 
-gcloud builds submit --project "$PROJECT_ID" --tag "$IMAGE" .
+gcloud builds submit --project "$PROJECT_ID" --config deploy/cloudbuild.yaml \
+  --substitutions "_IMAGE=${IMAGE},_WITH_RAG=${WITH_RAG}" .
 
 SECRETS=""
 case "$PROVIDER" in

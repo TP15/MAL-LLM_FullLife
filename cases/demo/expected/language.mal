@@ -25,7 +25,7 @@ category Infrastructure
     & login
       user info: "Log in over the network; needs a connection and valid credentials."
       -> compromise
-    | exploitVulnerability [Exponential(0.1)]
+    & exploitVulnerability [Exponential(0.1)]
       user info: "Exploit an unpatched remote vulnerability."
       -> compromise
     # patched [Disabled]
@@ -62,7 +62,7 @@ category Identity
     | receivePhishing
       user info: "The user receives a phishing e-mail."
       -> clickLink
-    | clickLink [Exponential(0.5)]
+    & clickLink [Exponential(0.5)]
       user info: "The user follows the link and enters credentials on a fake page."
       -> ownedCredentials.steal
     # securityAwarenessTraining [Disabled]
@@ -76,7 +76,7 @@ category Identity
     | steal
       user info: "The attacker obtains the credentials."
       -> use
-    | use [EasyAndCertain]
+    & use [EasyAndCertain]
       user info: "The attacker authenticates with the credentials."
       -> machines.authenticate
     # mfa [Disabled]
@@ -91,7 +91,7 @@ category DataResources
   asset Data
     user info: "Business data stored on a machine, e.g. customer records."
   {
-    | read
+    & read
       user info: "The attacker can read the data."
       -> exfiltrate
     | exfiltrate [Exponential(0.5)]

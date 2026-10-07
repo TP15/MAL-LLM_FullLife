@@ -20,9 +20,10 @@ re-implemented from the published description (Pathe & Hacks, ER 2025) - see ADR
 
 from __future__ import annotations
 
-from typing import Literal
+import re
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 TTCName = Literal[
     "Exponential",
@@ -59,6 +60,34 @@ TTC_ARITY: dict[str, int] = {
 
 Multiplicity = Literal["0..1", "1", "1..*", "*"]
 
+#: Words the reference compiler ``malc`` reserves (keywords and the CIA / existence markers).
+#: mal-toolbox accepts some of them as identifiers, malc does not - so they are rejected here.
+RESERVED_WORDS = frozenset(
+    {"C", "I", "A", "E", "let", "include", "abstract", "asset", "category", "associations", "extends", "info"}
+)
+_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+# A MAL step expression such as ``access``, ``hosts.connect``, ``host.software[Database].read`` or
+# ``(a \/ b).c``. Only characters that cannot break the surrounding syntax are allowed.
+_STEP_EXPRESSION = re.compile(r"^[A-Za-z_(][A-Za-z0-9_.\[\]()*\\/\- ]*$")
+
+
+def _identifier(value: str) -> str:
+    if not _IDENTIFIER.match(value):
+        raise ValueError(f"{value!r} is not a valid MAL identifier (letters, digits, underscore)")
+    if value in RESERVED_WORDS:
+        raise ValueError(f"{value!r} is a reserved word of the MAL compiler")
+    return value
+
+
+def _step_expression(value: str) -> str:
+    if not _STEP_EXPRESSION.match(value) or "->" in value:
+        raise ValueError(f"{value!r} is not a valid MAL step expression (e.g. 'step' or 'field.step')")
+    return value
+
+
+Identifier = Annotated[str, AfterValidator(_identifier)]
+StepExpression = Annotated[str, AfterValidator(_step_expression)]
+
 
 class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -74,17 +103,27 @@ class TTCDistribution(_Strict):
         "distributions such as HardAndCertain.",
     )
 
+    @model_validator(mode="after")
+    def _arity(self) -> TTCDistribution:
+        expected = TTC_ARITY.get(self.distribution, 0)
+        if len(self.parameters) != expected:
+            raise ValueError(
+                f"{self.distribution} expects {expected} parameter(s), got {len(self.parameters)}"
+            )
+        return self
+
 
 class AttackStep(_Strict):
-    name: str = Field(description="camelCase identifier, unique within the asset.")
+    name: Identifier = Field(description="camelCase identifier, unique within the asset.")
     step_type: Literal["or", "and", "defense"] = Field(
-        description="'or': any parent suffices; 'and': all parents needed; 'defense': a countermeasure."
+        description="'or': any parent suffices; 'and': all parents needed; 'defense': a countermeasure "
+        "that, while enabled, blocks the AND steps it reaches."
     )
     description: str = Field(description="One sentence explaining the step.")
     ttc: TTCDistribution | None = Field(
         default=None, description="Effort to perform the step; for defenses Enabled/Disabled/Bernoulli."
     )
-    reaches: list[str] = Field(
+    reaches: list[StepExpression] = Field(
         default_factory=list,
         description="Steps reached next: 'step' on the same asset or 'field.step' via an association "
         "field, e.g. 'hosts.connect'.",
@@ -92,15 +131,15 @@ class AttackStep(_Strict):
 
 
 class Asset(_Strict):
-    name: str = Field(description="PascalCase identifier, unique in the language.")
+    name: Identifier = Field(description="PascalCase identifier, unique in the language.")
     description: str
     is_abstract: bool = False
-    extends: str | None = Field(default=None, description="Name of the parent asset, if any.")
+    extends: Identifier | None = Field(default=None, description="Name of the parent asset, if any.")
     attack_steps: list[AttackStep]
 
 
 class Category(_Strict):
-    name: str
+    name: Identifier
     description: str
     assets: list[Asset]
 
@@ -112,13 +151,17 @@ class Association(_Strict):
     ``right_field`` the name under which *Right* assets are reachable from a *Left* asset.
     """
 
-    name: str = Field(description="PascalCase association name.")
+    name: Identifier = Field(description="PascalCase association name.")
     description: str
-    left_asset: str
-    left_field: str
+    left_asset: Identifier
+    left_field: Identifier = Field(
+        description="Role of the left asset: the field a RIGHT asset uses to reach it."
+    )
     left_multiplicity: Multiplicity
-    right_asset: str
-    right_field: str
+    right_asset: Identifier
+    right_field: Identifier = Field(
+        description="Role of the right asset: the field a LEFT asset uses to reach it."
+    )
     right_multiplicity: Multiplicity
 
 

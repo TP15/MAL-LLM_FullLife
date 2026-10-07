@@ -254,3 +254,15 @@ def test_legacy_response_contract(repo, blobs, fake, settings) -> None:
     assert response["status"] == "success" and response["mal_code"].startswith(
         '#id: "org.mal-lang.webshoplang"'
     )
+    assert response["compiler_status"] == "Compilation Successful"
+
+
+def test_legacy_response_reports_compile_errors_like_the_original(repo, blobs, fake, settings) -> None:
+    fake.script = [broken_language()] * 4
+    service = make_service(repo, blobs, fake, settings, retry_strategy="full")
+    response = service.legacy_response(service.generate("x"))
+    assert response["status"] == "success"  # a language was generated, as in the original backend
+    assert (
+        response["compiler_status"].startswith("Compilation Error:")
+        and "MALC_SEMANTIC" in response["compiler_status"]
+    )

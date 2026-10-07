@@ -55,7 +55,18 @@ and the defense draws in a fixed, sorted order **before** applying the variant. 
 variants see identical random numbers, and differences between variants are caused only by the
 changed defense states (paired comparison). Tested in `test_common_random_numbers_across_variants`.
 
-## 5. Not modelled
+## 5. Open point: defenses that reach OR steps
+
+mal-simulator blocks an AND step if *any* parent defense is enabled, but an OR step only if *all*
+its parents block it; a disabled defense is not a precondition of an AND step. The engine above
+blocks every child of an enabled defense, i.e. it treats OR children like AND children. For
+languages that follow the MAL pattern (guarded steps are AND steps - enforced by the prompt and
+reported by the `MAL_DEFENSE_GUARDS_OR_STEP` lint) both semantics give identical results; this was
+verified on the demo case (identical metrics before and after converting its guarded steps to AND
+steps). Aligning the OR case with mal-simulator is a one-line change in `_propagate`; it is left
+open until the simulation method is confirmed by the owner (D-010).
+
+## 6. Not modelled
 
 `E`/`!E` existence steps, model effects (`+>`, `->` overrides at runtime) and detectors are not
 simulated; existence steps are treated like ordinary steps of the graph. The demo languages do not

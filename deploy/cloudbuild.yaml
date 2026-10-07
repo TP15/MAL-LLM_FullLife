@@ -1,0 +1,10 @@
+# Cloud Build configuration used by deploy/deploy.sh (supports the WITH_RAG build argument).
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "--build-arg", "WITH_RAG=${_WITH_RAG}", "-t", "${_IMAGE}", "."]
+images: ["${_IMAGE}"]
+substitutions:
+  _WITH_RAG: "false"
+  _IMAGE: ""
+options:
+  machineType: E2_HIGHCPU_8

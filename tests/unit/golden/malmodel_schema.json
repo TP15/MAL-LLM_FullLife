@@ -14,6 +14,7 @@
       "type": "string"
      },
      "left_field": {
+      "description": "Role of the left asset: the field a RIGHT asset uses to reach it.",
       "type": "string"
      },
      "left_multiplicity": {
@@ -33,6 +34,7 @@
       "type": "string"
      },
      "right_field": {
+      "description": "Role of the right asset: the field a LEFT asset uses to reach it.",
       "type": "string"
      },
      "right_multiplicity": {
@@ -87,7 +89,7 @@
             "type": "array"
            },
            "step_type": {
-            "description": "'or': any parent suffices; 'and': all parents needed; 'defense': a countermeasure.",
+            "description": "'or': any parent suffices; 'and': all parents needed; 'defense': a countermeasure that, while enabled, blocks the AND steps it reaches.",
             "enum": [
              "or",
              "and",

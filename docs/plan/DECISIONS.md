@@ -131,3 +131,25 @@ are not added (they would link every decision about a parent type to every path)
 ### D-023 Gaps of the instance model become open questions for stage 3 — PROPOSED
 Each component that stage 2 cannot represent is recorded as an `OpenQuestion` targeted at the simulation stage, so
 the analyst report states which parts of the system are not covered by the results.
+
+### D-018 update (October 2026): legacy code now available — PROPOSED
+The original backend and frontend were added under `MAL-LLM Backend/` and `MAL-LLM Frontend/`. The stage-1
+re-implementation is kept (it fixes three representation problems of the original, see
+`docs/notes/legacy_comparison.md`); the legacy contract of `/generate-mal` now mirrors the original exactly
+(`status=success` whenever a language was generated, compiler verdict in `compiler_status`, `api_key` still
+accepted per request). The original CAPEC index is used unchanged.
+
+### D-017 update (October 2026): reference malc bundled — PROPOSED
+`malc` 0.2.0 from the original backend is copied into the container image and enabled via `MALC_MALC_PATH`, so the
+stage-1 gate requires both mal-toolbox and malc to accept a language (as in the original system). The agreement of
+both compilers is tested in CI.
+
+### D-024 MAL modelling lint (warnings) — PROPOSED
+After compilation the validator reports MAL modelling problems as warnings: defenses reaching OR steps (ineffective
+under MAL semantics), unused associations, concrete assets without steps. Warnings do not fail the gate (the
+language is valid MAL) but are shown to the human reviewer; the prompt states the corresponding rules.
+
+### D-025 Schema hardening of the stage-1 representation — PROPOSED
+Identifiers must be MAL identifiers and must not be words reserved by malc; step expressions may only contain
+characters of MAL step expressions; TTC distributions must have the right number of parameters. These checks run
+before compilation and feed `SCHEMA_*` diagnostics into the repair loop.

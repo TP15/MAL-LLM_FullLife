@@ -59,7 +59,7 @@
             },
             {
               "name": "exploitVulnerability",
-              "step_type": "or",
+              "step_type": "and",
               "description": "Exploit an unpatched remote vulnerability.",
               "ttc": {
                 "distribution": "Exponential",
@@ -139,7 +139,7 @@
             },
             {
               "name": "clickLink",
-              "step_type": "or",
+              "step_type": "and",
               "description": "The user follows the link and enters credentials on a fake page.",
               "ttc": {
                 "distribution": "Exponential",
@@ -182,7 +182,7 @@
             },
             {
               "name": "use",
-              "step_type": "or",
+              "step_type": "and",
               "description": "The attacker authenticates with the credentials.",
               "ttc": {
                 "distribution": "EasyAndCertain",
@@ -220,7 +220,7 @@
           "attack_steps": [
             {
               "name": "read",
-              "step_type": "or",
+              "step_type": "and",
               "description": "The attacker can read the data.",
               "ttc": null,
               "reaches": [

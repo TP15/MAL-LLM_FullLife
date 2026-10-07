@@ -12,3 +12,6 @@ logs
 tests
 docs
 cases
+MAL-LLM Frontend
+MAL-LLM Backend/deployment_folder/main.py
+eval
