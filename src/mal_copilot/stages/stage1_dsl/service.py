@@ -16,6 +16,7 @@ written and stage 2 may start.
 from __future__ import annotations
 
 import json
+from pathlib import PurePath
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -149,7 +150,7 @@ class Stage1Service(StageService):
         attachments = []
         for filename, data in files or []:
             ref = self.blobs.put(
-                run_id, None, data, media_type(filename), filename.rsplit(".", 1)[-1] or "bin"
+                run_id, None, data, media_type(filename), PurePath(filename).suffix.lstrip(".") or "bin"
             )
             attachments.append(
                 AttachmentRef(

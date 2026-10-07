@@ -19,7 +19,7 @@ dependencies = [
 
 [project.optional-dependencies]
 gemini = ["google-genai>=1.0"]
-anthropic = ["anthropic>=0.60"]
+anthropic = ["anthropic>=1,<2"]
 openai = ["openai>=1.50"]
 gcp = ["google-cloud-storage>=2.16"]
 ingest = ["pypdf>=4.0", "python-docx>=1.1"]
@@ -30,7 +30,7 @@ all = ["mal-copilot[gemini,anthropic,openai,gcp,ingest]"]
 mal-copilot = "mal_copilot.cli:app"
 
 [dependency-groups]
-dev = ["pytest>=8", "hypothesis>=6.100", "ruff>=0.5", "mypy>=1.10", "httpx>=0.27"]
+dev = ["pytest>=8", "hypothesis>=6.100", "ruff>=0.5", "mypy>=1.10", "httpx>=0.27", "httpx2>=2.0"]
 
 [build-system]
 requires = ["hatchling"]

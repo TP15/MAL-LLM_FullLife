@@ -67,4 +67,4 @@ class OpenAIClient(ProviderClient):
 
         if isinstance(exc, (openai.RateLimitError, openai.APIConnectionError)):
             return True
-        return isinstance(exc, openai.APIStatusError) and exc.status_code >= 500
+        return isinstance(exc, openai.APIStatusError) and (exc.status_code == 429 or exc.status_code >= 500)

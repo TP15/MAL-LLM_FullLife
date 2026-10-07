@@ -99,4 +99,6 @@ class AnthropicClient(ProviderClient):
 
         if isinstance(exc, (anthropic.RateLimitError, anthropic.APIConnectionError)):
             return True
-        return isinstance(exc, anthropic.APIStatusError) and exc.status_code >= 500
+        return isinstance(exc, anthropic.APIStatusError) and (
+            exc.status_code == 429 or exc.status_code >= 500
+        )

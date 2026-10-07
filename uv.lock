@@ -1552,6 +1552,7 @@ rag = [
 [package.dev-dependencies]
 dev = [
     { name = "httpx" },
+    { name = "httpx2" },
     { name = "hypothesis" },
     { name = "mypy" },
     { name = "pytest" },
@@ -1560,7 +1561,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "anthropic", marker = "extra == 'anthropic'", specifier = ">=0.60" },
+    { name = "anthropic", marker = "extra == 'anthropic'", specifier = ">=1,<2" },
     { name = "faiss-cpu", marker = "extra == 'rag'", specifier = ">=1.8" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "google-cloud-storage", marker = "extra == 'gcp'", specifier = ">=2.16" },
@@ -1584,6 +1585,7 @@ provides-extras = ["gemini", "anthropic", "openai", "gcp", "ingest", "rag", "all
 [package.metadata.requires-dev]
 dev = [
     { name = "httpx", specifier = ">=0.27" },
+    { name = "httpx2", specifier = ">=2.0" },
     { name = "hypothesis", specifier = ">=6.100" },
     { name = "mypy", specifier = ">=1.10" },
     { name = "pytest", specifier = ">=8" },
