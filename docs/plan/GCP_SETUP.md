@@ -1,5 +1,10 @@
 # Google Cloud setup
 
+> **Superseded for the current prototype.** Following the owner's request to keep Google Cloud simple, the
+> deployment uses Cloud Run + Cloud Storage + Secret Manager only (no Cloud SQL, ADR D-015). The maintained
+> instructions are in [`docs/deployment_gcp.md`](../deployment_gcp.md) and the scripts in `deploy/`. This file is
+> kept as the original plan (relevant if a database is introduced later).
+
 Resources for the pipeline (D-004, D-005, D-006). Commands are a starting point — review before running and
 verify flags marked **VERIFY** with `--help` or the console. Claude Code may run these only with the owner's
 explicit approval, one block at a time.

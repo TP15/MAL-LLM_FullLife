@@ -2,7 +2,7 @@
 
 | Order | Spec | Delivers |
 |---|---|---|
-| 1 | `WP2_lco_foundation.md` | LCO schemas, gate protocol, storage, context assembler, LLM layer |
+| 1 | `WP2_spec_claude_code.md` | LCO schemas, gate protocol, storage, context assembler, LLM layer |
 | 2 | `WP3_stage1_dsl_copilot.md` | Stage 1 in the pipeline (refactor of legacy MAL-LLM) |
 | 3 | `WP4_stage2_instance_copilot.md` | Stage 2: conformant instance models + gap reports |
 | 4 | `WP5_stage3_simulation_copilot.md` | Stage 3: config, simulation, metrics, cited report, E2E case study |

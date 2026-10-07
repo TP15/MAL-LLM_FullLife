@@ -631,39 +631,39 @@ class LLMClient(Protocol):
 
 ## 15. Milestones
 
-- [ ] **M1 Skeleton & tooling.** `pyproject.toml` (uv; deps: pydantic, pydantic-settings, sqlalchemy,
+- [x] **M1 Skeleton & tooling.** `pyproject.toml` (uv; deps: pydantic, pydantic-settings, sqlalchemy,
   psycopg[binary], alembic, google-cloud-storage, tenacity; dev: pytest, hypothesis, ruff, mypy), pytest
   markers (`integration`), `Settings`, package layout, `.gitignore` (`.env`, `.data/`), GitHub Actions
   (ruff, mypy, unit tests). Legacy `deployment_folder/` untouched.
   *Verify:* `uv run pytest -m "not integration"` (one smoke test) and `uv run mypy src` pass in CI.
-- [ ] **M2 Schemas, IDs, caps.** §5 complete. *Tests:* JSON round-trip for every model (hypothesis strategies
+- [x] **M2 Schemas, IDs, caps.** §5 complete. *Tests:* JSON round-trip for every model (hypothesis strategies
   where cheap); `extra` rejected; `UserIntent` frozen; `ValidationResult.passed` consistency;
   `matches()` truth table incl. `Host`/`HostGroup`; `check_caps` per model and setting overrides.
-- [ ] **M3 Offline storage + adapters + export.** §6, §7.1–7.4 with `InMemoryRepository` and
+- [x] **M3 Offline storage + adapters + export.** §6, §7.1–7.4 with `InMemoryRepository` and
   `LocalBlobStore`; `DummyAdapter` in tests. *Tests:* blob sha verification and idempotent put; ID sequences;
   append-only (no API to edit, invalidation only changes status); concurrent `add_decision` from threads yields
   unique IDs; export→import→export identical (with and without blobs).
-- [ ] **M4 Protocol.** §8. *Tests:* one test per row of the transition table and per error code; property test
+- [x] **M4 Protocol.** §8. *Tests:* one test per row of the transition table and per error code; property test
   (hypothesis stateful machine) for the invariants in §8.3; digest failure path + `regenerate_digest`.
-- [ ] **M5 Context assembler.** §9 + `context` CLI. *Tests:* byte-identical output on repeated calls and after
+- [x] **M5 Context assembler.** §9 + `context` CLI. *Tests:* byte-identical output on repeated calls and after
   export/import; invalidated decisions absent; focus filtering incl. prefix rule; Tier 0 sha mismatch raises;
   section order fixed; current-stage decisions toggle.
-- [ ] **M6 LLM layer, ledger, digest.** §11–12. *Tests (offline):* fake fixture lookup and `FixtureMissing`;
+- [x] **M6 LLM layer, ledger, digest.** §11–12. *Tests (offline):* fake fixture lookup and `FixtureMissing`;
   ledger entries for success and failure; digest rejects unknown/invalidated/other-stage IDs and oversize text,
   retries once, then raises; `schema_utils` output for the legacy `MALModel` equals the legacy implementation's
   output (golden file). *Integration:* one structured call against Vertex AI with a 2-field schema; ledger shows
   non-zero tokens.
-- [ ] **M7 Cloud implementations.** `PostgresRepository` + Alembic `0001_initial` + append-only triggers,
+- [x] **M7 Cloud implementations.** `PostgresRepository` + Alembic `0001_initial` + append-only triggers,
   `GCSBlobStore`. The M3/M4 suites are parametrised over implementations and run as `integration` against a
   local Postgres container (or Cloud SQL via the Auth Proxy) and a test bucket/prefix.
   **Stop and ask first if D-004 is not ACCEPTED.**
-- [ ] **M8 Walkthrough acceptance test.** `tests/unit/test_walkthrough.py` with `DummyAdapter` + fake LLM:
+- [x] **M8 Walkthrough acceptance test.** `tests/unit/test_walkthrough.py` with `DummyAdapter` + fake LLM:
   create run → start `dsl` → register artifact v1 → failing validation → v2 → passing validation → approve
   (digest) → start `instance` → assemble shows `dsl` artifact, digest, D-001..D-003 → override D-002 at `dsl`
   (instance becomes `stale`, D-002 invalidated) → assemble excludes D-002 → export/import → identical context.
   Same test as `integration` against Postgres/GCS.
 - [ ] **M9 Tier 2 (optional, may slip to WP6).** §13.
-- [ ] **M10 Protocol specification (D2.3).** `docs/protocol.md` for the paper: purpose, LCO structure
+- [x] **M10 Protocol specification (D2.3).** `docs/protocol.md` for the paper: purpose, LCO structure
   (class diagram as mermaid), state machine (`stateDiagram-v2` derived from §8.2), context tiers with the
   example from §9, invalidation semantics, the invariants of §8.3, and how this maps to RQ2 / evaluation E2.
 
@@ -677,3 +677,24 @@ M1–M8 and M10 ticked; unit suite green offline in CI; integration suite green 
 - A cap default makes realistic digests or decisions impossible.
 - The Gemini SDK or model availability contradicts D-005.
 - Any invariant in §8.3 seems to need weakening.
+
+---
+
+## Implementation status (October 2026)
+
+| Milestone | Status | Where |
+|---|---|---|
+| M1 | done – uv project, ruff, mypy, pytest markers, GitHub Actions | `pyproject.toml`, `.github/workflows/ci.yml` |
+| M2 | done | `lco/models.py`, `lco/ids.py`, `lco/caps.py`, `tests/unit/test_models_ids_caps.py` |
+| M3 | done – memory/local document stores, local blob store, export/import | `storage/`, `lco/export.py`, `tests/unit/test_storage.py` |
+| M4 | done – one test per row/error code + hypothesis property test of §8.3 | `lco/protocol.py`, `tests/unit/test_protocol*.py` |
+| M5 | done (+ `context` CLI) | `lco/assembler.py`, `tests/unit/test_assembler_digest.py` |
+| M6 | done offline; live test for Gemini/Claude/OpenAI in `tests/integration/test_live.py` (needs credentials) | `llm/`, `lco/digest.py` |
+| M7 | **replaced by D-015**: Cloud Storage document store + blob store instead of Postgres/Alembic; integration test `test_gcs_storage_round_trip` | `storage/gcs.py` |
+| M8 | done (offline); the GCS variant is covered by the storage integration test | `tests/unit/test_e2e_and_api.py::test_wp2_walkthrough` |
+| M9 | not implemented (optional Tier 2) | – |
+| M10 | done | `docs/protocol.md` |
+
+Deviations: `TokenLedgerEntry` has an additional `provider` field (D-016). Postgres schema §7.5 is not used (D-015).
+The schema helper is not compared with a legacy golden file because the legacy code is unavailable (D-018); a golden
+file of the portable schema is used instead (`tests/unit/golden/malmodel_schema.json`).

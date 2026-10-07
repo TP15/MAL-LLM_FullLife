@@ -226,3 +226,4 @@ out/
 logs/
 .env.*
 !.env.example
+eval/regression/.data/

@@ -22,13 +22,15 @@ copilot (never "agent") · stage · gate · Lifecycle Context Object (LCO) · Va
 StageArtifact · StageDigest · DesignDecision · ValidationResult · Tier 0 / Tier 1 / Tier 2 context
 
 ## Repo layout
-- `deployment_folder/main.py` — legacy MAL-LLM endpoint `/generate-mal`. Keep it working until WP3 turns it
-  into a thin adapter. Do not delete.
-- `src/mal_copilot/` — new package: `config.py`, `lco/`, `llm/`, `storage/`, `validators/`,
-  `stages/{common,stage1_dsl,stage2_instance,stage3_sim}/`, `api/`, `cli.py`
-- `tests/` — unit tests by default; tests needing malc, Gemini, Postgres or GCS are marked `integration`
-- `cases/` — case-study inputs, fake-LLM fixtures, expected outputs
-- `docs/plan/` — WP specs, `DECISIONS.md` (ADR log), `GCP_SETUP.md`
+- `src/mal_copilot/` — package: `config.py`, `lco/`, `llm/` (Gemini, Claude, OpenAI, fake), `storage/`,
+  `validators/`, `stages/{common,stage1_dsl,stage2_instance,stage3_sim}/`, `api/app.py`, `cli.py`, `pipeline.py`
+- The legacy MAL-LLM `deployment_folder/` is not in this repository (D-018); its HTTP contract `/generate-mal`
+  is served by `api/app.py` and must keep working.
+- `tests/` — unit tests by default; tests needing malc, real LLMs or GCS are in `tests/integration/` (marked)
+- `cases/` — case-study inputs, fake-LLM fixtures, expected outputs (`cases/demo/expected/` is a regression oracle)
+- `eval/` — evaluation scripts for the paper
+- `docs/` — architecture, protocol spec, providers, deployment, evaluation, `notes/`;
+  `docs/plan/` — WP specs (with implementation status), `DECISIONS.md` (ADR log)
 
 ## Commands
 - Install: `uv sync --all-extras`
@@ -36,23 +38,28 @@ StageArtifact · StageDigest · DesignDecision · ValidationResult · Tier 0 / T
 - Integration tests: `uv run pytest -m integration`
 - Lint/format: `uv run ruff check --fix . && uv run ruff format .`
 - Types: `uv run mypy src`
-- Offline end-to-end demo: `uv run python -m mal_copilot.cli e2e --case cases/demo --llm fake`
+- Offline end-to-end demo: `uv run mal-copilot e2e --case cases/demo --llm fake`
+- API locally: `uv run uvicorn mal_copilot.api.app:app --reload`
 
 ## Conventions
 - Python 3.11+, Pydantic v2, full type hints, mypy clean.
-- Every LLM call goes through `mal_copilot.llm.LLMClient`. Unit tests use `FakeLLMClient` with recorded
+- Every LLM call goes through `mal_copilot.llm.base.LLMClient` (provider chosen by `MALC_LLM_PROVIDER`). Unit tests use `FakeLLMClient` with recorded
   fixtures — no network in unit tests.
 - Model names, token budgets, retry limits and `max_length` caps are config (`mal_copilot.config.Settings`,
   env vars), never hard-coded.
 - Secrets never in code or request bodies. Locally `.env` (gitignored); on GCP service account + Secret Manager.
+- Storage is one JSON document per run + content-addressed blobs (D-015); no database.
 - One commit per milestone, prefix `wpN-mK:`. Tick the milestone checkbox in the spec in the same commit.
 - A design choice not covered by `docs/plan/DECISIONS.md` → add an ADR entry in the same commit, or stop and ask
   if it changes the paper's claims.
 
 ## Gotchas
-- `malc` is a binary at `$MALC_PATH` (Docker: `/app/malc`). Tests needing it are `integration` and skip if absent.
+- The stage-1 validator uses the mal-toolbox compiler (D-017); the reference `malc` binary is optional
+  (`MALC_MALC_PATH`). mal-toolbox silently recovers from syntax errors — keep the tree-sitter check first.
+- Import mal-toolbox only via `validators/maltoolbox_env.maltoolbox_modules()` (avoids a `logs/` dir in cwd).
+- Changing fixtures or deterministic code changes `cases/demo/expected/`; regenerate with the e2e command and review the diff.
 - mal-toolbox and mal-simulator APIs changed a lot between versions. Pin versions and inspect the installed API
   before coding against it; write findings to `docs/notes/`.
-- Gemini structured output rejects some JSON-Schema features. Reuse the legacy flattening helpers
-  (`get_inlined_schema`, `remove_key_recursive`, `simplify_optional_anyof`).
+- Provider structured-output features accept different JSON-Schema subsets. Always go through
+  `llm/schema_utils.portable_schema` (helpers `get_inlined_schema`, `remove_key_recursive`, `simplify_optional_anyof`).
 - When compacting, preserve: current WP + milestone, modified files, failing tests, open questions for the user.

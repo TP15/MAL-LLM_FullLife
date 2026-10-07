@@ -38,22 +38,22 @@ src/mal_copilot/api/stage1.py                   # FastAPI router
 ```
 
 ## Milestones
-- [ ] **M1 Characterisation & move.** Create `cases/demo/` (small CTI text, e.g. phishing → credential theft →
+- [x] **M1 Characterisation & move.** Create `cases/demo/` (small CTI text, e.g. phishing → credential theft →
   lateral movement → database exfiltration) and 3–5 `MALModel` JSON fixtures (include inheritance, defenses, all
   TTC types). Record legacy `json_to_mal` output for each fixture as golden files. Move schema, transpiler, RAG,
   ingest and prompt into the package **without behaviour change**. *Verify:* golden tests pass against the new
   modules.
-- [ ] **M2 Legacy adapter.** `deployment_folder/main.py` becomes a thin adapter over the package with the
+- [x] **M2 Legacy adapter.** `deployment_folder/main.py` becomes a thin adapter over the package with the
   identical request/response contract. Keep `api_key` working but log a deprecation warning; when absent, use
   server-side credentials (D-005). *Verify:* contract test with FastAPI `TestClient` + `FakeLLMClient`
   comparing response keys and `mal_code` to the golden output.
-- [ ] **M3 `MalcValidator`.** Run malc in a `tempfile.TemporaryDirectory`, with timeout, capture
+- [x] **M3 `MalcValidator`.** Run malc in a `tempfile.TemporaryDirectory`, with timeout, capture
   `malc --version` (or equivalent) as `validator_version`. Parse stderr into `Diagnostic`s (line, message,
   stable code); inspect the real malc error format first and keep sample outputs as fixtures. Also wrap
   Pydantic `ValidationError` as diagnostics (`SCHEMA_*` codes) so the retry loop sees one format.
   *Tests:* unit tests on recorded stderr samples; `integration` test against the real binary with one valid and
   one invalid file.
-- [ ] **M4 Retry loop (`stages/common/retry.py`).** Generic over artifact type: `generate → validate →
+- [x] **M4 Retry loop (`stages/common/retry.py`).** Generic over artifact type: `generate → validate →
   (fail) → repair → validate …` up to `MALC_MAX_RETRIES` (default 3). Strategy per D-008:
   `patch` = copilot returns JSON-Patch ops (`value` as a JSON-encoded string for Gemini schema compatibility)
   against the last attempt, applied with a deterministic patch library; input contains the last attempt once,
@@ -61,7 +61,7 @@ src/mal_copilot/api/stage1.py                   # FastAPI router
   Every attempt is stored as an artifact version (`supersedes` chain) with its `ValidationResult`; ledger
   `purpose=retry`, `attempt=n`. *Tests:* scripted `FakeLLMClient` covering success on attempt 1, success after a
   patch, patch-apply failure → full fallback, exhaustion → stage stays `in_progress` with diagnostics.
-- [ ] **M5 Stage1Service + LCO integration.**
+- [x] **M5 Stage1Service + LCO integration.**
   - `generate(run_id, prompt, files)` — creates the run if needed (`user_intent` = prompt verbatim + file names),
     `start_stage(dsl)`, generation call (prompt identical to legacy), retry loop, store `mal_json` + `mal_source`.
   - Rationale extraction (D-009): second call with the cheap model → `DesignDecision`s (summary, rationale,
@@ -74,14 +74,14 @@ src/mal_copilot/api/stage1.py                   # FastAPI router
     `human_directed`; if no rationale is given, the cheap model drafts one and `rationale_drafted_by_llm=True`.
   *Tests:* decisions get correct `affected_elements` from diffs; invented element names are rejected; every
   change produces a new artifact version.
-- [ ] **M6 Glossary.** Element set from `elements.py`; one cheap structured call for definitions; validator:
+- [x] **M6 Glossary.** Element set from `elements.py`; one cheap structured call for definitions; validator:
   returned keys must equal the element set exactly (missing/extra → retry once, then fail). *Tests:* offline
   with fixtures.
-- [ ] **M7 Gate & handoff package (D3.3).** `approve` / `override` wired to the WP2 protocol (digest generated on
+- [x] **M7 Gate & handoff package (D3.3).** `approve` / `override` wired to the WP2 protocol (digest generated on
   approve). CLI `export-handoff --run <id> --stage dsl --out <dir>` writes `.mal`, `mal.json`, `digest.json`,
   `decisions.json`, `open_questions.json`, `glossary.json`. *Verify:* offline run on `cases/demo` with
   `--llm fake` produces the package; commit the expected package as a fixture for WP4.
-- [ ] **M8 API.** Router `/v1/runs` (create), `/v1/runs/{id}/dsl/generate`, `/refine`, `/edit`,
+- [x] **M8 API.** Router `/v1/runs` (create), `/v1/runs/{id}/dsl/generate`, `/refine`, `/edit`,
   `/v1/runs/{id}/gates/dsl/approve|override`, `GET /v1/runs/{id}` (LCO view without blob contents).
   Synchronous for now; handlers stay thin so WP6 can move them behind a queue. *Tests:* TestClient happy path.
 - [ ] **M9 Regression vs. original MAL-LLM (D3.2).** Needs owner input: the five MITRE TTP inputs from the ER2025
@@ -98,3 +98,19 @@ unchanged; offline `e2e --case cases/demo --llm fake` reaches an approved stage 
 - Behaviour of the legacy prompt or schema would need to change to make something work.
 - The malc error format cannot be parsed reliably.
 - The frontend contract cannot be kept.
+
+---
+
+## Implementation status (October 2026)
+
+| Milestone | Status | Where |
+|---|---|---|
+| M1 | adapted (D-018): demo case + language fixture; golden `.mal` of the re-implemented transpiler | `cases/demo/`, `stages/stage1_dsl/` |
+| M2 | adapted (D-018): legacy contract `POST /generate-mal` provided by the new API; `api_key` ignored + logged | `api/app.py`, `test_legacy_generate_mal_contract` |
+| M3 | done with mal-toolbox compiler + tree-sitter syntax check; reference `malc` optional (D-017) | `validators/malc.py`, `docs/notes/mal_validator.md` |
+| M4 | done – patch/full, fallback after 2 failed patches, every attempt versioned | `stages/common/retry.py`, `tests/unit/test_stage1.py` |
+| M5 | done – generate, refine, human edit; decisions with code-computed elements | `stages/stage1_dsl/service.py` |
+| M6 | done (D-019: descriptions first, LLM only for missing definitions) | `stages/common/glossary.py` |
+| M7 | done – `mal-copilot export-handoff --stage dsl`; demo fixtures serve as WP4 input | `cli.py`, `cases/demo/` |
+| M8 | done – `/v1/runs/...` endpoints | `api/app.py` |
+| M9 | **blocked on owner input**: script ready (`eval/run_stage1_eval.py`), the five ER 2025 inputs and original outputs must be added to `eval/regression/` | `eval/` |
