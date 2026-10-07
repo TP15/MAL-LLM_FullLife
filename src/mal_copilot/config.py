@@ -1,0 +1,123 @@
+"""Runtime configuration.
+
+All tunable values of the prototype (storage backends, LLM provider and model IDs, retry limits and
+the configurable length caps of D-003) are read from environment variables with the prefix
+``MALC_`` or from a local ``.env`` file. Nothing in the code base hard-codes a model name: the
+per-provider defaults below are configuration and can be overridden with ``MALC_MODEL_MAIN`` /
+``MALC_MODEL_CHEAP``.
+
+Example::
+
+    MALC_LLM_PROVIDER=anthropic MALC_ANTHROPIC_API_KEY=... mal-copilot e2e --case cases/demo
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+Provider = Literal["gemini", "anthropic", "openai", "fake"]
+
+#: Default model IDs per provider: ``(main model, cheap model)``. The *main* model performs the
+#: generation tasks (language, instance model, simulation config, report); the *cheap* model
+#: performs auxiliary extraction tasks (rationale, glossary, digest, inventory). Model catalogues
+#: change frequently - verify the IDs before an experiment and pin them in the experiment log.
+DEFAULT_MODELS: dict[str, tuple[str, str]] = {
+    "gemini": ("gemini-3.1-pro-preview", "gemini-3.1-flash-lite"),
+    "anthropic": ("claude-opus-5-5", "claude-sonnet-5-5"),
+    "openai": ("gpt-5.5", "gpt-5-mini"),
+    "fake": ("fake-main", "fake-cheap"),
+}
+
+
+class Caps(BaseSettings):
+    """Configurable length caps (D-003), enforced at write time (D-013)."""
+
+    model_config = SettingsConfigDict(env_prefix="MALC_CAP_", extra="ignore")
+
+    summary: int = 200
+    rationale: int = 600
+    assumption: int = 200
+    assumptions_count: int = 10
+    question: int = 300
+    glossary_def: int = 160
+    intent_summary: int = 800
+    comment: int = 1000
+
+
+class Settings(BaseSettings):
+    """Process-wide settings. Use :func:`get_settings` instead of instantiating directly."""
+
+    model_config = SettingsConfigDict(env_prefix="MALC_", env_file=".env", extra="ignore")
+
+    env: Literal["local", "gcp"] = "local"
+
+    # --- storage (D-015: one JSON document per run + content-addressed blobs) -------------------
+    storage_backend: Literal["memory", "local", "gcs"] = "local"
+    local_data_dir: str = ".data"
+    gcs_bucket: str | None = None
+    gcs_prefix: str = "mal-copilot"
+
+    # --- LLM provider (D-016) --------------------------------------------------------------------
+    llm_provider: Provider = "gemini"
+    model_main: str | None = None
+    model_cheap: str | None = None
+    temperature: float | None = None
+    llm_timeout_s: int = 300
+    llm_transport_attempts: int = 5
+    llm_max_output_tokens: int = 32000
+    fake_fixtures_dir: str | None = None
+    record_fixtures_dir: str | None = None
+
+    # Gemini: either Vertex AI (service account / ADC, recommended on GCP) or an API key.
+    gemini_use_vertex: bool = True
+    gemini_api_key: SecretStr | None = None
+    vertex_project: str | None = None
+    vertex_location: str = "global"
+
+    # Anthropic: API key (Secret Manager on GCP) or Claude on Vertex AI.
+    anthropic_api_key: SecretStr | None = None
+    anthropic_use_vertex: bool = False
+    anthropic_effort: Literal["low", "medium", "high", "xhigh", "max"] = "high"
+    anthropic_refusal_fallback: bool = True
+
+    # OpenAI: API key (Secret Manager on GCP).
+    openai_api_key: SecretStr | None = None
+
+    # --- stage behaviour -------------------------------------------------------------------------
+    max_retries: int = 3
+    retry_strategy: Literal["patch", "full"] = "patch"
+    patch_failures_before_full: int = 2
+    malc_path: str | None = None
+    malc_timeout_s: int = 60
+    rag_index_path: str | None = None
+    rag_top_k: int = 3
+    tokens_per_char: float = 0.25
+
+    # --- simulation bounds (stage 3) -------------------------------------------------------------
+    sim_max_iterations: int = 20000
+    sim_max_horizon: float = 10000.0
+
+    # --- API -------------------------------------------------------------------------------------
+    cors_origins: list[str] = Field(default_factory=lambda: ["*"])
+
+    caps: Caps = Field(default_factory=Caps)
+
+    def main_model(self) -> str:
+        return self.model_main or DEFAULT_MODELS[self.llm_provider][0]
+
+    def cheap_model(self) -> str:
+        return self.model_cheap or DEFAULT_MODELS[self.llm_provider][1]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return the cached process-wide settings.
+
+    Library code receives a :class:`Settings` instance explicitly (dependency injection); only the
+    entry points (CLI, API) call this function. Tests construct ``Settings(...)`` directly.
+    """
+    return Settings()

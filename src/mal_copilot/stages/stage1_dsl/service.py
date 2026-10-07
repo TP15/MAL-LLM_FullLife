@@ -1,0 +1,333 @@
+"""Stage-1 copilot: from unstructured security text to a compilable MAL language (WP3).
+
+Workflow of :meth:`Stage1Service.generate` (cf. Fig. 4 of the MAL-LLM paper, extended by the LCO)::
+
+    prompt + documents ─▶ (RAG enrichment) ─▶ LLM: MALModel JSON ─▶ transpile ─▶ .mal
+          ─▶ MalcValidator ─(fail)─▶ repair loop ─▶ ...
+                          ─(pass)─▶ stage ready for gate
+          ─▶ rationale extraction (decisions, open questions)   [cheap model]
+
+Every attempt is stored as a new version of ``mal_json`` and ``mal_source`` with its validation
+result, so the complete generation history is part of the LCO. The stage never approves itself:
+:meth:`approve` must be called by a human (API/CLI), after which the glossary and the digest are
+written and stage 2 may start.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import PurePath
+
+from pydantic import BaseModel, Field, ValidationError
+
+from mal_copilot.errors import StageFailed
+from mal_copilot.lco.assembler import assemble
+from mal_copilot.lco.ids import new_uuid
+from mal_copilot.lco.models import (
+    ArtifactKind,
+    AttachmentRef,
+    CreatedBy,
+    DecisionDraft,
+    DesignDecision,
+    OpenQuestion,
+    StageId,
+    UserIntent,
+    ValidationResult,
+    utcnow,
+)
+from mal_copilot.llm.base import CallContext
+from mal_copilot.stages.common.base import StageService
+from mal_copilot.stages.common.glossary import build_glossary
+from mal_copilot.stages.common.rationale import draft_rationale, extract_rationale
+from mal_copilot.stages.common.results import StageRunResult
+from mal_copilot.stages.common.retry import PatchOperation, RepairLoop, apply_patch
+from mal_copilot.stages.stage1_dsl import prompts, rag
+from mal_copilot.stages.stage1_dsl.elements import changed_elements, described_elements, model_elements
+from mal_copilot.stages.stage1_dsl.ingest import extract_text, media_type
+from mal_copilot.stages.stage1_dsl.mal_schema import MALModel
+from mal_copilot.stages.stage1_dsl.transpile import json_to_mal
+from mal_copilot.validators.malc import MalcValidator, schema_diagnostics
+
+
+class ProposedChangeDecision(BaseModel):
+    summary: str
+    rationale: str
+    assumptions: list[str] = Field(default_factory=list)
+
+
+class RefineProposal(BaseModel):
+    operations: list[PatchOperation]
+    decisions: list[ProposedChangeDecision]
+
+
+class Stage1Service(StageService):
+    stage = StageId.DSL
+
+    @property
+    def validator(self) -> MalcValidator:
+        return MalcValidator(self.settings.malc_path, self.settings.malc_timeout_s)
+
+    # ---- artifacts -----------------------------------------------------------------------------
+
+    def current_model(self, run_id: str) -> MALModel | None:
+        artifact = self.latest(run_id, ArtifactKind.MAL_JSON)
+        return MALModel.model_validate_json(self.read(artifact)) if artifact else None
+
+    def current_source(self, run_id: str) -> str | None:
+        artifact = self.latest(run_id, ArtifactKind.MAL_SOURCE)
+        return self.read(artifact).decode("utf-8") if artifact else None
+
+    def _store_version(
+        self, run_id: str, model: MALModel, created_by: CreatedBy = "copilot"
+    ) -> ValidationResult:
+        """Store ``model`` as new ``mal_json`` + ``mal_source`` versions and validate the source."""
+        source = json_to_mal(model)
+        prev_json = self.latest(run_id, ArtifactKind.MAL_JSON)
+        prev_src = self.latest(run_id, ArtifactKind.MAL_SOURCE)
+        self.store(
+            run_id,
+            ArtifactKind.MAL_JSON,
+            model.model_dump_json(indent=2).encode(),
+            "application/json",
+            "json",
+            created_by,
+            prev_json.artifact_id if prev_json else None,
+        )
+        artifact = self.store(
+            run_id,
+            ArtifactKind.MAL_SOURCE,
+            source.encode("utf-8"),
+            "text/x-mal",
+            "mal",
+            created_by,
+            prev_src.artifact_id if prev_src else None,
+        )
+        result = self.validator.validate(source)
+        self.record(run_id, artifact, result)
+        return result
+
+    def _result(
+        self,
+        run_id: str,
+        outcome_passed: bool,
+        attempts: int,
+        diagnostics: list,
+        decisions: list,
+        questions: list,
+        message: str = "",
+    ) -> StageRunResult:  # noqa: E501
+        lco = self.lco(run_id)
+        primary = lco.latest_artifact(self.stage, ArtifactKind.MAL_SOURCE)
+        return StageRunResult(
+            run_id=run_id,
+            stage=self.stage,
+            status=lco.status(self.stage),
+            passed=outcome_passed,
+            attempts=attempts,
+            primary_artifact_id=primary.artifact_id if primary else None,
+            diagnostics=diagnostics,
+            decision_ids=[d.decision_id for d in decisions],
+            question_ids=[q.question_id for q in questions],
+            message=message,
+        )
+
+    def _loop(self, run_id: str, system: str) -> RepairLoop[MALModel]:
+        return RepairLoop(
+            self.llm,
+            self.settings,
+            run_id=run_id,
+            stage=self.stage,
+            system=system,
+            schema=MALModel,
+            evaluate=lambda model, attempt: self._store_version(run_id, model),
+        )
+
+    # ---- operations ----------------------------------------------------------------------------
+
+    def create_run(self, prompt: str, files: list[tuple[str, bytes]] | None = None) -> str:
+        """Create a run whose user intent is ``prompt`` verbatim plus the uploaded files."""
+        run_id = new_uuid()
+        attachments = []
+        for filename, data in files or []:
+            ref = self.blobs.put(
+                run_id, None, data, media_type(filename), PurePath(filename).suffix.lstrip(".") or "bin"
+            )
+            attachments.append(
+                AttachmentRef(
+                    filename=filename,
+                    blob_uri=ref.uri,
+                    sha256=ref.sha256,
+                    size_bytes=ref.size_bytes,
+                    media_type=ref.media_type,
+                )
+            )
+        intent = UserIntent(text=prompt, attachments=attachments, created_at=utcnow())
+        return self.repo.create_run(intent, run_id=run_id)
+
+    def generate(
+        self,
+        prompt: str,
+        files: list[tuple[str, bytes]] | None = None,
+        run_id: str | None = None,
+        actor: str = "user",
+    ) -> StageRunResult:
+        """Generate a language from ``prompt`` (+ files) - the original MAL-LLM capability."""
+        files = files or []
+        run_id = run_id or self.create_run(prompt, files)
+        self.ensure_started(run_id, actor)
+
+        documents = "\n\n".join(f"--- {name} ---\n{extract_text(name, data)}" for name, data in files)
+        knowledge = "\n\n".join(rag.retrieve(self.settings.rag_index_path, prompt, self.settings.rag_top_k))
+        user_prompt = prompts.USER_PROMPT_TEMPLATE.format(
+            prompt=prompt,
+            documents=prompts.DOCUMENTS_BLOCK.format(text=documents) if documents else "",
+            knowledge=prompts.KNOWLEDGE_BLOCK.format(text=knowledge) if knowledge else "",
+        )
+        outcome = self._loop(run_id, prompts.SYSTEM_PROMPT).run(user_prompt)
+        decisions: list[DesignDecision] = []
+        questions: list[OpenQuestion] = []
+        if outcome.passed and outcome.value is not None:
+            primary = self.latest(run_id, ArtifactKind.MAL_SOURCE)
+            assert primary is not None
+            drafts, qdrafts = extract_rationale(
+                self.llm,
+                self.settings,
+                run_id=run_id,
+                stage=self.stage,
+                material=f"SCENARIO:\n{prompt}\n\nGENERATED LANGUAGE:\n{json_to_mal(outcome.value)}",
+                valid_elements=model_elements(outcome.value),
+                source_artifact_id=primary.artifact_id,
+            )
+            decisions, questions = self.persist_rationale(run_id, drafts, qdrafts)
+        return self._result(
+            run_id, outcome.passed, outcome.attempts, outcome.diagnostics, decisions, questions
+        )
+
+    def refine(self, run_id: str, instruction: str, actor: str = "user") -> StageRunResult:
+        """Change the current language according to ``instruction`` (copilot-proposed change)."""
+        self.ensure_started(run_id, actor)
+        old = self.current_model(run_id)
+        if old is None:
+            raise StageFailed("nothing to refine: generate a language first")
+        context = assemble(self.lco(run_id), self.blobs, self.stage, "Refine the language.").render()
+        prompt = prompts.refine_prompt(old.model_dump_json(indent=1), instruction, context)
+        proposal, candidate, problem = None, None, ""
+        for attempt in (1, 2):
+            proposal = self.llm.generate_structured(
+                system=prompts.REFINE_SYSTEM_PROMPT,
+                prompt=prompt + problem,
+                schema=RefineProposal,
+                ctx=CallContext(run_id, self.stage, "refine", attempt),
+                model=self.settings.main_model(),
+            ).value
+            try:
+                candidate = MALModel.model_validate(
+                    apply_patch(old.model_dump(mode="json"), proposal.operations)
+                )
+                break
+            except (ValueError, ValidationError) as exc:
+                problem = f"\n\nYOUR PATCH WAS REJECTED: {exc}"
+        if candidate is None or proposal is None:
+            raise StageFailed(f"refinement patch could not be applied{problem}")
+
+        outcome = self._loop(run_id, prompts.SYSTEM_PROMPT).run(prompt, initial=candidate)
+        decisions: list[DesignDecision] = []
+        if outcome.passed and outcome.value is not None:
+            affected = changed_elements(old, outcome.value)
+            primary = self.latest(run_id, ArtifactKind.MAL_SOURCE)
+            drafts = [
+                DecisionDraft(
+                    stage=self.stage,
+                    summary=d.summary,
+                    rationale=d.rationale,
+                    assumptions=d.assumptions,
+                    affected_elements=affected,
+                    origin="copilot_proposed",
+                    source_artifact_id=primary.artifact_id if primary else None,
+                )
+                for d in proposal.decisions
+            ]
+            decisions, _ = self.persist_rationale(run_id, drafts, [])
+        return self._result(run_id, outcome.passed, outcome.attempts, outcome.diagnostics, decisions, [])
+
+    def submit_human_edit(
+        self, run_id: str, mal_json: dict | str, rationale: str | None = None, actor: str = "user"
+    ) -> StageRunResult:
+        """Store a language edited by a human (human-directed decision; no automatic repair)."""
+        self.ensure_started(run_id, actor)
+        try:
+            model = (
+                MALModel.model_validate_json(mal_json)
+                if isinstance(mal_json, str)
+                else MALModel.model_validate(mal_json)
+            )
+        except ValidationError as exc:
+            return self._result(run_id, False, 1, schema_diagnostics(exc), [], [], "edit rejected: schema")
+        old = self.current_model(run_id)
+        affected = changed_elements(old, model) if old else sorted(model_elements(model))
+        result = self._store_version(run_id, model, created_by="human")
+        decisions: list[DesignDecision] = []
+        if affected:
+            drafted, assumptions = False, []
+            if not rationale:
+                change = f"Changed elements: {', '.join(affected)}\n\nNEW LANGUAGE:\n{json_to_mal(model)}"
+                draft = draft_rationale(
+                    self.llm, self.settings, run_id=run_id, stage=self.stage, change_description=change
+                )
+                rationale, assumptions, drafted = draft.rationale, draft.assumptions, True
+            primary = self.latest(run_id, ArtifactKind.MAL_SOURCE)
+            decisions, _ = self.persist_rationale(
+                run_id,
+                [
+                    DecisionDraft(
+                        stage=self.stage,
+                        summary=f"Manual edit by {actor} ({len(affected)} elements)"[:200],
+                        rationale=rationale,
+                        assumptions=assumptions,
+                        affected_elements=affected,
+                        origin="human_directed",
+                        rationale_drafted_by_llm=drafted,
+                        source_artifact_id=primary.artifact_id if primary else None,
+                    )
+                ],
+                [],
+            )
+        return self._result(run_id, result.passed, 1, result.diagnostics, decisions, [])
+
+    def before_approve(self, run_id: str) -> None:
+        model = self.current_model(run_id)
+        primary = self.latest(run_id, ArtifactKind.MAL_SOURCE)
+        if model is None or primary is None:
+            return
+        entries = build_glossary(
+            self.llm,
+            self.settings,
+            run_id=run_id,
+            stage=self.stage,
+            elements=described_elements(model),
+            context=json_to_mal(model),
+            source_artifact_id=primary.artifact_id,
+        )
+        self.repo.replace_glossary(run_id, self.stage, entries)
+
+    # ---- legacy contract -----------------------------------------------------------------------
+
+    def legacy_response(self, result: StageRunResult) -> dict:
+        """Response of the original ``POST /generate-mal`` endpoint (kept for the old frontend).
+
+        As in the original backend, ``status`` is ``success`` whenever a language was generated -
+        also if it does not compile; the compiler verdict is reported in ``compiler_status``.
+        """
+        model = self.current_model(result.run_id)
+        source = self.current_source(result.run_id) or ""
+        errors = [d.render() for d in result.diagnostics if d.severity == "error"]
+        compiler_status = (
+            "Compilation Successful" if result.passed else "Compilation Error:\n" + "\n".join(errors)
+        )
+        return {
+            "status": "success" if model is not None else "error",
+            "mal_code": source,
+            "compiler_status": compiler_status,
+            "parsed_json": json.loads(model.model_dump_json()) if model else None,
+            "run_id": result.run_id,
+        }

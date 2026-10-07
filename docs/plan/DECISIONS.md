@@ -1,0 +1,155 @@
+# Decision log (ADR-style)
+
+Status: **ACCEPTED** = build on it · **PROPOSED** = default, owner may still change it · **OPEN** = stop and ask
+before implementing anything that depends on it.
+Add new entries at the bottom. Never rewrite an accepted entry; supersede it with a new one.
+
+---
+
+### D-001 Gates use the existing formal validators plus human approval — ACCEPTED
+Every stage boundary requires (a) a passing `ValidationResult` from that stage's deterministic validator and
+(b) a recorded human approval. No additional validator types are introduced for now.
+- Stage 1: `malc` compile (after Pydantic structural validation)
+- Stage 2: conformance checker against the stage-1 language
+- Stage 3: sim-config reference validator against the stage-2 instance model and the stage-1 language
+
+### D-002 Decision invalidation does not cascade — ACCEPTED
+A gate override invalidates exactly the decisions the human names. Dependent decisions stay active.
+Revisit only if the evaluation (WP7, E2) shows stale context leaking through.
+
+### D-003 Configurable caps — ACCEPTED
+All `max_length` limits (digest, rationale, glossary, ...) are settings with defaults, not constants.
+Initial defaults are in the WP2 spec.
+
+### D-004 Storage: Cloud SQL for PostgreSQL + Cloud Storage — SUPERSEDED by D-015
+- LCO metadata (runs, decisions, gate events, ledger, ...) in PostgreSQL (JSONB where useful). The same database
+  later hosts the LangGraph checkpointer (WP6), so there is one stateful service.
+- Artifact content in a versioned Cloud Storage bucket, content-addressed: `runs/{run_id}/{stage}/{sha256}.{ext}`.
+- Both behind interfaces (`LCORepository`, `BlobStore`) with in-memory / local-filesystem implementations for
+  tests. Switching to Firestore later means one new repository class.
+
+### D-005 LLM access via Vertex AI with a service account — EXTENDED by D-016
+Server-side credentials only (attached service account on Cloud Run, ADC locally). No API keys in requests.
+The legacy endpoint keeps its `api_key` form field until the frontend migrates (deprecated, see WP3).
+Verify the currently recommended Python SDK (the legacy code uses `google.generativeai`; check whether the
+`google-genai` SDK should replace it) and which model IDs are available in which Vertex AI location.
+
+### D-006 Region europe-west1 — ACCEPTED
+All resources in `europe-west1` (frontend already runs there; GDPR for the expert study). Exception allowed only
+for Vertex AI model endpoints that are not offered there — record it if it happens.
+
+### D-007 Instance-model format = mal-toolbox model format — ACCEPTED
+Stage 2 emits models loadable by the pinned mal-toolbox version so that attack-graph generation and the simulator
+work unchanged. The exact file layout is documented in `docs/notes/maltoolbox_format.md` (WP4 M1).
+
+### D-008 Retry strategy for validator failures is configurable — PROPOSED
+Default `patch`: on a validator failure the copilot returns a JSON-Patch (RFC 6902 subset: add/remove/replace)
+against the last attempt, applied deterministically, then re-validated. After 2 failed patch applications fall
+back to `full` regeneration. `full` is selectable via config so WP7 can ablate it.
+Rationale: implements the "delta encoding" idea of WP3 and saves input and output tokens.
+
+### D-009 Rationale capture is a separate LLM call — PROPOSED
+Initial stage generation keeps the proven single-purpose prompt (regression-neutral). Design decisions, open
+questions and glossary text are extracted in a second, cheaper call. `affected_elements` are always computed
+deterministically from artifact diffs, never taken from the LLM.
+
+### D-010 Monte Carlo method for stage 3 — PROPOSED (decided in WP5 M1: own engine, see below; owner to confirm)
+Use mal-simulator if the pinned version supports TTC sampling with seeds and repeated runs. Otherwise implement
+TTC sampling + earliest-compromise propagation over the mal-toolbox attack graph (OR = min, AND = max over
+parents, plus sampled TTC). Record which one and why; it must be described in the paper.
+**Decision:** own engine on the mal-toolbox attack graph (`stages/stage3_sim/engine.py`). The semantics fit on
+one page and can be stated exactly in the paper, seeds and common random numbers are guaranteed by construction,
+and the engine does not depend on the fast-moving mal-simulator API. Full description and validation against
+analytic results: `docs/notes/simulation_engine.md`.
+
+### D-011 Stage 3 compares defense variants with common random numbers — PROPOSED
+"How does defense X change time-to-compromise?" is answered by simulating config variants with identical seeds,
+so differences come from the variant, not from sampling noise.
+
+### D-012 Synchronous Python API for WP2–WP5 — PROPOSED
+LLM client, repository and protocol are synchronous. Async execution comes in WP6 by running stage steps in
+workers/threads. Keeps WP2–WP5 simple and testable; the interfaces stay small enough to wrap later.
+
+### D-013 Configurable caps are checked at write time, not by schema validation — ACCEPTED
+Schemas carry generous static limits only. Configurable caps (D-003) are enforced when writing to the repository
+and by LLM-facing callers before writing. Historic runs therefore stay loadable after caps change.
+
+### D-014 Tier 1 includes all active upstream decisions; digests highlight key ones — PROPOSED
+The assembler includes every active decision of approved upstream stages (filtered by focus elements when
+given). The digest's `key_decision_ids` only control ordering and emphasis. The LLM can therefore not hide a
+decision from downstream stages by leaving it out of a digest.
+
+### D-015 Simple persistence: one JSON document per run + content-addressed blobs — PROPOSED
+Owner request: keep Google Cloud simple. Instead of Cloud SQL (D-004), each run is stored as one JSON document
+(`runs/{run_id}/lco.json`) in a `DocumentStore` (memory / local disk / Cloud Storage); artifact contents stay in
+content-addressed blobs (`runs/{run_id}/{stage}/{sha256}.{ext}`). Writes use an optimistic-concurrency token
+(GCS object generation) and an in-process per-run lock; Cloud Run runs with `--max-instances 1`. The repository API
+(`LCORepository`) is unchanged and still append-only, so a database-backed implementation can be added later
+without touching the stages. Consequences: no Alembic migrations, no Postgres triggers (WP2 M7 replaced).
+
+### D-016 Provider-neutral LLM layer: Gemini, Claude and OpenAI — PROPOSED
+Owner request: run the pipeline with Gemini, Claude or ChatGPT. `LLMClient` has one implementation per provider
+(`google-genai`, `anthropic`, `openai`), selected by `MALC_LLM_PROVIDER`; shared retry/validation logic lives in
+`ProviderClient`. Gemini keeps D-005 (Vertex AI + service account); Claude and OpenAI use API keys from Secret
+Manager (or Claude on Vertex AI). The ledger records provider and the model ID returned by the provider.
+Default model IDs are configuration (`DEFAULT_MODELS`) and must be verified before experiments.
+
+### D-017 Stage-1 validator: mal-toolbox compiler, reference malc optional — PROPOSED
+The stage-1 gate uses (1) a tree-sitter syntax check, (2) the mal-toolbox compiler/analyser and (3) language-graph
+construction; the reference `malc` binary runs additionally when `MALC_MALC_PATH` is set. Rationale: the same
+library builds the attack graph in stage 3, so every approved language is usable downstream; no Java/binary is
+needed on Cloud Run. See `docs/notes/mal_validator.md`.
+
+### D-018 Legacy MAL-LLM code not in the repository: re-implementation — PROPOSED (affects paper claims)
+`deployment_folder/main.py` (legacy MAL-LLM) was not part of this repository. Schema (`MALModel`), transpiler,
+prompts and schema helpers were re-implemented from the ER 2025 paper; golden tests therefore compare against the
+re-implementation, not against legacy output (WP3 M1/M2 adapted). The legacy HTTP contract `POST /generate-mal`
+(`{status, mal_code, compiler_status, parsed_json}`) is provided by the new API. If the legacy code is added later,
+its golden outputs should be compared with `json_to_mal`.
+
+### D-019 Glossary definitions are taken from the artifact where possible — PROPOSED
+The stage-1 schema already requires a description for every element (emitted as MAL `user info`). The glossary uses
+these descriptions deterministically; only elements without description are defined by the cheap model, whose
+answer must contain exactly the requested keys (WP3 M6). Stage-2 glossary entries are generated in code.
+
+### D-020 Derived stage-3 artifacts after the gate — PROPOSED
+The stage-3 gate approves the configuration *before* execution (WP5 M7). `sim_results`, `metrics` and
+`analyst_report` are computed from the approved configuration and may be registered while the stage is `approved`
+(`DERIVED_KINDS`); the stage status does not change. All other artifacts remain locked (`STAGE_LOCKED`).
+
+### D-021 Stage-2 links are field-based — PROPOSED
+Instance links are expressed as `source_id --field--> target_id` (field = association field of the source type),
+exactly as mal-toolbox stores associations. This is unambiguous even when a language reuses an association name
+(as the MAL example language does for `Credentials`). The conformance checker counts multiplicities over both ends.
+
+### D-022 Critical paths and decision linking — PROPOSED
+The engine records, per reached target, the predecessor that determined the earliest compromise time (for AND steps
+the latest parent). Linking collects instance steps, instance assets, concrete asset types, the *declaring* language
+step and crossed associations along that path, and matches active decisions with the prefix rule. Ancestor types
+are not added (they would link every decision about a parent type to every path).
+
+### D-023 Gaps of the instance model become open questions for stage 3 — PROPOSED
+Each component that stage 2 cannot represent is recorded as an `OpenQuestion` targeted at the simulation stage, so
+the analyst report states which parts of the system are not covered by the results.
+
+### D-018 update (October 2026): legacy code now available — PROPOSED
+The original backend and frontend were added under `MAL-LLM Backend/` and `MAL-LLM Frontend/`. The stage-1
+re-implementation is kept (it fixes three representation problems of the original, see
+`docs/notes/legacy_comparison.md`); the legacy contract of `/generate-mal` now mirrors the original exactly
+(`status=success` whenever a language was generated, compiler verdict in `compiler_status`, `api_key` still
+accepted per request). The original CAPEC index is used unchanged.
+
+### D-017 update (October 2026): reference malc bundled — PROPOSED
+`malc` 0.2.0 from the original backend is copied into the container image and enabled via `MALC_MALC_PATH`, so the
+stage-1 gate requires both mal-toolbox and malc to accept a language (as in the original system). The agreement of
+both compilers is tested in CI.
+
+### D-024 MAL modelling lint (warnings) — PROPOSED
+After compilation the validator reports MAL modelling problems as warnings: defenses reaching OR steps (ineffective
+under MAL semantics), unused associations, concrete assets without steps. Warnings do not fail the gate (the
+language is valid MAL) but are shown to the human reviewer; the prompt states the corresponding rules.
+
+### D-025 Schema hardening of the stage-1 representation — PROPOSED
+Identifiers must be MAL identifiers and must not be words reserved by malc; step expressions may only contain
+characters of MAL step expressions; TTC distributions must have the right number of parameters. These checks run
+before compilation and feed `SCHEMA_*` diagnostics into the repair loop.

@@ -1,0 +1,65 @@
+[project]
+name = "mal-copilot"
+version = "0.1.0"
+description = "LLM copilots across the Meta Attack Language (MAL) lifecycle: DSL, instance model, simulation."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "python-multipart>=0.0.9",
+    "tenacity>=8.3",
+    "jsonpatch>=1.33",
+    "typer>=0.12",
+    "mal-toolbox==2.11.0",
+]
+
+[project.optional-dependencies]
+gemini = ["google-genai>=1.0"]
+anthropic = ["anthropic>=1,<2"]
+openai = ["openai>=1.50"]
+gcp = ["google-cloud-storage>=2.16"]
+ingest = ["pypdf>=4.0", "python-docx>=1.1"]
+rag = ["faiss-cpu>=1.8", "sentence-transformers>=3.0"]
+all = ["mal-copilot[gemini,anthropic,openai,gcp,ingest]"]
+
+[project.scripts]
+mal-copilot = "mal_copilot.cli:app"
+
+[dependency-groups]
+dev = ["pytest>=8", "hypothesis>=6.100", "ruff>=0.5", "mypy>=1.10", "httpx>=0.27", "httpx2>=2.0"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mal_copilot"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: needs network, cloud credentials or external binaries"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+extend-exclude = ["MAL-LLM Backend", "MAL-LLM Frontend"]  # original MAL-LLM code, kept unchanged
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI/Typer declare parameters through default-argument calls by design.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.File", "fastapi.Form", "typer.Option", "typer.Argument"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = false
+warn_unused_ignores = true
+disallow_untyped_defs = true
+ignore_missing_imports = true
+plugins = ["pydantic.mypy"]

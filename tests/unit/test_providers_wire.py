@@ -1,0 +1,211 @@
+"""Provider clients against the real SDKs with a mocked HTTP transport (no network).
+
+These tests check that each SDK accepts the request parameters we send, what the request body on
+the wire looks like (structured-output schema, thinking/effort, fallbacks), and that answers and
+token usage are parsed correctly.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import httpx
+import pytest
+from pydantic import BaseModel
+
+from mal_copilot.lco.models import StageId
+from mal_copilot.llm.base import CallContext
+
+CTX = CallContext(run_id=None, stage=StageId.DSL, purpose="generation")
+ANSWER = {"country": "Sweden", "capital": "Stockholm"}
+
+
+class Capital(BaseModel):
+    country: str
+    capital: str
+
+
+class Recorder:
+    def __init__(self, respond: Any) -> None:
+        self.requests: list[httpx.Request] = []
+        self.respond = respond
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        return self.respond(request)
+
+    @property
+    def body(self) -> dict[str, Any]:
+        return json.loads(self.requests[-1].content)
+
+
+def test_anthropic_wire_format() -> None:
+    import anthropic
+    import httpx2  # anthropic >= 1.0 uses the httpx2 fork for its HTTP layer
+
+    from mal_copilot.llm.providers.anthropic import AnthropicClient
+
+    text = json.dumps(ANSWER)
+    events = [
+        (
+            "message_start",
+            {
+                "type": "message_start",
+                "message": {
+                    "id": "msg_1",
+                    "type": "message",
+                    "role": "assistant",
+                    "model": "claude-opus-5-5",
+                    "content": [],
+                    "stop_reason": None,
+                    "stop_sequence": None,
+                    "usage": {
+                        "input_tokens": 11,
+                        "output_tokens": 1,
+                        "cache_read_input_tokens": 4,
+                        "cache_creation_input_tokens": 0,
+                    },
+                },
+            },
+        ),
+        (
+            "content_block_start",
+            {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}},
+        ),
+        (
+            "content_block_delta",
+            {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": text}},
+        ),
+        ("content_block_stop", {"type": "content_block_stop", "index": 0}),
+        (
+            "message_delta",
+            {
+                "type": "message_delta",
+                "delta": {"stop_reason": "end_turn", "stop_sequence": None},
+                "usage": {"output_tokens": 7},
+            },
+        ),
+        ("message_stop", {"type": "message_stop"}),
+    ]
+    sse = "".join(f"event: {name}\ndata: {json.dumps(data)}\n\n" for name, data in events)
+    recorder = Recorder(
+        lambda r: httpx2.Response(200, headers={"content-type": "text/event-stream"}, text=sse)
+    )
+
+    client = AnthropicClient("claude-opus-5-5", api_key="test", effort="high", refusal_fallback=True)
+    transport = httpx2.MockTransport(recorder)
+    client._client = anthropic.Anthropic(
+        api_key="test", http_client=httpx2.Client(transport=transport), max_retries=0
+    )
+    result = client.generate_structured(system="sys", prompt="Capital of Sweden?", schema=Capital, ctx=CTX)
+
+    assert result.value == Capital(**ANSWER)
+    assert (result.usage.input_tokens, result.usage.output_tokens, result.usage.cached_tokens) == (11, 7, 4)
+    body = recorder.body
+    assert body["model"] == "claude-opus-5-5" and body["stream"] is True
+    assert body["thinking"] == {"type": "adaptive"}
+    assert body["output_config"]["effort"] == "high"
+    assert body["output_config"]["format"]["type"] == "json_schema"
+    assert body["output_config"]["format"]["schema"]["additionalProperties"] is False
+    assert body["fallbacks"] == "default" and "temperature" not in body
+    assert "server-side-fallback-2026-07-01" in recorder.requests[-1].headers.get("anthropic-beta", "")
+
+
+def test_openai_wire_format() -> None:
+    import openai
+
+    from mal_copilot.llm.providers.openai import OpenAIClient
+
+    response = {
+        "id": "resp_1",
+        "object": "response",
+        "created_at": 0,
+        "model": "gpt-5.5",
+        "status": "completed",
+        "output": [
+            {
+                "type": "message",
+                "id": "m1",
+                "status": "completed",
+                "role": "assistant",
+                "content": [{"type": "output_text", "text": json.dumps(ANSWER), "annotations": []}],
+            }
+        ],
+        "usage": {
+            "input_tokens": 9,
+            "output_tokens": 5,
+            "total_tokens": 14,
+            "input_tokens_details": {"cached_tokens": 2},
+            "output_tokens_details": {"reasoning_tokens": 0},
+        },
+        "parallel_tool_calls": True,
+        "tool_choice": "auto",
+        "tools": [],
+    }
+    recorder = Recorder(lambda r: httpx.Response(200, json=response))
+    client = OpenAIClient("gpt-5.5", api_key="test")
+    client._client = openai.OpenAI(
+        api_key="test", http_client=httpx.Client(transport=httpx.MockTransport(recorder)), max_retries=0
+    )
+    result = client.generate_structured(system="sys", prompt="Capital?", schema=Capital, ctx=CTX)
+
+    assert result.value == Capital(**ANSWER)
+    assert (result.usage.input_tokens, result.usage.output_tokens, result.usage.cached_tokens) == (9, 5, 2)
+    body = recorder.body
+    assert recorder.requests[-1].url.path.endswith("/responses")
+    assert body["instructions"] == "sys" and body["input"] == "Capital?"
+    assert body["text"]["format"]["type"] == "json_schema" and body["text"]["format"]["name"] == "Capital"
+
+
+def test_gemini_wire_format() -> None:
+    from google import genai
+    from google.genai import types
+
+    from mal_copilot.llm.providers.gemini import GeminiClient
+
+    response = {
+        "candidates": [
+            {"content": {"role": "model", "parts": [{"text": json.dumps(ANSWER)}]}, "finishReason": "STOP"}
+        ],
+        "usageMetadata": {
+            "promptTokenCount": 8,
+            "candidatesTokenCount": 4,
+            "thoughtsTokenCount": 3,
+            "cachedContentTokenCount": 1,
+        },
+        "modelVersion": "gemini-3.1-pro-preview",
+    }
+    recorder = Recorder(lambda r: httpx.Response(200, json=response))
+    client = GeminiClient("gemini-3.1-pro-preview", use_vertex=False, api_key="test")
+    client._client = genai.Client(
+        api_key="test",
+        http_options=types.HttpOptions(httpx_client=httpx.Client(transport=httpx.MockTransport(recorder))),
+    )
+    result = client.generate_structured(system="sys", prompt="Capital?", schema=Capital, ctx=CTX)
+
+    assert result.value == Capital(**ANSWER)
+    assert (result.usage.input_tokens, result.usage.output_tokens, result.usage.cached_tokens) == (8, 7, 1)
+    body = recorder.body
+    assert ":generateContent" in recorder.requests[-1].url.path
+    config = body["generationConfig"]
+    assert config["responseMimeType"] == "application/json"
+    assert config["responseJsonSchema"]["properties"]["capital"]["type"] == "string"
+    assert body["systemInstruction"]["parts"][0]["text"] == "sys"
+
+
+@pytest.mark.parametrize(("status", "transient"), [(429, True), (503, True), (400, False)])
+def test_transient_classification(status: int, transient: bool) -> None:
+    import anthropic
+    import httpx2
+    import openai
+
+    from mal_copilot.llm.providers.anthropic import AnthropicClient
+    from mal_copilot.llm.providers.openai import OpenAIClient
+
+    a_response = httpx2.Response(status, request=httpx2.Request("POST", "https://example.invalid"))
+    o_response = httpx.Response(status, request=httpx.Request("POST", "https://example.invalid"))
+    a_exc = anthropic.APIStatusError("x", response=a_response, body=None)
+    o_exc = openai.APIStatusError("x", response=o_response, body=None)
+    assert AnthropicClient("m", api_key="k")._is_transient(a_exc) is transient
+    assert OpenAIClient("m", api_key="k")._is_transient(o_exc) is transient

@@ -1,0 +1,1 @@
+[PARSER ERROR] <syn2.mal:7:1> expected '(' or identifier, found '}'

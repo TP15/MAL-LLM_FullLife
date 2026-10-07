@@ -1,0 +1,351 @@
+"""Schemas of the Lifecycle Context Object (LCO), WP2 §5.
+
+The LCO is the single structured memory of a lifecycle run. It holds
+
+* the validated artifacts of each stage (by reference + sha256; content lives in blob storage),
+* the design decisions that shaped them (rationale, assumptions, affected elements),
+* the original user intent (verbatim, immutable),
+* open questions handed to later stages, a glossary and one digest per approved stage,
+* an audit trail of gate events and a token ledger.
+
+All models forbid unknown fields. Static length limits are generous safety nets only; the
+configurable caps are checked at write time (:mod:`mal_copilot.lco.caps`, D-013), so that historic
+runs remain loadable after a cap changes.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from enum import StrEnum
+from typing import Literal
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+
+SCHEMA_VERSION = "1.0"
+_HARD_TEXT = 4000  # static safety net, not the configurable cap
+
+
+def utcnow() -> datetime:
+    """Single source of timestamps (patchable in tests)."""
+    return datetime.now(UTC)
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+# --------------------------------------------------------------------------------------------------
+# Enumerations
+# --------------------------------------------------------------------------------------------------
+
+
+CreatedBy = Literal["copilot", "human"]
+
+
+class StageId(StrEnum):
+    """The three lifecycle stages. Declaration order is the lifecycle order."""
+
+    DSL = "dsl"
+    INSTANCE = "instance"
+    SIMULATION = "simulation"
+
+    @property
+    def order(self) -> int:
+        return list(StageId).index(self)
+
+    def previous(self) -> StageId | None:
+        return list(StageId)[self.order - 1] if self.order > 0 else None
+
+    def later(self) -> list[StageId]:
+        return list(StageId)[self.order + 1 :]
+
+    def earlier(self) -> list[StageId]:
+        return list(StageId)[: self.order]
+
+
+class StageStatus(StrEnum):
+    NOT_STARTED = "not_started"
+    IN_PROGRESS = "in_progress"
+    READY_FOR_GATE = "ready_for_gate"
+    APPROVED = "approved"
+    STALE = "stale"
+
+
+class ArtifactKind(StrEnum):
+    MAL_JSON = "mal_json"
+    MAL_SOURCE = "mal_source"
+    INSTANCE_MODEL = "instance_model"
+    GAP_REPORT = "gap_report"
+    SIM_CONFIG = "sim_config"
+    SIM_RESULTS = "sim_results"
+    METRICS = "metrics"
+    ANALYST_REPORT = "analyst_report"
+    ATTACHMENT = "attachment"
+
+
+class Severity(StrEnum):
+    ERROR = "error"
+    WARNING = "warning"
+    INFO = "info"
+
+
+class GateAction(StrEnum):
+    APPROVE = "approve"
+    OVERRIDE = "override"
+    REOPEN = "reopen"
+
+
+# --------------------------------------------------------------------------------------------------
+# Validation
+# --------------------------------------------------------------------------------------------------
+
+
+class Diagnostic(_Model):
+    """One finding of a deterministic validator."""
+
+    severity: Severity
+    code: str = Field(pattern=r"^[A-Z][A-Z0-9_]*$")  # stable, e.g. MALC_SYNTAX
+    message: str
+    location: str | None = None  # e.g. "line 12", "assets[3].type", "inst:web01"
+
+    def render(self) -> str:
+        loc = f" ({self.location})" if self.location else ""
+        return f"[{self.severity.value}] {self.code}{loc}: {self.message}"
+
+
+class ValidationResult(_Model):
+    """Outcome of an independent, deterministic validator for one artifact version."""
+
+    validator: str
+    validator_version: str
+    passed: bool
+    diagnostics: list[Diagnostic]
+    checked_artifact_sha256: str
+    checked_at: AwareDatetime
+
+    @model_validator(mode="after")
+    def _passed_is_consistent(self) -> ValidationResult:
+        has_error = any(d.severity == Severity.ERROR for d in self.diagnostics)
+        if self.passed == has_error:
+            raise ValueError("passed must be True exactly when no diagnostic has severity 'error'")
+        return self
+
+    @classmethod
+    def from_diagnostics(
+        cls, validator: str, version: str, sha256: str, diagnostics: list[Diagnostic]
+    ) -> ValidationResult:
+        return cls(
+            validator=validator,
+            validator_version=version,
+            passed=not any(d.severity == Severity.ERROR for d in diagnostics),
+            diagnostics=diagnostics,
+            checked_artifact_sha256=sha256,
+            checked_at=utcnow(),
+        )
+
+    @property
+    def errors(self) -> list[Diagnostic]:
+        return [d for d in self.diagnostics if d.severity == Severity.ERROR]
+
+
+# --------------------------------------------------------------------------------------------------
+# Run content
+# --------------------------------------------------------------------------------------------------
+
+
+class AttachmentRef(_Model):
+    filename: str
+    blob_uri: str
+    sha256: str
+    size_bytes: int
+    media_type: str
+
+
+class UserIntent(_Model):
+    """The original request of the user. Verbatim and immutable."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    text: str
+    attachments: list[AttachmentRef] = []
+    created_at: AwareDatetime
+
+
+class StageArtifact(_Model):
+    artifact_id: str
+    run_id: str
+    stage: StageId
+    kind: ArtifactKind
+    version: int = Field(ge=1)
+    blob_uri: str
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    size_bytes: int
+    media_type: str
+    created_by: Literal["copilot", "human"]
+    supersedes: str | None = None
+    validation: ValidationResult | None = None
+    created_at: AwareDatetime
+
+
+class DecisionDraft(_Model):
+    """A design decision before the repository assigned its ID."""
+
+    stage: StageId
+    summary: str = Field(max_length=_HARD_TEXT)
+    rationale: str = Field(max_length=_HARD_TEXT)
+    assumptions: list[str] = []
+    affected_elements: list[str]
+    origin: Literal["copilot_proposed", "human_directed"]
+    rationale_drafted_by_llm: bool = False
+    source_artifact_id: str | None = None
+
+
+class DesignDecision(DecisionDraft):
+    decision_id: str  # "D-001", sequential per run
+    run_id: str
+    status: Literal["active", "invalidated"] = "active"
+    invalidated_by_event: str | None = None
+    invalidation_reason: str | None = None
+    created_at: AwareDatetime
+
+
+class QuestionDraft(_Model):
+    raised_in_stage: StageId
+    target_stage: StageId
+    text: str = Field(max_length=_HARD_TEXT)
+
+    @model_validator(mode="after")
+    def _target_not_earlier(self) -> QuestionDraft:
+        if self.target_stage.order < self.raised_in_stage.order:
+            raise ValueError("target_stage must not precede raised_in_stage")
+        return self
+
+
+class OpenQuestion(QuestionDraft):
+    question_id: str  # "Q-001"
+    status: Literal["open", "resolved"] = "open"
+    resolution: str | None = None
+    created_at: AwareDatetime
+
+
+GlossaryKind = Literal[
+    "asset_type", "attack_step", "defense", "association", "instance_asset", "instance_step", "other"
+]
+
+
+class GlossaryEntry(_Model):
+    stage: StageId
+    element: str
+    kind: GlossaryKind
+    definition: str = Field(max_length=_HARD_TEXT)
+    source_artifact_id: str
+
+
+class DigestDraft(_Model):
+    stage: StageId
+    intent_summary: str = Field(max_length=_HARD_TEXT)
+    key_decision_ids: list[str]
+    open_question_ids: list[str]
+    glossary_elements: list[str]
+    based_on_artifact_id: str
+    based_on_artifact_sha256: str
+    generated_by_model: str
+
+
+class StageDigest(DigestDraft):
+    seq: int = Field(ge=1)  # 1.. per stage; re-approval creates a new digest
+    generated_at: AwareDatetime
+
+
+class GateEventDraft(_Model):
+    stage: StageId
+    action: GateAction
+    actor: str
+    comment: str | None = Field(default=None, max_length=_HARD_TEXT)
+    artifact_id: str | None = None
+    invalidated_decision_ids: list[str] = []
+    stale_stages: list[StageId] = []
+
+
+class GateEvent(GateEventDraft):
+    event_id: str  # "G-001"
+    timestamp: AwareDatetime
+
+
+class TokenLedgerEntry(_Model):
+    stage: StageId | None
+    purpose: str  # generation, retry, rationale, glossary, digest, report, ...
+    provider: str
+    model: str
+    input_tokens: int
+    output_tokens: int
+    cached_tokens: int = 0
+    latency_ms: int
+    attempt: int = 1
+    succeeded: bool
+    timestamp: AwareDatetime
+
+
+class RunSummary(_Model):
+    run_id: str
+    created_at: AwareDatetime
+    stage_status: dict[StageId, StageStatus]
+    intent_preview: str
+
+
+# --------------------------------------------------------------------------------------------------
+# The LCO read model
+# --------------------------------------------------------------------------------------------------
+
+
+class LifecycleContext(_Model):
+    """Full snapshot of one lifecycle run (the LCO)."""
+
+    schema_version: str = SCHEMA_VERSION
+    run_id: str
+    created_at: AwareDatetime
+    user_intent: UserIntent
+    stage_status: dict[StageId, StageStatus]
+    artifacts: list[StageArtifact] = []
+    decisions: list[DesignDecision] = []
+    open_questions: list[OpenQuestion] = []
+    glossary: list[GlossaryEntry] = []
+    digests: list[StageDigest] = []
+    gate_events: list[GateEvent] = []
+    token_ledger: list[TokenLedgerEntry] = []
+
+    # ---- helpers -------------------------------------------------------------------------------
+
+    def status(self, stage: StageId) -> StageStatus:
+        return self.stage_status.get(stage, StageStatus.NOT_STARTED)
+
+    def artifact(self, artifact_id: str) -> StageArtifact | None:
+        return next((a for a in self.artifacts if a.artifact_id == artifact_id), None)
+
+    def latest_artifact(self, stage: StageId, kind: ArtifactKind) -> StageArtifact | None:
+        candidates = [a for a in self.artifacts if a.stage == stage and a.kind == kind]
+        return max(candidates, key=lambda a: a.version) if candidates else None
+
+    def decision(self, decision_id: str) -> DesignDecision | None:
+        return next((d for d in self.decisions if d.decision_id == decision_id), None)
+
+    def active_decisions(self, stages: list[StageId] | None = None) -> list[DesignDecision]:
+        return sorted(
+            (d for d in self.decisions if d.status == "active" and (stages is None or d.stage in stages)),
+            key=lambda d: _id_number(d.decision_id),
+        )
+
+    def current_digest(self, stage: StageId) -> StageDigest | None:
+        candidates = [d for d in self.digests if d.stage == stage]
+        return max(candidates, key=lambda d: d.seq) if candidates else None
+
+    def approved_upstream(self, stage: StageId) -> list[StageId]:
+        return [s for s in stage.earlier() if self.status(s) == StageStatus.APPROVED]
+
+    def glossary_for(self, stage: StageId) -> list[GlossaryEntry]:
+        return sorted((g for g in self.glossary if g.stage == stage), key=lambda g: g.element)
+
+
+def _id_number(identifier: str) -> int:
+    """``"D-012"`` -> ``12`` (used for stable numeric ordering)."""
+    return int(identifier.split("-", 1)[1])

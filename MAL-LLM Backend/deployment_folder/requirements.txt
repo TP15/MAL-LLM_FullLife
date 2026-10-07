@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+python-multipart
+google-generativeai
+langchain-community
+langchain-core
+faiss-cpu
+sentence-transformers
+pydantic
+pypdf
+python-docx

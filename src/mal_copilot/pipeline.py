@@ -1,0 +1,155 @@
+"""Wiring: build all services of the pipeline from :class:`~mal_copilot.config.Settings`.
+
+Also provides :func:`run_case`, the end-to-end case-study driver used by ``mal-copilot e2e``:
+CTI text -> language -> instance model -> simulation config -> simulation -> report, with
+automatic gate approvals (**for case studies only** - in normal use a human approves each gate).
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+from mal_copilot.config import Settings
+from mal_copilot.lco.export import export_run
+from mal_copilot.lco.models import ArtifactKind, StageId
+from mal_copilot.llm.base import LLMClient
+from mal_copilot.llm.factory import build_llm
+from mal_copilot.stages.common.base import StageService
+from mal_copilot.stages.stage1_dsl.service import Stage1Service
+from mal_copilot.stages.stage2_instance.service import Stage2Service
+from mal_copilot.stages.stage3_sim.report import render_html
+from mal_copilot.stages.stage3_sim.service import Stage3Service
+from mal_copilot.storage.base import BlobStore
+from mal_copilot.storage.factory import build_storage
+from mal_copilot.storage.repository import LCORepository
+
+
+@dataclass
+class Copilots:
+    settings: Settings
+    repo: LCORepository
+    blobs: BlobStore
+    llm: LLMClient
+    dsl: Stage1Service
+    instance: Stage2Service
+    simulation: Stage3Service
+
+    def service(self, stage: StageId) -> StageService:
+        services: dict[StageId, StageService] = {
+            StageId.DSL: self.dsl,
+            StageId.INSTANCE: self.instance,
+            StageId.SIMULATION: self.simulation,
+        }
+        return services[stage]
+
+
+def build_copilots(settings: Settings, llm: LLMClient | None = None) -> Copilots:
+    repo, blobs = build_storage(settings)
+    client = llm or build_llm(settings, repo)
+    args = (repo, blobs, client, settings)
+    return Copilots(
+        settings, repo, blobs, client, Stage1Service(*args), Stage2Service(*args), Stage3Service(*args)
+    )
+
+
+def ledger_csv(repo: LCORepository, run_id: str) -> str:
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(
+        [
+            "stage",
+            "purpose",
+            "provider",
+            "model",
+            "attempt",
+            "succeeded",
+            "input_tokens",
+            "output_tokens",
+            "cached_tokens",
+            "latency_ms",
+            "timestamp",
+        ]
+    )
+    for e in repo.get_run(run_id).token_ledger:
+        writer.writerow(
+            [
+                e.stage.value if e.stage else "",
+                e.purpose,
+                e.provider,
+                e.model,
+                e.attempt,
+                e.succeeded,
+                e.input_tokens,
+                e.output_tokens,
+                e.cached_tokens,
+                e.latency_ms,
+                e.timestamp.isoformat(),
+            ]
+        )
+    return out.getvalue()
+
+
+class CaseFailed(RuntimeError):
+    pass
+
+
+def run_case(copilots: Copilots, case_dir: Path, out_root: Path, actor: str = "case-study") -> Path:
+    """Run a case study directory with ``cti.md``, ``system.md`` and ``analysis.md``."""
+    cti = (case_dir / "cti.md").read_text(encoding="utf-8")
+    system = (case_dir / "system.md").read_text(encoding="utf-8")
+    analysis = (case_dir / "analysis.md").read_text(encoding="utf-8")
+
+    def check(result, what: str) -> None:  # type: ignore[no-untyped-def]
+        if not result.passed:
+            details = "; ".join(d.render() for d in result.diagnostics[:5])
+            raise CaseFailed(f"{what} failed after {result.attempts} attempt(s): {details}")
+
+    s1 = copilots.dsl.generate(cti, actor=actor)
+    check(s1, "stage 1 (language)")
+    run_id = s1.run_id
+    copilots.dsl.approve(run_id, actor, "auto-approved for case study")
+    check(copilots.instance.generate(run_id, system, actor=actor), "stage 2 (instance model)")
+    copilots.instance.approve(run_id, actor, "auto-approved for case study")
+    check(copilots.simulation.configure(run_id, analysis, actor=actor), "stage 3 (configuration)")
+    copilots.simulation.approve(run_id, actor, "auto-approved for case study")
+    copilots.simulation.run_simulation(run_id)
+    check(copilots.simulation.write_report(run_id), "stage 3 (report)")
+
+    out = out_root / run_id
+    write_outputs(copilots, run_id, out)
+    return out
+
+
+def write_outputs(copilots: Copilots, run_id: str, out: Path) -> None:
+    """Write all artifacts of a run in human-readable form plus the full LCO export."""
+    out.mkdir(parents=True, exist_ok=True)
+    lco = copilots.repo.get_run(run_id)
+
+    def latest(stage: StageId, kind: ArtifactKind) -> bytes | None:
+        artifact = lco.latest_artifact(stage, kind)
+        return copilots.blobs.get(artifact.blob_uri, artifact.sha256) if artifact else None
+
+    files = {
+        "language.mal": latest(StageId.DSL, ArtifactKind.MAL_SOURCE),
+        "language.json": latest(StageId.DSL, ArtifactKind.MAL_JSON),
+        "instance_model.json": latest(StageId.INSTANCE, ArtifactKind.INSTANCE_MODEL),
+        "gap_report.json": latest(StageId.INSTANCE, ArtifactKind.GAP_REPORT),
+        "sim_config.json": latest(StageId.SIMULATION, ArtifactKind.SIM_CONFIG),
+        "metrics.json": latest(StageId.SIMULATION, ArtifactKind.METRICS),
+    }
+    for name, data in files.items():
+        if data is not None:
+            (out / name).write_bytes(data)
+    try:
+        report = copilots.simulation.render_report(run_id)
+        (out / "report.md").write_text(report, encoding="utf-8")
+        (out / "report.html").write_text(render_html(report), encoding="utf-8")
+    except Exception:  # no validated report (yet)
+        pass
+    (out / "ledger.csv").write_text(ledger_csv(copilots.repo, run_id), encoding="utf-8")
+    export = export_run(copilots.repo, copilots.blobs, run_id, include_blobs=True)
+    (out / "lco_export.json").write_text(json.dumps(export, indent=1, sort_keys=True), encoding="utf-8")

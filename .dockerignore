@@ -1,0 +1,17 @@
+.git
+.venv
+.data
+out
+logs
+**/__pycache__
+.mypy_cache
+.ruff_cache
+.pytest_cache
+.env
+.env.*
+tests
+docs
+cases
+MAL-LLM Frontend
+MAL-LLM Backend/deployment_folder/main.py
+eval
