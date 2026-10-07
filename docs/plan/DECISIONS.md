@@ -153,3 +153,16 @@ language is valid MAL) but are shown to the human reviewer; the prompt states th
 Identifiers must be MAL identifiers and must not be words reserved by malc; step expressions may only contain
 characters of MAL step expressions; TTC distributions must have the right number of parameters. These checks run
 before compilation and feed `SCHEMA_*` diagnostics into the repair loop.
+
+### D-026 mal-toolbox analyses are advisory, not a gate — PROPOSED
+WP4b adds deterministic analyses on the mal-toolbox attack graph (reachability, defense impact, what-if association
+cuts, paths). They are available on demand (CLI, API) and in the e2e outputs, but they are neither part of a gate
+nor of the assembled context. Making them a gate condition or Tier 0/1 context changes the protocol the paper
+describes and needs the owner's decision (WP4b *Stop and ask*).
+
+### D-028 External instance models are validated before mal-toolbox loads them — PROPOSED
+mal-toolbox 2.11.0 silently accepts abstract types, unknown defenses, duplicate names (renamed) and language
+mismatches, does not check lower multiplicities, and aborts at the first other fault with a bare `KeyError`
+(`docs/notes/maltoolbox_api.md`). `ToolboxModelChecker` therefore checks the raw model file completely, with stable
+`TBX_*` codes, and builds the toolbox `Model`/`AttackGraph` only when no error was found. The stage-2 conformance
+checker (WP4) stays the stage-2 validator; the new checker serves models that do not come from the copilot.
