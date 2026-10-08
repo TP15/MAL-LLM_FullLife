@@ -5,6 +5,7 @@ import { ApiError } from "@/lib/api";
 /** Long-running request with elapsed time, cancel (abort) and error toasts (UI spec §9, §11). */
 export function useAction() {
   const [running, setRunning] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null); // last failure, shown inline until the next action
   const [started, setStarted] = useState(0);
   const [now, setNow] = useState(0);
   const controller = useRef<AbortController | null>(null);
@@ -17,6 +18,7 @@ export function useAction() {
 
   const run = useCallback(async <T,>(label: string, action: (signal: AbortSignal) => Promise<T>): Promise<T | undefined> => {
     controller.current = new AbortController();
+    setError(null);
     setRunning(label);
     setStarted(Date.now());
     setNow(Date.now());
@@ -27,6 +29,7 @@ export function useAction() {
         toast.info("Request cancelled", { description: "The server may still finish the step; reload to see its result." });
       } else {
         notifyError(error);
+        setError(error);
       }
       return undefined;
     } finally {
@@ -36,7 +39,8 @@ export function useAction() {
   }, []);
 
   const cancel = useCallback(() => controller.current?.abort(), []);
-  return { run, running, elapsed: running ? now - started : 0, cancel };
+  const clearError = useCallback(() => setError(null), []);
+  return { run, running, elapsed: running ? now - started : 0, cancel, error, clearError };
 }
 
 export function notifyError(error: unknown): void {

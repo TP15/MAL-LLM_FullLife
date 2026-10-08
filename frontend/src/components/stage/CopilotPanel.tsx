@@ -11,17 +11,17 @@ import { useAction } from "@/hooks/useAction";
 import { useRefreshRun } from "@/hooks/useRun";
 import { useSettings } from "@/hooks/useSettings";
 import { useWorkspace } from "@/hooks/useWorkspace";
-import { api } from "@/lib/api";
 import { attributeArtifact } from "@/lib/attribution";
 import { formatTime } from "@/lib/format";
 import { STAGE_LABEL, type LCO, type StageId, type StageRunResult } from "@/lib/types";
-import { recalledTurn, rememberTurn, STAGE_TEXT, versions } from "./stageConfig";
+import { ApiError, api } from "@/lib/api";
+import { recalledInput, recalledTurn, rememberInput, rememberTurn, STAGE_TEXT, versions } from "./stageConfig";
 
 export function CopilotPanel({ lco, stage, onShowArtifact }: { lco: LCO; stage: StageId; onShowArtifact: () => void }) {
   const { ready, settings, setOpen } = useSettings();
   const refresh = useRefreshRun(lco.run_id);
-  const { run, running, elapsed, cancel } = useAction();
-  const [input, setInput] = useState("");
+  const { run, running, elapsed, cancel, error, clearError } = useAction();
+  const [input, setInput] = useState(() => (stage === "dsl" ? "" : recalledInput(lco.run_id, stage)));
   const [files, setFiles] = useState<File[]>([]);
   const [instruction, setInstruction] = useState("");
   const status = lco.stage_status[stage];
@@ -40,6 +40,7 @@ export function CopilotPanel({ lco, stage, onShowArtifact }: { lco: LCO; stage: 
 
   const generate = async () => {
     let body = input;
+    if (stage !== "dsl") rememberInput(lco.run_id, stage, input);
     if (files.length) {
       const { text: extra, skipped } = await readTextFiles(files);
       body += extra;
@@ -78,6 +79,21 @@ export function CopilotPanel({ lco, stage, onShowArtifact }: { lco: LCO; stage: 
       )}
 
       {running && <ProgressState label={running} elapsed={elapsed} onCancel={cancel} />}
+      {error != null && !running && (
+        <Banner
+          tone="error"
+          title={error instanceof ApiError ? error.friendly : "The request failed."}
+          actions={
+            <Button size="sm" variant="outline" onClick={clearError}>
+              Dismiss
+            </Button>
+          }
+        >
+          <span className="break-words font-mono text-xs">
+            {error instanceof ApiError ? `${error.code}: ${error.message}` : error instanceof Error ? error.message : String(error)}
+          </span>
+        </Banner>
+      )}
 
       {(!hasArtifact || status === "stale") && stage !== "dsl" && (
         <div className="glass-card space-y-3 p-4">
@@ -95,7 +111,7 @@ export function CopilotPanel({ lco, stage, onShowArtifact }: { lco: LCO; stage: 
           />
           <FileDropzone files={files} onChange={setFiles} disabled={Boolean(disabledReason) || Boolean(running)} hint="TXT, MD, CSV, JSON, YAML (appended to the text)" />
           <div className="flex justify-end">
-            <Button onClick={generate} disabled={Boolean(disabledReason) || Boolean(running) || !input.trim()} className="glow-button">
+            <Button id="stage-generate" onClick={generate} disabled={Boolean(disabledReason) || Boolean(running) || !input.trim()} className="glow-button">
               <Sparkles className="mr-2 h-4 w-4" /> {text.generate}
             </Button>
           </div>
@@ -103,7 +119,7 @@ export function CopilotPanel({ lco, stage, onShowArtifact }: { lco: LCO; stage: 
       )}
       {stage === "dsl" && (!hasArtifact || status === "stale") && (
         <div className="flex justify-end">
-          <Button onClick={generate} disabled={Boolean(disabledReason) || Boolean(running)} className="glow-button">
+          <Button id="stage-generate" onClick={generate} disabled={Boolean(disabledReason) || Boolean(running)} className="glow-button">
             <Sparkles className="mr-2 h-4 w-4" /> {text.generate}
           </Button>
         </div>
@@ -124,8 +140,22 @@ export function CopilotPanel({ lco, stage, onShowArtifact }: { lco: LCO; stage: 
             className="glass-input"
             onKeyDown={(e) => e.key === "Enter" && (e.metaKey || e.ctrlKey) && instruction.trim() && refine()}
           />
+          {stage !== "dsl" && (
+            <details className="text-sm">
+              <summary className="cursor-pointer text-muted-foreground">{text.inputLabel} used by “Generate again”</summary>
+              <Textarea
+                aria-label={text.inputLabel}
+                rows={5}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder={text.placeholder}
+                disabled={Boolean(disabledReason) || Boolean(running)}
+                className="glass-input mt-2"
+              />
+            </details>
+          )}
           <div className="flex flex-wrap justify-between gap-2">
-            <Button variant="outline" size="sm" onClick={generate} disabled={Boolean(disabledReason) || Boolean(running) || (stage !== "dsl" && !input.trim())} title={stage !== "dsl" ? "Generate again needs the input text above (reload clears it)" : undefined}>
+            <Button variant="outline" size="sm" onClick={generate} disabled={Boolean(disabledReason) || Boolean(running) || (stage !== "dsl" && !input.trim())} title={stage !== "dsl" && !input.trim() ? "Generate again needs the input text (not remembered in this browser)" : undefined}>
               Generate again
             </Button>
             <Button onClick={refine} disabled={Boolean(disabledReason) || Boolean(running) || !instruction.trim()}>

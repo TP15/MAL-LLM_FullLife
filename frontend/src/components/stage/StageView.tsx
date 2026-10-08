@@ -10,7 +10,7 @@ import { CopilotPanel } from "./CopilotPanel";
 import { ArtifactPanel } from "./ArtifactPanel";
 import { ValidationPanel } from "./ValidationPanel";
 import { DecisionsPanel } from "./DecisionsPanel";
-import { latestPrimary } from "./stageConfig";
+import { latestPrimary, STAGE_TEXT } from "./stageConfig";
 
 const TABS = ["copilot", "artifact", "validation", "decisions", "gate"] as const;
 type Tab = (typeof TABS)[number];
@@ -25,6 +25,15 @@ export function StageView({ lco, stage }: { lco: LCO; stage: StageId }) {
   const latest = latestPrimary(lco, stage);
   const failed = latest?.validation && !latest.validation.passed;
   const errors = latest?.validation?.diagnostics.filter((d) => d.severity === "error").length ?? 0;
+  // "Regenerate": show the generate form (input prefilled from this browser) and put the focus on it
+  const regenerate = () => {
+    setTab("copilot");
+    window.setTimeout(() => {
+      const target = document.getElementById(stage === "dsl" ? "stage-generate" : "stage-input");
+      target?.scrollIntoView({ behavior: "smooth", block: "center" });
+      target?.focus();
+    }, 50);
+  };
   const upstreamReopened = STAGES.slice(0, STAGES.indexOf(stage)).find((s) => lco.stage_status[s] !== "approved");
 
   return (
@@ -42,11 +51,13 @@ export function StageView({ lco, stage }: { lco: LCO; stage: StageId }) {
           tone="stale"
           title={`An upstream stage was reopened${upstreamReopened ? ` (stage ${STAGE_NUMBER[upstreamReopened]} is ${lco.stage_status[upstreamReopened].replace(/_/g, " ")})` : ""}. This stage must be regenerated.`}
           actions={
-            <Button size="sm" variant="outline" onClick={() => setTab("copilot")}>
+            <Button size="sm" variant="outline" onClick={regenerate}>
               Regenerate
             </Button>
           }
-        />
+        >
+          {stage === "dsl" ? "Click “Generate language” below." : `Check the ${STAGE_TEXT[stage].inputLabel?.toLowerCase()} below and click “${STAGE_TEXT[stage].generate}”.`}
+        </Banner>
       )}
       {failed && status !== "approved" && (
         <Banner

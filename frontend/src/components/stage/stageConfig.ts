@@ -47,3 +47,25 @@ export function recalledTurn(runId: string, artifactId: string): string | undefi
     return undefined;
   }
 }
+
+/**
+ * The last input text of stage 2/3 per run, kept in this browser so that "Regenerate" after a reopen
+ * or "Generate again" after a reload does not need the whole system description again.
+ */
+const INPUT_KEY = "mal-copilot-inputs";
+export function rememberInput(runId: string, stage: StageId, text: string): void {
+  try {
+    const all = JSON.parse(localStorage.getItem(INPUT_KEY) ?? "{}") as Record<string, string>;
+    all[`${runId}:${stage}`] = text;
+    localStorage.setItem(INPUT_KEY, JSON.stringify(all));
+  } catch {
+    /* storage unavailable or full */
+  }
+}
+export function recalledInput(runId: string, stage: StageId): string {
+  try {
+    return (JSON.parse(localStorage.getItem(INPUT_KEY) ?? "{}") as Record<string, string>)[`${runId}:${stage}`] ?? "";
+  } catch {
+    return "";
+  }
+}

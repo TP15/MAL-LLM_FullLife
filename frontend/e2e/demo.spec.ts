@@ -60,6 +60,9 @@ test("supervisor completes the demo case from intent to report (UI spec §13)", 
   await page.getByLabel("System description").fill(read("system.md"));
   await page.getByRole("button", { name: "Generate instance model" }).click();
   await expect(page.getByText("Generate instance model: validated")).toBeVisible();
+  // the system description is remembered in this browser: "Generate again" works after a reload
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Generate again" })).toBeEnabled();
   await page.getByRole("tab", { name: "Artifact", exact: true }).click();
   await expect(page.getByRole("tab", { name: /Assets \(\d+\)/ })).toBeVisible();
   await page.getByRole("tab", { name: "Graph", exact: true }).click();

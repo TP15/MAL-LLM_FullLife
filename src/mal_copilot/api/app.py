@@ -195,7 +195,10 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
         details = None
         if isinstance(exc, CapExceeded):
             details = [d.model_dump(mode="json") for d in exc.diagnostics]
-        return _error(status, exc.code, redact(exc.message, _selection(request)), details)
+        message = redact(exc.message, _selection(request))
+        if status >= 422:  # failures of a stage or the LLM: visible in the Cloud Run logs (redacted)
+            log.warning("%s %s %s: %s", request.url.path, status, exc.code, message[:2000])
+        return _error(status, exc.code, message, details)
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
