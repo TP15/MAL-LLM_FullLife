@@ -43,11 +43,19 @@ jobs:
       - name: End-to-end click-through of cases/demo (UI spec §13)
         run: |
           npx playwright install --with-deps chromium
-          (cd .. && uv sync --all-extras && \
-            MALC_LLM_PROVIDER=fake MALC_FAKE_FIXTURES_DIR=cases/demo/fixtures MALC_STORAGE_BACKEND=memory \
-            MALC_FRONTEND_DIST=frontend/dist uv run uvicorn mal_copilot.api.app:app --port 8000 &)
-          (cd .. && MALC_ACCESS_TOKEN=ci-access-code MALC_LLM_PROVIDER=fake MALC_STORAGE_BACKEND=memory \
-            MALC_FRONTEND_DIST=frontend/dist uv run uvicorn mal_copilot.api.app:app --port 8001 &)
+          (cd .. && uv sync --all-extras)
+          # Start the API servers from the venv directly and stop them by PID at the end: a
+          # long-running "uv run" would keep the uv cache locked, and setup-uv's post-job
+          # "uv cache prune" would then time out after five minutes.
+          cd ..
+          MALC_LLM_PROVIDER=fake MALC_FAKE_FIXTURES_DIR=cases/demo/fixtures MALC_STORAGE_BACKEND=memory \
+            MALC_FRONTEND_DIST=frontend/dist .venv/bin/uvicorn mal_copilot.api.app:app --port 8000 > /tmp/api.log 2>&1 &
+          API=$!
+          MALC_ACCESS_TOKEN=ci-access-code MALC_LLM_PROVIDER=fake MALC_STORAGE_BACKEND=memory \
+            MALC_FRONTEND_DIST=frontend/dist .venv/bin/uvicorn mal_copilot.api.app:app --port 8001 > /tmp/api-token.log 2>&1 &
+          API_TOKEN=$!
+          trap 'kill $API $API_TOKEN 2>/dev/null || true' EXIT
+          cd frontend
           for i in $(seq 1 60); do curl -sf localhost:8000/health && curl -sf localhost:8001/health && break; sleep 1; done
           npx playwright test e2e/demo.spec.ts
           E2E_BASE_URL=http://localhost:8001 E2E_ACCESS_TOKEN=ci-access-code npx playwright test e2e/access.spec.ts
