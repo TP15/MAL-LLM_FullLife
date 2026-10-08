@@ -23,7 +23,7 @@ from typing import Literal, TypeVar
 
 from mal_copilot.config import Caps
 from mal_copilot.errors import CapExceeded, InvalidTransition, RunNotFound
-from mal_copilot.lco.caps import check_caps
+from mal_copilot.lco.caps import check_caps, check_resolution
 from mal_copilot.lco.ids import new_uuid, next_sequential_id, validate_element_name
 from mal_copilot.lco.models import (
     ArtifactKind,
@@ -236,15 +236,30 @@ class LCORepository:
 
         return self._mutate(run_id, change)
 
-    def resolve_open_question(self, run_id: str, question_id: str, resolution: str) -> None:
-        def change(lco: LifecycleContext) -> None:
+    def resolve_open_question(
+        self, run_id: str, question_id: str, resolution: str, actor: str | None = None
+    ) -> OpenQuestion:
+        """``open -> resolved`` with the supervisor's answer (once; D-034)."""
+        resolution = resolution.strip()
+        if not resolution:
+            raise InvalidTransition("EMPTY_RESOLUTION", "the answer must not be empty")
+        diagnostics = check_resolution(resolution, self.caps)
+        if diagnostics:
+            raise CapExceeded(diagnostics)
+
+        def change(lco: LifecycleContext) -> OpenQuestion:
             question = next((q for q in lco.open_questions if q.question_id == question_id), None)
             if question is None:
                 raise InvalidTransition("UNKNOWN_QUESTION", f"unknown question {question_id}")
+            if question.status == "resolved":
+                raise InvalidTransition("QUESTION_RESOLVED", f"{question_id} is already answered")
             question.status = "resolved"
             question.resolution = resolution
+            question.resolved_by = actor
+            question.resolved_at = utcnow()
+            return question
 
-        self._mutate(run_id, change)
+        return self._mutate(run_id, change)
 
     def replace_glossary(self, run_id: str, stage: StageId, entries: list[GlossaryEntry]) -> None:
         for entry in entries:

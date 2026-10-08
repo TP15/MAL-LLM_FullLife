@@ -348,7 +348,7 @@ def gate_conditions(lco: LifecycleContext, stage: StageId) -> dict[str, object]:
     if open_next:
         add(
             "questions_next",
-            f"{len(open_next)} open question(s) for later stages (non-blocking)",
+            f"{len(open_next)} open question(s) for later stages",
             "warn",
             ", ".join(q.question_id for q in open_next),
             required=False,

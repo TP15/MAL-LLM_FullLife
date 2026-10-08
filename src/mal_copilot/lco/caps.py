@@ -61,3 +61,9 @@ def check_caps(obj: BaseModel, caps: Caps) -> list[Diagnostic]:
     elif isinstance(obj, GateEventDraft):
         found.append(_too_long("comment", obj.comment, caps.comment))
     return [d for d in found if d is not None]
+
+
+def check_resolution(resolution: str, caps: Caps) -> list[Diagnostic]:
+    """Cap of a supervisor's answer to an open question (D-034)."""
+    found = _too_long("resolution", resolution, caps.resolution)
+    return [found] if found else []

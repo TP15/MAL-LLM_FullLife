@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from mal_copilot.errors import BlobIntegrityError, LLMOutputError
+from mal_copilot.errors import BlobIntegrityError, CapExceeded, InvalidTransition, LLMOutputError
 from mal_copilot.lco import protocol
 from mal_copilot.lco.assembler import assemble
 from mal_copilot.lco.digest import DigestWriter
@@ -63,6 +63,30 @@ def test_sections_order_and_content(repo, blobs, run_id, approved_dsl) -> None:
     assert "{elements: assoc:NetworkAccess}" in decisions[2]
     assert ctx.section("open_questions").content == "Q-001 Which hosts?"  # type: ignore[union-attr]
     assert ctx.total_est_tokens() > 0
+
+
+def test_answered_questions_reach_the_target_stage(repo, blobs, run_id, approved_dsl) -> None:
+    question = repo.resolve_open_question(run_id, "Q-001", "  web01 and db01  ", "ann")
+    assert question.status == "resolved" and question.resolved_by == "ann"
+    assert question.resolution == "web01 and db01"
+    ctx = assemble(repo.get_run(run_id), blobs, INST, "Map the system.")
+    assert ctx.section("open_questions") is None
+    answered = ctx.section("answered_questions")
+    assert answered is not None and answered.tier == 1
+    assert answered.content == "Q-001 Which hosts? — answer: web01 and db01"
+    assert "Open: Which hosts?" not in ctx.section("digest:dsl").content  # type: ignore[union-attr]
+
+
+def test_a_question_is_answered_once_and_within_the_cap(repo, run_id, approved_dsl) -> None:
+    with pytest.raises(InvalidTransition, match="empty"):
+        repo.resolve_open_question(run_id, "Q-001", "   ", "ann")
+    with pytest.raises(CapExceeded):
+        repo.resolve_open_question(run_id, "Q-001", "x" * (repo.caps.resolution + 1), "ann")
+    with pytest.raises(InvalidTransition, match="unknown"):
+        repo.resolve_open_question(run_id, "Q-404", "yes", "ann")
+    repo.resolve_open_question(run_id, "Q-001", "yes", "ann")
+    with pytest.raises(InvalidTransition, match="already"):
+        repo.resolve_open_question(run_id, "Q-001", "no", "bob")
 
 
 def test_output_is_deterministic_and_survives_export_import(repo, blobs, run_id, approved_dsl) -> None:
@@ -151,3 +175,20 @@ def test_digest_rejects_invalidated_decision(repo, blobs, settings, run_id) -> N
     with pytest.raises(LLMOutputError) as e:
         DigestWriter(FakeLLMClient(script=[answer, answer]), settings).write(repo.get_run(run_id), blobs, DSL)
     assert "DIGEST_DECISION_INVALIDATED" in str(e.value)
+
+
+def test_digest_hands_on_answered_questions(repo, blobs, settings, run_id) -> None:
+    make_ready(repo, blobs, run_id, DSL, ["Host"])
+    repo.add_open_question(run_id, QuestionDraft(raised_in_stage=DSL, target_stage=INST, text="Which hosts?"))
+    repo.resolve_open_question(run_id, "Q-001", "web01", "ann")
+    answer = {
+        "intent_summary": "ok",
+        "key_decision_ids": [],
+        "open_question_ids": ["Q-001"],
+        "glossary_elements": [],
+    }
+    fake = FakeLLMClient(script=[answer])
+    repo.set_stage_status(run_id, DSL, StageStatus.APPROVED)
+    draft = DigestWriter(fake, settings).write(repo.get_run(run_id), blobs, DSL)
+    assert draft.open_question_ids == ["Q-001"]
+    assert "Q-001: Which hosts? (answered: web01)" in fake.calls[0].prompt

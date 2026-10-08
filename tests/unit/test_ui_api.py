@@ -297,3 +297,33 @@ def test_server_starts_without_server_side_llm_credentials(
     headers = {"X-LLM-Provider": "gemini", "X-LLM-Api-Key": "AIza-user-key"}
     assert client.post(f"/v1/runs/{run_id}/dsl/generate", headers=headers).status_code == 200
     assert seen["key"] == "AIza-user-key"
+
+
+def test_google_cloud_errors_are_not_reported_as_llm_errors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from google.api_core.exceptions import Forbidden
+
+    copilots = build_copilots(demo_settings(tmp_path))
+    client = TestClient(create_app(lambda: copilots), raise_server_exceptions=False)
+
+    def denied(*_: Any, **__: Any) -> Any:
+        raise Forbidden("does not have storage.objects.list access to the Google Cloud Storage bucket")
+
+    monkeypatch.setattr(copilots.repo, "list_runs", denied)
+    body = client.get("/v1/runs").json()
+    assert body["code"] == "GOOGLE_CLOUD_ERROR" and "storage.objects.list" in body["message"]
+
+
+def test_supervisor_answers_an_open_question(client: TestClient) -> None:
+    run_id = new_run(client)
+    client.post(f"/v1/runs/{run_id}/dsl/generate", headers=FAKE)
+    question = client.get(f"/v1/runs/{run_id}").json()["open_questions"][0]
+    url = f"/v1/runs/{run_id}/questions/{question['question_id']}/answer"
+    assert client.post(url, json={"actor": " ", "resolution": "yes"}).json()["code"] == "ACTOR_REQUIRED"
+    body = client.post(url, json={"actor": "ann", "resolution": "Use placeholder TTCs."}).json()
+    assert body["status"] == "resolved" and body["resolved_by"] == "ann" and body["resolved_at"]
+    again = client.post(url, json={"actor": "ann", "resolution": "other"})
+    assert again.status_code == 409 and again.json()["code"] == "QUESTION_RESOLVED"
+    stored = client.get(f"/v1/runs/{run_id}").json()["open_questions"][0]
+    assert stored["resolution"] == "Use placeholder TTCs."

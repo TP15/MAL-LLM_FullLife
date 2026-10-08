@@ -66,7 +66,7 @@ be deleted once the new service is in use.
 | Log message | Cause and fix |
 |---|---|
 | `MALC_GCS_BUCKET must be set for storage_backend=gcs` | The variable is missing or misspelt. *Edit & deploy new revision* → *Variables & Secrets* → `MALC_GCS_BUCKET` = bucket name (with or without `gs://`). |
-| `403 ... storage.objects.create` | The service account lacks *Storage Object Admin* on the bucket (step 9). |
+| `403 ... storage.objects.list` / `storage.objects.create` (code `GOOGLE_CLOUD_ERROR`) | Wrong bucket name in `MALC_GCS_BUCKET` (it must be *your* bucket, bucket names are global), or the service account lacks *Storage Object Admin* on it (step 9). |
 | `LLM_NOT_CONFIGURED` in the UI | No key for the active provider: enter it in the settings (gear icon). |
 | Settings dialog: "The server could not provide the model list" | The message below it names the server error; see the rows above. |
 

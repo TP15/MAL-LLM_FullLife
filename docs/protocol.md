@@ -62,7 +62,7 @@ Key properties:
   URI and sha256. Every read is verified against the hash.
 * **Append-only.** The repository offers no operation to modify artifacts, decision content, gate
   events or ledger entries. Only the status of decisions (`active → invalidated`) and of open
-  questions (`open → resolved`) can change.
+  questions (`open → resolved`, once, with the supervisor's answer, D-034) can change.
 * **Qualified element names** link decisions to model elements: `Host`, `Host.compromise`,
   `Host.#patched`, `assoc:NetworkAccess`, `inst:web01`, `inst:web01.compromise`. Two names match if
   they are equal or one is a prefix of the other at a `.` boundary.
@@ -124,7 +124,7 @@ Downstream copilots receive upstream knowledge exclusively through the determini
 | Tier | Content | Source |
 |---|---|---|
 | 0 | the validated primary artifacts of approved upstream stages, verbatim | blob store (hash-verified) |
-| 1 | user intent (verbatim), stage digests, **active** decisions, open questions for the target stage, glossary | LCO |
+| 1 | user intent (verbatim), stage digests, **active** decisions, open questions for the target stage and the supervisor's answers to them (D-034), glossary | LCO |
 | task | the instruction of the current call | stage service |
 
 Rules: fixed section order (stable prefixes, cache friendly); all lists sorted; no timestamps;

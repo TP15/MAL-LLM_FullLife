@@ -42,6 +42,17 @@ test("supervisor completes the demo case from intent to report (UI spec §13)", 
   await page.getByRole("tab", { name: "Validation", exact: true }).click();
   await expect(page.getByText(/Validation of v1/)).toBeVisible();
   await shot(page, "1-stage1-validation");
+
+  // gate 1: the supervisor field stays while typing; an open question is answered (D-034)
+  await page.getByRole("tab", { name: "Gate", exact: true }).click();
+  const supervisor = page.getByLabel(/Supervisor name/);
+  await supervisor.fill("");
+  await supervisor.pressSequentially("Ann");
+  await expect(supervisor).toHaveValue("Ann");
+  await page.getByRole("button", { name: "Answer" }).first().click();
+  await page.getByLabel(/^Answer to Q-/).fill("Placeholder TTC values are fine for the demo.");
+  await page.getByRole("button", { name: "Save answer" }).click();
+  await expect(page.getByText("Answer: Placeholder TTC values are fine for the demo.").first()).toBeVisible();
   await approveGate(page, 1);
 
   // stage 2

@@ -93,7 +93,15 @@ from mal_copilot.pipeline import (
 
 log = logging.getLogger(__name__)
 
-PROVIDER_MODULES = {"google", "anthropic", "openai", "httpx", "httpx2", "grpc"}
+#: Exceptions of these packages come from an LLM provider SDK ...
+PROVIDER_MODULES = ("google.genai", "anthropic", "openai", "httpx", "httpx2")
+#: ... and of these from Google Cloud itself (Cloud Storage, Secret Manager, credentials).
+CLOUD_MODULES = ("google.api_core", "google.cloud", "google.auth", "grpc")
+
+
+def _from(exc: Exception, packages: tuple[str, ...]) -> bool:
+    module = type(exc).__module__
+    return any(module == p or module.startswith(p + ".") for p in packages)
 
 
 @lru_cache
@@ -135,6 +143,11 @@ class OverrideBody(BaseModel):
 class ReopenBody(BaseModel):
     actor: str
     reason: str
+
+
+class AnswerBody(BaseModel):
+    actor: str
+    resolution: str
 
 
 _STATUS = {
@@ -204,7 +217,9 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
     async def unexpected(request: Request, exc: Exception) -> JSONResponse:
         message = redact(f"{type(exc).__name__}: {exc}", _selection(request))
         log.error("unhandled error: %s", message)  # redacted; no traceback with request data
-        if type(exc).__module__.split(".")[0] in PROVIDER_MODULES:
+        if _from(exc, CLOUD_MODULES):  # e.g. a missing bucket permission
+            return _error(502, "GOOGLE_CLOUD_ERROR", message)
+        if _from(exc, PROVIDER_MODULES):
             return _error(502, "LLM_PROVIDER_ERROR", message)
         return _error(500, "INTERNAL_ERROR", message)
 
@@ -502,6 +517,16 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
     @app.post("/v1/runs/{run_id}/gates/{stage}/reopen")
     def gate_reopen(run_id: str, stage: StageId, body: ReopenBody, c: Copilots = C) -> dict[str, Any]:
         return protocol.reopen(c.repo, run_id, stage, body.actor, body.reason).model_dump(mode="json")
+
+    # ---- open questions ----------------------------------------------------------------------
+
+    @app.post("/v1/runs/{run_id}/questions/{question_id}/answer")
+    def answer_question(run_id: str, question_id: str, body: AnswerBody, c: Copilots = C) -> dict[str, Any]:
+        """The supervisor answers an open question (D-034); no LLM call, no stage transition."""
+        if not body.actor.strip():
+            raise InvalidTransition("ACTOR_REQUIRED", "a supervisor name is required")
+        question = c.repo.resolve_open_question(run_id, question_id, body.resolution, body.actor.strip())
+        return question.model_dump(mode="json")
 
     # ---- legacy MAL-LLM contract -------------------------------------------------------------
 

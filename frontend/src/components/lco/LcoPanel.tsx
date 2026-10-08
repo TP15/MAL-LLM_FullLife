@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DecisionChip, ElementChip } from "@/components/common/Chips";
 import { EmptyState, SectionTitle } from "@/components/common/Feedback";
 import { CodeView } from "@/components/common/CodeView";
+import { QuestionItem } from "@/components/common/QuestionItem";
 import { Pill, StageStatusChip, ValidationChip } from "@/components/common/StatusChip";
 import { DecisionTable } from "@/components/stage/DecisionsPanel";
 import type { LcoTab } from "@/hooks/useWorkspace";
@@ -164,13 +165,7 @@ function Questions({ lco }: { lco: LCO }) {
       <FilterSelect label="status" value={status} onChange={setStatus} options={["all", "open", "resolved"]} />
       <ul className="space-y-2 text-sm">
         {shown.map((q) => (
-          <li key={q.question_id} className="rounded-md border border-border p-2">
-            <p className="text-xs text-muted-foreground">
-              <span className="font-mono">{q.question_id}</span> · raised in {q.raised_in_stage} → {q.target_stage} · <Pill>{q.status}</Pill>
-            </p>
-            <p>{q.text}</p>
-            {q.resolution && <p className="text-xs text-ok">Resolution: {q.resolution}</p>}
-          </li>
+          <QuestionItem key={q.question_id} runId={lco.run_id} question={q} />
         ))}
       </ul>
     </div>
