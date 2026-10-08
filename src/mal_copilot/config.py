@@ -109,6 +109,19 @@ class Settings(BaseSettings):
     # --- API -------------------------------------------------------------------------------------
     cors_origins: list[str] = Field(default_factory=lambda: ["*"])
 
+    # --- web UI (UI spec, D-029/D-030) -------------------------------------------------------------
+    #: Accept per-request LLM selection and API keys from the UI (headers ``X-LLM-*``). Keys are
+    #: used for that request only and never stored or logged.
+    client_llm_selection: bool = True
+    #: Allow-list of selectable models per provider, e.g. ``{"gemini": ["gemini-3.1-pro-preview",
+    #: "gemini-3.1-flash-lite"]}``. Providers not listed offer their two default models.
+    llm_allowed_models: dict[str, list[str]] = Field(default_factory=dict)
+    #: Directory with the built web UI (``frontend/dist``); served at ``/`` when set.
+    frontend_dist: str | None = None
+    #: Access code for a publicly reachable deployment (D-033); unset = no check. Use a long random
+    #: value from Secret Manager, e.g. ``openssl rand -base64 24``.
+    access_token: SecretStr | None = None
+
     caps: Caps = Field(default_factory=Caps)
 
     def main_model(self) -> str:
@@ -116,6 +129,11 @@ class Settings(BaseSettings):
 
     def cheap_model(self) -> str:
         return self.model_cheap or DEFAULT_MODELS[self.llm_provider][1]
+
+    def allowed_models(self, provider: str) -> list[str]:
+        """Models the UI may select for ``provider`` (configured allow-list or the defaults)."""
+        configured = self.llm_allowed_models.get(provider)
+        return list(configured) if configured else list(DEFAULT_MODELS[provider])
 
 
 @lru_cache

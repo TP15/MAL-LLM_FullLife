@@ -55,7 +55,7 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.ruff.lint.flake8-bugbear]
 # FastAPI/Typer declare parameters through default-argument calls by design.
-extend-immutable-calls = ["fastapi.Depends", "fastapi.File", "fastapi.Form", "typer.Option", "typer.Argument"]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.File", "fastapi.Form", "fastapi.Query", "typer.Option", "typer.Argument"]
 
 [tool.mypy]
 python_version = "3.11"

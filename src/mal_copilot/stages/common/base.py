@@ -21,6 +21,7 @@ from mal_copilot.lco.models import (
     OpenQuestion,
     QuestionDraft,
     StageArtifact,
+    StageDigest,
     StageId,
     StageStatus,
     ValidationResult,
@@ -90,6 +91,12 @@ class StageService:
             self.before_approve(run_id)  # otherwise the protocol raises the precise error code
         return protocol.approve(
             self.repo, self.blobs, run_id, self.stage, actor, comment, DigestWriter(self.llm, self.settings)
+        )
+
+    def regenerate_digest(self, run_id: str) -> StageDigest:
+        """Retry the digest of an approved stage (after a failed digest call, UI spec §7)."""
+        return protocol.regenerate_digest(
+            self.repo, self.blobs, run_id, self.stage, DigestWriter(self.llm, self.settings)
         )
 
     def override(self, run_id: str, actor: str, decision_ids: list[str], reason: str) -> GateEvent:

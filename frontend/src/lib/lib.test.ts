@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import { attributeArtifact } from "./attribution";
+import { cdf } from "./cdf";
+import { decisionsFor, matches, splitInstanceStep } from "./elements";
+import { clearKeys, llmHeaders, llmReady, loadSettings, saveSettings } from "./settings";
+import type { DesignDecision, StageArtifact, TokenLedgerEntry } from "./types";
+
+const entry = (purpose: string, time: string, model = "m"): TokenLedgerEntry => ({
+  stage: "dsl", purpose, provider: "p", model, input_tokens: 1, output_tokens: 1, cached_tokens: 0,
+  latency_ms: 1, attempt: 1, succeeded: true, timestamp: time,
+});
+const artifact = (time: string, by: "copilot" | "human" = "copilot", kind = "mal_source"): StageArtifact => ({
+  artifact_id: "a", run_id: "r", stage: "dsl", kind, version: 1, blob_uri: "", sha256: "", size_bytes: 0,
+  media_type: "", created_by: by, supersedes: null, validation: null, created_at: time,
+});
+
+describe("artifact attribution", () => {
+  const ledger = [entry("generation", "2026-01-01T00:00:01Z", "gen-1"), entry("rationale", "2026-01-01T00:00:02Z", "cheap"),
+    entry("retry", "2026-01-01T00:00:05Z", "gen-2")];
+  it("uses the latest producing call before the version", () => {
+    expect(attributeArtifact({ token_ledger: ledger }, artifact("2026-01-01T00:00:03Z")).label).toBe("p · gen-1");
+    expect(attributeArtifact({ token_ledger: ledger }, artifact("2026-01-01T00:00:06Z")).purpose).toBe("retry");
+  });
+  it("names human edits and engine output", () => {
+    expect(attributeArtifact({ token_ledger: ledger }, artifact("2026-01-01T00:00:06Z", "human")).label).toBe("human edit");
+    expect(attributeArtifact({ token_ledger: ledger }, artifact("2026-01-01T00:00:06Z", "copilot", "metrics")).label).toContain("engine");
+  });
+});
+
+describe("element names", () => {
+  it("matches at dot boundaries only", () => {
+    expect(matches("Host", "Host.compromise")).toBe(true);
+    expect(matches("Host", "HostX.compromise")).toBe(false);
+    expect(matches("inst:web01", "inst:web01.read")).toBe(true);
+  });
+  it("finds the decisions that affect an element", () => {
+    const d = { decision_id: "D-001", affected_elements: ["Machine"] } as DesignDecision;
+    expect(decisionsFor("Machine.login", [d])).toHaveLength(1);
+    expect(splitInstanceStep("inst:customer-db.exfiltrate")).toEqual({ asset: "customer-db", step: "exfiltrate" });
+  });
+});
+
+describe("CDF", () => {
+  it("ends at the success probability", () => {
+    const raw = { engine: "", seed: 1, iterations: 4, variants: { base: [{ t: 1 }, { t: 2 }, { t: null }, { t: 50 }] } };
+    const points = cdf(raw, "t", 10, 10);
+    expect(points[0].base).toBe(0);
+    expect(points[points.length - 1].base).toBe(0.5);
+  });
+});
+
+class MemoryStore {
+  data = new Map<string, string>();
+  getItem(k: string) { return this.data.get(k) ?? null; }
+  setItem(k: string, v: string) { this.data.set(k, v); }
+  removeItem(k: string) { this.data.delete(k); }
+}
+
+describe("settings and keys", () => {
+  it("migrates the original frontend's Gemini key", () => {
+    const local = new MemoryStore();
+    local.setItem("mal-llm-api-key", "AIza-old");
+    expect(loadSettings(local, new MemoryStore()).providers.gemini.apiKey).toBe("AIza-old");
+  });
+  it("keeps keys in session storage when not remembered", () => {
+    const local = new MemoryStore();
+    const session = new MemoryStore();
+    const settings = { activeProvider: "openai", rememberKeys: false, supervisor: "ann",
+      providers: { openai: { apiKey: "sk-1", mainModel: "gpt-5.5", lightModel: "gpt-5-mini" } } };
+    saveSettings(settings, local, session);
+    expect([...local.data.values()].join()).not.toContain("sk-1");
+    expect(loadSettings(local, session).providers.openai.apiKey).toBe("sk-1");
+    expect(llmHeaders(settings)).toEqual({ "X-LLM-Provider": "openai", "X-LLM-Model": "gpt-5.5", "X-LLM-Light-Model": "gpt-5-mini", "X-LLM-Api-Key": "sk-1" });
+    clearKeys(local, session);
+    expect(loadSettings(local, session).providers.openai.apiKey).toBe("");
+  });
+  it("needs a key unless the server has credentials", () => {
+    const s = { activeProvider: "gemini", rememberKeys: true, supervisor: "", providers: {} };
+    expect(llmReady(s, () => false)).toBe(false);
+    expect(llmReady(s, () => true)).toBe(true);
+  });
+});

@@ -176,3 +176,37 @@ even if a condition guards them; an AND step without attack-step parents is reac
 for the defender) and listed. This deliberately differs from the Monte Carlo engine in three places – OR steps with an enabled defense
 parent, guarded entry points, existence steps (`docs/notes/analysis.md` §2) – which stays unchanged until the owner
 provides the simulation context.
+
+### D-029 Per-request LLM selection from the web UI — ACCEPTED (owner, October 2026: keys may be stored in the browser)
+The UI sends provider, main model, light model and API key in the headers `X-LLM-Provider`, `X-LLM-Model`,
+`X-LLM-Light-Model`, `X-LLM-Api-Key` (UI spec §10). The server checks provider and models against an allow-list
+(`MALC_LLM_ALLOWED_MODELS`, default: the two default models per provider), builds the copilots for that request
+only, never stores or logs the key (it is redacted from error messages; fixture recording is disabled for client
+keys) and records provider and model in the token ledger. Without the headers the server-side credentials apply
+(D-005). `MALC_CLIENT_LLM_SELECTION=false` disables the mechanism. Keys are kept in the browser's
+`localStorage` by default (as in the original frontend); the settings dialog offers session-only storage.
+
+### D-030 One container serves API and web UI — PROPOSED
+The built UI (`frontend/dist`) is served by the FastAPI application (`MALC_FRONTEND_DIST`) from the same Cloud Run
+service: one deployment, one URL, no CORS configuration, and API keys never cross origins. Client-side routes fall
+back to `index.html`; API paths (`/v1`, `/health`, `/generate-mal`, `/docs`) are never shadowed.
+
+### D-031 Optional run name — PROPOSED
+`LifecycleContext.name` (optional, set at creation) is a display name for the runs list. It is metadata only and
+never part of an assembled context; the immutable user intent stays the only description of the task.
+`RunSummary` additionally reports total tokens and the time of the last activity.
+
+### D-032 Browser access through Identity-Aware Proxy (organizations) — PROPOSED, default changed by D-033
+The Cloud Run service (API + web UI) is deployed with `--no-allow-unauthenticated --iap`: users sign in with their
+Google account and need `roles/iap.httpsResourceAccessor`; the IAP service agent gets `roles/run.invoker`. A public
+deployment is possible (`ACCESS=public`) but not recommended, because every visitor could use the server-side model
+credentials and read all runs. The prototype keeps `--max-instances 1` and the synchronous API (D-012, D-015).
+
+### D-033 Access code for a public deployment — PROPOSED
+IAP admits identities of a Google Cloud organization by default; the owner has a private Google account. The default
+deployment is therefore publicly reachable and protected by an access code (`MALC_ACCESS_TOKEN`, a long random value
+in Secret Manager). All API paths require it - the UI exchanges it once for an HttpOnly, SameSite=Strict session
+cookie holding an HMAC of the code (30 days), scripts send `X-Access-Token` or `Authorization: Bearer`. `/health` and
+the static UI files stay open; comparisons are constant-time and failed sign-ins are delayed. It is one shared code,
+not a user management: suitable for a small research team, not for a public service. IAP (D-032) remains available
+for projects inside an organization.

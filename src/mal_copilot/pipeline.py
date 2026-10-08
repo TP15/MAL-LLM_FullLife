@@ -58,6 +58,25 @@ def build_copilots(settings: Settings, llm: LLMClient | None = None) -> Copilots
     )
 
 
+def with_settings(copilots: Copilots, settings: Settings) -> Copilots:
+    """Services for ``settings`` (e.g. another LLM selection) on the same storage as ``copilots``."""
+    if settings == copilots.settings:
+        return copilots
+    from mal_copilot.llm import factory  # looked up at call time (tests replace build_llm)
+
+    client = factory.build_llm(settings, copilots.repo)
+    args = (copilots.repo, copilots.blobs, client, settings)
+    return Copilots(
+        settings,
+        copilots.repo,
+        copilots.blobs,
+        client,
+        Stage1Service(*args),
+        Stage2Service(*args),
+        Stage3Service(*args),
+    )
+
+
 def ledger_csv(repo: LCORepository, run_id: str) -> str:
     out = io.StringIO()
     writer = csv.writer(out)
@@ -164,6 +183,43 @@ def write_outputs(copilots: Copilots, run_id: str, out: Path) -> None:
     (out / "ledger.csv").write_text(ledger_csv(copilots.repo, run_id), encoding="utf-8")
     export = export_run(copilots.repo, copilots.blobs, run_id, include_blobs=True)
     (out / "lco_export.json").write_text(json.dumps(export, indent=1, sort_keys=True), encoding="utf-8")
+
+
+# ---- hand-over package (WP3 M7) ---------------------------------------------------------------------
+
+HANDOFF_FILES: dict[StageId, list[tuple[ArtifactKind, str]]] = {
+    StageId.DSL: [(ArtifactKind.MAL_SOURCE, "language.mal"), (ArtifactKind.MAL_JSON, "mal.json")],
+    StageId.INSTANCE: [
+        (ArtifactKind.INSTANCE_MODEL, "instance_model.json"),
+        (ArtifactKind.GAP_REPORT, "gap_report.json"),
+    ],
+    StageId.SIMULATION: [
+        (ArtifactKind.SIM_CONFIG, "sim_config.json"),
+        (ArtifactKind.METRICS, "metrics.json"),
+    ],
+}
+
+
+def handoff_package(copilots: Copilots, run_id: str, stage: StageId) -> dict[str, bytes]:
+    """Files of the hand-over package of ``stage``: artifacts, digest, decisions, questions, glossary."""
+    lco = copilots.repo.get_run(run_id)
+    files: dict[str, bytes] = {}
+    for kind, name in HANDOFF_FILES[stage]:
+        artifact = lco.latest_artifact(stage, kind)
+        if artifact:
+            files[name] = copilots.blobs.get(artifact.blob_uri, artifact.sha256)
+    digest = lco.current_digest(stage)
+    payloads = {
+        "digest.json": digest.model_dump(mode="json") if digest else None,
+        "decisions.json": [d.model_dump(mode="json") for d in lco.decisions if d.stage == stage],
+        "open_questions.json": [
+            q.model_dump(mode="json") for q in lco.open_questions if q.raised_in_stage == stage
+        ],
+        "glossary.json": [g.model_dump(mode="json") for g in lco.glossary_for(stage)],
+    }
+    for name, payload in payloads.items():
+        files[name] = json.dumps(payload, indent=2).encode()
+    return files
 
 
 # ---- mal-toolbox analysis of a run (WP4b) ---------------------------------------------------------

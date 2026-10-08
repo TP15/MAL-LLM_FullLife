@@ -1,0 +1,178 @@
+// HTTP client for the MAL Copilot API. All paths are relative: in production the same container
+// serves API and UI (D-030); in development Vite proxies /v1 to the API.
+
+import type {
+  AssembledContext,
+  Findings,
+  GateEvent,
+  GateStatus,
+  LCO,
+  Metrics,
+  ModelCatalogue,
+  RunSummary,
+  SimulationStatus,
+  StageDigest,
+  StageId,
+  StageRunResult,
+  TokenLedgerEntry,
+  ToolboxReport,
+} from "./types";
+
+/** Plain-language messages for the protocol's error codes (UI spec §9). */
+export const ERROR_MESSAGES: Record<string, string> = {
+  PREV_STAGE_NOT_APPROVED: "Approve the previous gate first.",
+  DIGEST_MISSING: "The previous stage has no digest yet. Regenerate it at its gate.",
+  DIGEST_OUTDATED: "The previous stage's digest is outdated. Regenerate it at its gate.",
+  STAGE_LOCKED: "This stage is approved. Reopen it to make changes.",
+  NO_PRIMARY_ARTIFACT: "Nothing has been generated in this stage yet.",
+  NOT_VALIDATED: "The latest version has not been validated.",
+  VALIDATION_FAILED: "The latest version did not pass validation.",
+  WRONG_STATUS: "This action is not possible in the current stage status.",
+  UNKNOWN_DECISION: "Unknown decision.",
+  DECISION_OTHER_STAGE: "The decision belongs to another stage.",
+  ALREADY_INVALIDATED: "The decision is already invalidated.",
+  ACCESS_REQUIRED: "Please enter the access code.",
+  ACCESS_DENIED: "Wrong access code.",
+  RUN_NOT_FOUND: "The run does not exist.",
+  LLM_SELECTION_REJECTED: "The selected provider or model is not allowed on this server.",
+  LLM_TRANSPORT: "The LLM provider could not be reached. Try again later.",
+  LLM_PROVIDER_ERROR: "The LLM provider rejected the request (check key and model).",
+  LLM_OUTPUT: "The model's answer did not fit the expected format.",
+  STAGE_FAILED: "The stage could not complete.",
+};
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+    public details: unknown = null,
+  ) {
+    super(message);
+  }
+
+  /** Friendly text for toasts: the mapped message, the server's message as detail. */
+  get friendly(): string {
+    return ERROR_MESSAGES[this.code] ?? this.message;
+  }
+}
+
+export async function toApiError(response: Response): Promise<ApiError> {
+  let body: { code?: string; message?: string; details?: unknown; detail?: unknown } = {};
+  try {
+    body = await response.json();
+  } catch {
+    /* not JSON */
+  }
+  const message = body.message ?? (typeof body.detail === "string" ? body.detail : `Request failed (${response.status})`);
+  return new ApiError(response.status, body.code ?? `HTTP_${response.status}`, message, body.details ?? null);
+}
+
+export const ACCESS_REQUIRED_EVENT = "malc-access-required";
+
+let headerSource: () => Record<string, string> = () => ({});
+
+/** The settings provider registers how the LLM headers are built (keeps keys out of call sites). */
+export function setLLMHeaderSource(source: () => Record<string, string>): void {
+  headerSource = source;
+}
+
+interface RequestOptions {
+  method?: string;
+  json?: unknown;
+  form?: FormData;
+  llm?: boolean; // send the X-LLM-* headers
+  headers?: Record<string, string>; // explicit headers (e.g. the key check of a non-active provider)
+  signal?: AbortSignal;
+  raw?: boolean; // return the Response
+}
+
+export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const headers: Record<string, string> = { ...(options.llm ? headerSource() : {}), ...options.headers };
+  let body: BodyInit | undefined;
+  if (options.json !== undefined) {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify(options.json);
+  } else if (options.form) {
+    body = options.form;
+  }
+  const response = await fetch(path, {
+    method: options.method ?? (body ? "POST" : "GET"),
+    headers,
+    body,
+    signal: options.signal,
+  });
+  if (!response.ok) {
+    const error = await toApiError(response);
+    // a public deployment protected by an access code (D-033): show the sign-in screen
+    if (error.code === "ACCESS_REQUIRED") window.dispatchEvent(new Event(ACCESS_REQUIRED_EVENT));
+    throw error;
+  }
+  if (options.raw) return response as unknown as T;
+  const type = response.headers.get("content-type") ?? "";
+  return (type.includes("application/json") ? response.json() : response.text()) as Promise<T>;
+}
+
+const run = (id: string) => `/v1/runs/${encodeURIComponent(id)}`;
+
+export const api = {
+  session: () => request<{ required: boolean; authenticated: boolean }>("/v1/session"),
+  login: (token: string) => request<{ required: boolean; authenticated: boolean }>("/v1/session", { json: { token } }),
+  logout: () => request<{ required: boolean; authenticated: boolean }>("/v1/session", { method: "DELETE" }),
+  models: () => request<ModelCatalogue>("/v1/llm/models"),
+  checkKey: (headers: Record<string, string>) =>
+    request<{ ok: boolean; provider: string; model: string; message: string }>("/v1/llm/check", { method: "POST", headers }),
+
+  runs: () => request<RunSummary[]>("/v1/runs"),
+  createRun: (name: string, prompt: string, files: File[]) => {
+    const form = new FormData();
+    form.append("prompt", prompt);
+    if (name) form.append("name", name);
+    files.forEach((f) => form.append("files", f));
+    return request<{ run_id: string }>("/v1/runs", { form });
+  },
+  importRun: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<{ run_id: string }>("/v1/runs/import", { form });
+  },
+  run: (id: string) => request<LCO>(run(id)),
+  artifactContent: async (id: string, artifactId: string) =>
+    (await request<Response>(`${run(id)}/artifacts/${artifactId}/content`, { raw: true })).text(),
+  context: (id: string, stage: StageId, task = "") =>
+    request<AssembledContext>(`${run(id)}/context?stage=${stage}&task=${encodeURIComponent(task)}`),
+  ledger: (id: string) => request<TokenLedgerEntry[]>(`${run(id)}/ledger`),
+  ledgerCsvUrl: (id: string) => `${run(id)}/ledger?format=csv`,
+  exportUrl: (id: string, withBlobs = true) => `${run(id)}/export?with_blobs=${withBlobs}`,
+  handoffUrl: (id: string, stage: StageId) => `${run(id)}/handoff/${stage}`,
+
+  generate: (id: string, stage: StageId, text: string, signal?: AbortSignal) =>
+    stage === "dsl"
+      ? request<StageRunResult>(`${run(id)}/dsl/generate`, { method: "POST", llm: true, signal })
+      : request<StageRunResult>(`${run(id)}/${stage}/generate`, { json: { text }, llm: true, signal }),
+  refine: (id: string, stage: StageId, instruction: string, actor: string, signal?: AbortSignal) =>
+    request<StageRunResult>(`${run(id)}/${stage}/refine`, { json: { instruction, actor }, llm: true, signal }),
+  edit: (id: string, stage: StageId, content: unknown, rationale: string | null, actor: string) =>
+    request<StageRunResult>(`${run(id)}/${stage}/edit`, { json: { content, rationale, actor }, llm: true }),
+
+  instance: (id: string) => request<{ instance: import("./types").InstanceSpec; gap_report: import("./types").GapReport }>(`${run(id)}/instance`),
+  analysis: (id: string) => request<ToolboxReport>(`${run(id)}/instance/analysis`),
+
+  gate: (id: string, stage: StageId) => request<GateStatus>(`${run(id)}/gates/${stage}`),
+  approve: (id: string, stage: StageId, actor: string, comment: string | null) =>
+    request<GateEvent>(`${run(id)}/gates/${stage}/approve`, { json: { actor, comment }, llm: true }),
+  override: (id: string, stage: StageId, actor: string, decisionIds: string[], reason: string) =>
+    request<GateEvent>(`${run(id)}/gates/${stage}/override`, { json: { actor, decision_ids: decisionIds, reason } }),
+  reopen: (id: string, stage: StageId, actor: string, reason: string) =>
+    request<GateEvent>(`${run(id)}/gates/${stage}/reopen`, { json: { actor, reason } }),
+  regenerateDigest: (id: string, stage: StageId) =>
+    request<StageDigest>(`${run(id)}/gates/${stage}/regenerate-digest`, { method: "POST", llm: true }),
+
+  simulationStatus: (id: string) => request<SimulationStatus>(`${run(id)}/simulation/status`),
+  runSimulation: (id: string, signal?: AbortSignal) =>
+    request<Metrics>(`${run(id)}/simulation/run`, { method: "POST", llm: true, signal }),
+  metrics: (id: string) => request<{ metrics: Metrics; findings: Findings }>(`${run(id)}/simulation/metrics`),
+  writeReport: (id: string, signal?: AbortSignal) =>
+    request<StageRunResult>(`${run(id)}/simulation/report`, { method: "POST", llm: true, signal }),
+  report: (id: string) => request<string>(`${run(id)}/simulation/report`),
+};

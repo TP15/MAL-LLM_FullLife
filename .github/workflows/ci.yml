@@ -20,3 +20,34 @@ jobs:
         run: uv run pytest -q tests/integration/test_compiler_agreement.py "tests/integration/test_live.py::test_reference_malc_binary"
       - name: Offline case study
         run: uv run mal-copilot e2e --case cases/demo --llm fake --out out
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: End-to-end click-through of cases/demo (UI spec §13)
+        run: |
+          npx playwright install --with-deps chromium
+          (cd .. && uv sync --all-extras && \
+            MALC_LLM_PROVIDER=fake MALC_FAKE_FIXTURES_DIR=cases/demo/fixtures MALC_STORAGE_BACKEND=memory \
+            MALC_FRONTEND_DIST=frontend/dist uv run uvicorn mal_copilot.api.app:app --port 8000 &)
+          (cd .. && MALC_ACCESS_TOKEN=ci-access-code MALC_LLM_PROVIDER=fake MALC_STORAGE_BACKEND=memory \
+            MALC_FRONTEND_DIST=frontend/dist uv run uvicorn mal_copilot.api.app:app --port 8001 &)
+          for i in $(seq 1 60); do curl -sf localhost:8000/health && curl -sf localhost:8001/health && break; sleep 1; done
+          npx playwright test e2e/demo.spec.ts
+          E2E_BASE_URL=http://localhost:8001 E2E_ACCESS_TOKEN=ci-access-code npx playwright test e2e/access.spec.ts
