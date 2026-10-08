@@ -93,7 +93,15 @@ from mal_copilot.pipeline import (
 
 log = logging.getLogger(__name__)
 
-PROVIDER_MODULES = {"google", "anthropic", "openai", "httpx", "httpx2", "grpc"}
+#: Exceptions of these packages come from an LLM provider SDK ...
+PROVIDER_MODULES = ("google.genai", "anthropic", "openai", "httpx", "httpx2")
+#: ... and of these from Google Cloud itself (Cloud Storage, Secret Manager, credentials).
+CLOUD_MODULES = ("google.api_core", "google.cloud", "google.auth", "grpc")
+
+
+def _from(exc: Exception, packages: tuple[str, ...]) -> bool:
+    module = type(exc).__module__
+    return any(module == p or module.startswith(p + ".") for p in packages)
 
 
 @lru_cache
@@ -204,7 +212,9 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
     async def unexpected(request: Request, exc: Exception) -> JSONResponse:
         message = redact(f"{type(exc).__name__}: {exc}", _selection(request))
         log.error("unhandled error: %s", message)  # redacted; no traceback with request data
-        if type(exc).__module__.split(".")[0] in PROVIDER_MODULES:
+        if _from(exc, CLOUD_MODULES):  # e.g. a missing bucket permission
+            return _error(502, "GOOGLE_CLOUD_ERROR", message)
+        if _from(exc, PROVIDER_MODULES):
             return _error(502, "LLM_PROVIDER_ERROR", message)
         return _error(500, "INTERNAL_ERROR", message)
 
