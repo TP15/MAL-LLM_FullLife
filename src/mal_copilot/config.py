@@ -97,6 +97,9 @@ class Settings(BaseSettings):
     rag_index_path: str | None = None
     rag_top_k: int = 3
     tokens_per_char: float = 0.25
+    #: Stage 2: similarity (0..1) at which a near-verbatim inventory quote is accepted and replaced
+    #: by the description's own text (D-035); 1.0 = only exact matches after normalisation.
+    inventory_quote_min_similarity: float = 0.85
 
     # --- simulation bounds (stage 3) -------------------------------------------------------------
     sim_max_iterations: int = 20000

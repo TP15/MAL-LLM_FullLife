@@ -207,3 +207,15 @@ def test_inventory_quotes_must_be_verbatim(repo, blobs, fake, settings, approved
         approved_language_run, (DEMO / "system.md").read_text()
     )
     assert result.passed and "does not occur verbatim" in fake.calls[-2].prompt
+
+
+def test_inventory_quote_with_markup_is_stored_as_the_description_text(fake, settings) -> None:
+    from mal_copilot.stages.stage2_instance.inventory import extract_inventory
+
+    loose = json.loads(json.dumps(INVENTORY))
+    loose["components"][0]["source_quote"] = "**Office  Network** (Office LAN)"  # markup, case, spaces
+    fake.fixtures_dir = None
+    fake.script = [loose]
+    inventory = extract_inventory(fake, settings, run_id="r", description=(DEMO / "system.md").read_text())
+    assert inventory.components[0].source_quote == "office network (office LAN)"
+    assert len(fake.calls) == 1  # accepted without a retry

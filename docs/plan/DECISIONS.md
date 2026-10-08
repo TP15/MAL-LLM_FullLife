@@ -220,3 +220,15 @@ Answering is a human input, not a gate: it calls no LLM, changes no stage status
 reaches the copilot of the target stage as a Tier 1 section `answered_questions`; a digest may hand on answered
 questions (rendered as "Answered: …" instead of "Open: …"), so an answer given before approval no longer makes the
 digest fail. Changing an existing artifact because of an answer remains a Refine or a human edit.
+
+### D-035 Inventory quotes are located tolerantly and replaced by the description's text — PROPOSED
+The stage-2 inventory anchors every component with a `source_quote` from the system description. The exact
+substring check (whitespace only) rejected nearly all quotes of real descriptions: models change typographic quotes
+and dashes, drop Markdown markup, change case, shorten with "..." or alter single words, and stage 2 failed after
+the retry. The check now locates a quote deterministically (`stages/stage2_instance/quotes.py`): substring after
+normalisation (NFKC, quotes/dashes unified, markup removed, whitespace collapsed, case folded), ellipsis fragments
+(>= 4 characters) in order, or the most similar window with a similarity of at least
+`MALC_INVENTORY_QUOTE_MIN_SIMILARITY` (0.85; 1.0 = normalised matches only). A located quote is **replaced by the
+description's own span** (widened to whole words), so every stored quote still occurs verbatim in the user's text
+and the model's wording is never trusted. Translated or invented quotes are still rejected. The prompt now asks
+explicitly for a character-by-character copy in the description's language.
