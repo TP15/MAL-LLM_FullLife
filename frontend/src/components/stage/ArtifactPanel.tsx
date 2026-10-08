@@ -10,7 +10,8 @@ import { CodeView, type CodeViewHandle } from "@/components/common/CodeView";
 import { DiffView } from "@/components/common/DiffView";
 import { EmptyState, SectionTitle } from "@/components/common/Feedback";
 import { ElementChip } from "@/components/common/Chips";
-import { Pill, ValidationChip } from "@/components/common/StatusChip";
+import { QuestionItem } from "@/components/common/QuestionItem";
+import { ValidationChip } from "@/components/common/StatusChip";
 import { InstanceViews } from "@/components/instance/InstanceViews";
 import { ConfigForm } from "@/components/simulation/ConfigForm";
 import { notifyError } from "@/hooks/useAction";
@@ -280,12 +281,7 @@ function Extras({ lco, stage }: { lco: LCO; stage: StageId }) {
         {questions.length ? (
           <ul className="space-y-2 text-sm">
             {questions.map((q) => (
-              <li key={q.question_id} className="rounded-md border border-border p-2">
-                <div className="flex gap-2 text-xs text-muted-foreground">
-                  <span className="font-mono">{q.question_id}</span> → stage {q.target_stage} <Pill>{q.status}</Pill>
-                </div>
-                <p>{q.text}</p>
-              </li>
+              <QuestionItem key={q.question_id} runId={lco.run_id} question={q} compact />
             ))}
           </ul>
         ) : (

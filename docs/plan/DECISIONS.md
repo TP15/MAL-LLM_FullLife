@@ -210,3 +210,13 @@ cookie holding an HMAC of the code (30 days), scripts send `X-Access-Token` or `
 the static UI files stay open; comparisons are constant-time and failed sign-ins are delayed. It is one shared code,
 not a user management: suitable for a small research team, not for a public service. IAP (D-032) remains available
 for projects inside an organization.
+
+### D-034 The supervisor answers open questions — PROPOSED
+Copilots raise open questions (D-009); the protocol allows `open → resolved` but nothing could resolve them.
+The supervisor now answers a question in the UI (gate panel, stage extras, LCO panel) or via
+`POST /v1/runs/{id}/questions/{qid}/answer` (`actor`, `resolution`). A question is answered once (`QUESTION_RESOLVED`
+otherwise); the answer is capped (`MALC_CAP_RESOLUTION`, 1000) and stored with `resolved_by` and `resolved_at`.
+Answering is a human input, not a gate: it calls no LLM, changes no stage status and starts no stage. The answer
+reaches the copilot of the target stage as a Tier 1 section `answered_questions`; a digest may hand on answered
+questions (rendered as "Answered: …" instead of "Open: …"), so an answer given before approval no longer makes the
+digest fail. Changing an existing artifact because of an answer remains a Refine or a human edit.

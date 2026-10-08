@@ -224,7 +224,9 @@ class QuestionDraft(_Model):
 class OpenQuestion(QuestionDraft):
     question_id: str  # "Q-001"
     status: Literal["open", "resolved"] = "open"
-    resolution: str | None = None
+    resolution: str | None = Field(default=None, max_length=_HARD_TEXT)
+    resolved_by: str | None = None  # the supervisor who answered (D-034)
+    resolved_at: AwareDatetime | None = None
     created_at: AwareDatetime
 
 

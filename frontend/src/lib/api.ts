@@ -31,6 +31,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   UNKNOWN_DECISION: "Unknown decision.",
   DECISION_OTHER_STAGE: "The decision belongs to another stage.",
   ALREADY_INVALIDATED: "The decision is already invalidated.",
+  QUESTION_RESOLVED: "This question has already been answered.",
+  ACTOR_REQUIRED: "Enter your supervisor name first.",
   ACCESS_REQUIRED: "Please enter the access code.",
   ACCESS_DENIED: "Wrong access code.",
   RUN_NOT_FOUND: "The run does not exist.",
@@ -169,6 +171,9 @@ export const api = {
     request<GateEvent>(`${run(id)}/gates/${stage}/reopen`, { json: { actor, reason } }),
   regenerateDigest: (id: string, stage: StageId) =>
     request<StageDigest>(`${run(id)}/gates/${stage}/regenerate-digest`, { method: "POST", llm: true }),
+
+  answerQuestion: (id: string, questionId: string, actor: string, resolution: string) =>
+    request<import("./types").OpenQuestion>(`${run(id)}/questions/${encodeURIComponent(questionId)}/answer`, { json: { actor, resolution } }),
 
   simulationStatus: (id: string) => request<SimulationStatus>(`${run(id)}/simulation/status`),
   runSimulation: (id: string, signal?: AbortSignal) =>

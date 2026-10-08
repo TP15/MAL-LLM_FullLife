@@ -18,6 +18,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DecisionChip } from "@/components/common/Chips";
+import { QuestionItem } from "@/components/common/QuestionItem";
 import { Banner, ProgressState, SectionTitle } from "@/components/common/Feedback";
 import { StageStatusChip } from "@/components/common/StatusChip";
 import { notifyError, useAction } from "@/hooks/useAction";
@@ -33,7 +34,8 @@ const TONE = { ok: "text-ok", fail: "text-error", warn: "text-warn", pending: "t
 
 /** Gate panel shared by all three gates (UI spec §7). */
 export function GatePanel({ lco, stage }: { lco: LCO; stage: StageId }) {
-  const { data: gate, refetch } = useQuery({ queryKey: ["gate", lco.run_id, stage, lco.gate_events.length, lco.artifacts.length, lco.digests.length], queryFn: () => api.gate(lco.run_id, stage) });
+  const openCount = lco.open_questions.filter((q) => q.status === "open").length;
+  const { data: gate, refetch } = useQuery({ queryKey: ["gate", lco.run_id, stage, lco.gate_events.length, lco.artifacts.length, lco.digests.length, openCount], queryFn: () => api.gate(lco.run_id, stage) });
   const { settings, update, ready, setOpen } = useSettings();
   const refreshRun = useRefreshRun(lco.run_id);
   const refresh = async () => {
@@ -77,14 +79,13 @@ export function GatePanel({ lco, stage }: { lco: LCO; stage: StageId }) {
           </ul>
         </div>
         {running && <ProgressState label={running} elapsed={elapsed} />}
-        {!actor && (
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <label htmlFor="gate-actor" className="text-muted-foreground">
-              Supervisor name (required, stored with the decision):
-            </label>
-            <Input id="gate-actor" className="glass-input h-8 w-56" value={settings.supervisor} onChange={(e) => update((s) => ({ ...s, supervisor: e.target.value }))} />
-          </div>
-        )}
+        {/* always rendered: hiding it once a name exists would unmount it after the first letter */}
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <label htmlFor="gate-actor" className="text-muted-foreground">
+            Supervisor name (required, stored with the decision):
+          </label>
+          <Input id="gate-actor" className="glass-input h-8 w-56" value={settings.supervisor} placeholder="e.g. A. Analyst" onChange={(e) => update((s) => ({ ...s, supervisor: e.target.value }))} />
+        </div>
         {gate.status !== "approved" && (
           <div className="space-y-1">
             <label htmlFor="gate-comment" className="text-sm text-muted-foreground">
@@ -114,6 +115,8 @@ export function GatePanel({ lco, stage }: { lco: LCO; stage: StageId }) {
         {failing.length > 0 && gate.status !== "approved" && <p className="text-xs text-error">Approve is disabled: {failing.map((c) => c.reason).join("; ")}.</p>}
       </div>
 
+      <GateQuestions lco={lco} stage={stage} />
+
       {gate.status === "approved" && (
         <DigestView lco={lco} stage={stage} canRegenerate={gate.can_regenerate_digest} onRegenerated={refresh} />
       )}
@@ -138,6 +141,26 @@ export function GatePanel({ lco, stage }: { lco: LCO; stage: StageId }) {
       <OverrideDialog lco={lco} stage={stage} open={overriding} onOpenChange={setOverriding} decisionIds={gate.active_decision_ids} stale={gate.stale_on_override_or_reopen} actor={actor} onDone={refresh} />
       <ReopenDialog lco={lco} stage={stage} open={reopening} onOpenChange={setReopening} stale={gate.stale_on_override_or_reopen} actor={actor} onDone={refresh} />
     </div>
+  );
+}
+
+/** Open questions for this or a later stage: answered here, they reach the target copilot (D-034). */
+function GateQuestions({ lco, stage }: { lco: LCO; stage: StageId }) {
+  const relevant = lco.open_questions.filter((q) => STAGE_NUMBER[q.target_stage] >= STAGE_NUMBER[stage]);
+  if (!relevant.length) return null;
+  return (
+    <section className="space-y-2">
+      <SectionTitle>Open questions</SectionTitle>
+      <p className="text-xs text-muted-foreground">
+        Questions are non-blocking. Answer them here (or in the LCO panel): the answer is stored in the LCO and given to the copilot of the target stage as context.
+        To change the current artifact because of an answer, use Refine in the copilot tab.
+      </p>
+      <ul className="space-y-2">
+        {relevant.map((q) => (
+          <QuestionItem key={q.question_id} runId={lco.run_id} question={q} />
+        ))}
+      </ul>
+    </section>
   );
 }
 

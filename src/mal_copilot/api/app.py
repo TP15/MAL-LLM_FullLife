@@ -145,6 +145,11 @@ class ReopenBody(BaseModel):
     reason: str
 
 
+class AnswerBody(BaseModel):
+    actor: str
+    resolution: str
+
+
 _STATUS = {
     InvalidTransition: 409,
     RunNotFound: 404,
@@ -512,6 +517,16 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
     @app.post("/v1/runs/{run_id}/gates/{stage}/reopen")
     def gate_reopen(run_id: str, stage: StageId, body: ReopenBody, c: Copilots = C) -> dict[str, Any]:
         return protocol.reopen(c.repo, run_id, stage, body.actor, body.reason).model_dump(mode="json")
+
+    # ---- open questions ----------------------------------------------------------------------
+
+    @app.post("/v1/runs/{run_id}/questions/{question_id}/answer")
+    def answer_question(run_id: str, question_id: str, body: AnswerBody, c: Copilots = C) -> dict[str, Any]:
+        """The supervisor answers an open question (D-034); no LLM call, no stage transition."""
+        if not body.actor.strip():
+            raise InvalidTransition("ACTOR_REQUIRED", "a supervisor name is required")
+        question = c.repo.resolve_open_question(run_id, question_id, body.resolution, body.actor.strip())
+        return question.model_dump(mode="json")
 
     # ---- legacy MAL-LLM contract -------------------------------------------------------------
 

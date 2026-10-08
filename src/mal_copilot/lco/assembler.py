@@ -6,7 +6,8 @@ is organised in tiers:
 * **Tier 0** - the validated primary artifacts of all approved upstream stages, verbatim (the
   ground truth a copilot may reference).
 * **Tier 1** - curated LCO content: the user intent, stage digests, active design decisions, open
-  questions addressed to the target stage and the glossary.
+  questions addressed to the target stage, the supervisor's answers to such questions (D-034) and
+  the glossary.
 * **Task** (tier 9) - the concrete instruction of the current call.
 
 Sections appear in a fixed, stable-first order so that prompt prefixes are cache friendly. The
@@ -21,7 +22,7 @@ from pydantic import BaseModel
 
 from mal_copilot.lco.adapters import PRIMARY_KIND, get_adapter
 from mal_copilot.lco.ids import matches_any
-from mal_copilot.lco.models import DesignDecision, LifecycleContext, StageId
+from mal_copilot.lco.models import DesignDecision, LifecycleContext, OpenQuestion, StageId
 from mal_copilot.storage.base import BlobStore
 
 
@@ -54,6 +55,11 @@ def format_decision(d: DesignDecision) -> str:
     if d.affected_elements:
         text += " {elements: " + ", ".join(d.affected_elements) + "}"
     return text
+
+
+def format_answer(q: OpenQuestion) -> str:
+    """``Q-002 question? — answer: the supervisor's text``."""
+    return f"{q.question_id} {q.text} — answer: {q.resolution}"
 
 
 def assemble(
@@ -97,7 +103,7 @@ def assemble(
     add("user_intent", 1, intent)
 
     # Tier 1 - digests of the upstream stages.
-    question_text = {q.question_id: q.text for q in lco.open_questions}
+    by_id = {q.question_id: q for q in lco.open_questions}
     key_ids: list[str] = []
     for stage in upstream:
         digest = lco.current_digest(stage)
@@ -105,11 +111,13 @@ def assemble(
             continue
         key_ids += digest.key_decision_ids
         content = digest.intent_summary
-        open_refs = [
-            f"{question_text[q]} ({q})" for q in sorted(digest.open_question_ids) if q in question_text
-        ]
+        referenced = [by_id[q] for q in sorted(digest.open_question_ids) if q in by_id]
+        open_refs = [f"{q.text} ({q.question_id})" for q in referenced if q.status == "open"]
+        answered_refs = [format_answer(q) for q in referenced if q.status == "resolved"]
         if open_refs:
             content += " Open: " + " ".join(open_refs)
+        if answered_refs:
+            content += " Answered: " + " ".join(answered_refs)
         add(f"digest:{stage.value}", 1, content)
 
     # Tier 1 - active decisions (key decisions first, then by ID).
@@ -127,6 +135,13 @@ def assemble(
         key=lambda q: q.question_id,
     )
     add("open_questions", 1, "\n".join(f"{q.question_id} {q.text}" for q in questions))
+
+    # Tier 1 - the supervisor's answers to questions addressed to this stage (D-034).
+    answered = sorted(
+        (q for q in lco.open_questions if q.status == "resolved" and q.target_stage == target_stage),
+        key=lambda q: q.question_id,
+    )
+    add("answered_questions", 1, "\n".join(format_answer(q) for q in answered))
 
     # Tier 1 - glossary of upstream stages.
     entries = [g for s in upstream for g in lco.glossary_for(s)]

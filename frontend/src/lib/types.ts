@@ -76,6 +76,8 @@ export interface OpenQuestion {
   text: string;
   status: "open" | "resolved";
   resolution: string | null;
+  resolved_by?: string | null;
+  resolved_at?: string | null;
   created_at: string;
 }
 

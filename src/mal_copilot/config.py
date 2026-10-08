@@ -46,6 +46,7 @@ class Caps(BaseSettings):
     glossary_def: int = 160
     intent_summary: int = 800
     comment: int = 1000
+    resolution: int = 1000
 
 
 class Settings(BaseSettings):

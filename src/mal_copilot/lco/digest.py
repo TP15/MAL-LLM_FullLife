@@ -59,11 +59,13 @@ class DigestWriter:
         decisions = (
             "\n".join(f"{d.decision_id}: {d.summary}" for d in lco.active_decisions([stage])) or "(none)"
         )
+        # Answered questions are handed on with the supervisor's answer (D-034).
         questions = (
             "\n".join(
                 f"{q.question_id}: {q.text}"
+                + (f" (answered: {q.resolution})" if q.status == "resolved" else "")
                 for q in lco.open_questions
-                if q.raised_in_stage == stage and q.status == "open"
+                if q.raised_in_stage == stage
             )
             or "(none)"
         )
@@ -91,8 +93,6 @@ class DigestWriter:
         for question_id in draft.open_question_ids:
             if question_id not in questions:
                 found.append(_diag("DIGEST_UNKNOWN_QUESTION", f"{question_id} does not exist"))
-            elif questions[question_id].status != "open":
-                found.append(_diag("DIGEST_QUESTION_RESOLVED", f"{question_id} is resolved"))
         glossary = {g.element for g in lco.glossary_for(stage)}
         for element in draft.glossary_elements:
             if element not in glossary:

@@ -246,7 +246,7 @@ reachable from the entry points") shown before the gate.
 |---|---|---|
 | **Overview** | run id, schema version, created, stage statuses, user intent (verbatim, read-only, with "immutable" badge), attachments | export LCO JSON (with/without blobs) |
 | **Decisions** | table: id · stage · summary · status · origin · affected elements · created; detail drawer: rationale, assumptions, alternatives considered, source artifact, invalidating gate event | filter by stage / status / origin / element; search; invalidated rows struck through but visible |
-| **Open questions** | id · raised in · target stage · text · status · resolution | filter open / resolved |
+| **Open questions** | id · raised in · target stage · text · status · resolution | filter open / resolved; **Answer** an open question (D-034, also in the gate panel) |
 | **Glossary** | element · kind · definition, grouped by stage | search; click element → highlight everywhere |
 | **Artifacts** | per stage and kind: version tree (`supersedes`), created by, provider/model, sha256, validation status | open, download, diff two versions |
 | **Digests** | per stage: current digest + previous ones | compare digest vs. decisions it references |
