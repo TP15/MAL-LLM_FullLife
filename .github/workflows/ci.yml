@@ -46,5 +46,8 @@ jobs:
           (cd .. && uv sync --all-extras && \
             MALC_LLM_PROVIDER=fake MALC_FAKE_FIXTURES_DIR=cases/demo/fixtures MALC_STORAGE_BACKEND=memory \
             MALC_FRONTEND_DIST=frontend/dist uv run uvicorn mal_copilot.api.app:app --port 8000 &)
-          for i in $(seq 1 60); do curl -sf localhost:8000/health && break; sleep 1; done
-          npx playwright test
+          (cd .. && MALC_ACCESS_TOKEN=ci-access-code MALC_LLM_PROVIDER=fake MALC_STORAGE_BACKEND=memory \
+            MALC_FRONTEND_DIST=frontend/dist uv run uvicorn mal_copilot.api.app:app --port 8001 &)
+          for i in $(seq 1 60); do curl -sf localhost:8000/health && curl -sf localhost:8001/health && break; sleep 1; done
+          npx playwright test e2e/demo.spec.ts
+          E2E_BASE_URL=http://localhost:8001 E2E_ACCESS_TOKEN=ci-access-code npx playwright test e2e/access.spec.ts

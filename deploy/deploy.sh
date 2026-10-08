@@ -2,13 +2,15 @@
 # Build the image (API + web UI) with Cloud Build and deploy it to Cloud Run (docs/deployment_gcp.md).
 #
 # Usage:
-#   PROJECT_ID=my-project ./deploy/deploy.sh                                   # IAP, Gemini on Vertex AI
-#   PROJECT_ID=my-project USERS=user:ann@example.org,group:team@example.org ./deploy/deploy.sh
+#   PROJECT_ID=my-project ./deploy/deploy.sh                                   # access code, Gemini on Vertex AI
+#   PROJECT_ID=my-project ACCESS=iap USERS=user:ann@example.org ./deploy/deploy.sh   # IAP (needs an organization)
 #   PROJECT_ID=my-project PROVIDER=anthropic ./deploy/deploy.sh                # server key from Secret Manager
 #   PROJECT_ID=my-project DEMO=true ./deploy/deploy.sh                         # offline demo LLM, no API costs
 #
 # ACCESS decides who can open the service:
-#   iap      (default) Identity-Aware Proxy: browser login with a Google account; only USERS get access
+#   token    (default) reachable by URL, but every API call needs the access code from Secret Manager
+#            (mal-copilot-access-token, created by setup_gcp.sh) - works with a private Google account
+#   iap      Identity-Aware Proxy: browser login with a Google account of your organization; only USERS
 #   private  IAM only: callers send an identity token (CLI/curl; not usable from a browser)
 #   public   anyone with the URL - not recommended: every visitor can use the server's model
 #            credentials and read all runs
@@ -21,7 +23,7 @@ BUCKET="${BUCKET:-${PROJECT_ID}-mal-copilot}"
 PROVIDER="${PROVIDER:-gemini}"                 # default provider: gemini | anthropic | openai
 VERTEX_LOCATION="${VERTEX_LOCATION:-global}"
 WITH_RAG="${WITH_RAG:-false}"                  # true: CAPEC retrieval as in MAL-LLM (larger image)
-ACCESS="${ACCESS:-iap}"                        # iap | private | public
+ACCESS="${ACCESS:-token}"                      # token | iap | private | public
 USERS="${USERS:-}"                             # IAP principals, e.g. user:ann@example.org,group:x@example.org
 DEMO="${DEMO:-false}"                          # true: offline fake LLM with the demo case's answers
 TAG="${TAG:-$(git rev-parse --short HEAD)}"
@@ -48,11 +50,14 @@ else
 fi
 
 case "$ACCESS" in
+  token)   AUTH_FLAGS=(--allow-unauthenticated);           DEPLOY=(gcloud run deploy)
+           SECRETS="${SECRETS:+${SECRETS},}MALC_ACCESS_TOKEN=mal-copilot-access-token:latest"
+           SECRETS="--set-secrets=${SECRETS#--set-secrets=}" ;;
   iap)     AUTH_FLAGS=(--no-allow-unauthenticated --iap); DEPLOY=(gcloud beta run deploy) ;;
   private) AUTH_FLAGS=(--no-allow-unauthenticated);        DEPLOY=(gcloud run deploy) ;;
   public)  AUTH_FLAGS=(--allow-unauthenticated);           DEPLOY=(gcloud run deploy)
            echo "WARNING: ACCESS=public exposes the service and all runs to anyone with the URL." >&2 ;;
-  *) echo "ACCESS must be iap, private or public" >&2; exit 2 ;;
+  *) echo "ACCESS must be token, iap, private or public" >&2; exit 2 ;;
 esac
 
 # max-instances=1: run documents are additionally protected by GCS generation preconditions, but a
@@ -80,6 +85,9 @@ if [ "$ACCESS" = "iap" ]; then
   done
   echo "Deployed. Open ${URL} in a browser and sign in with a Google account that has access."
   [ -n "$USERS" ] || echo "No USERS given: grant access with USERS=user:<email> ./deploy/deploy.sh or in the console (Security > IAP)."
+elif [ "$ACCESS" = "token" ]; then
+  echo "Deployed. Open ${URL} and sign in with the access code:"
+  echo "  gcloud secrets versions access latest --secret=mal-copilot-access-token --project ${PROJECT_ID}"
 elif [ "$ACCESS" = "private" ]; then
   echo "Deployed. Call it with an identity token:"
   echo "  curl -H \"Authorization: Bearer \$(gcloud auth print-identity-token)\" ${URL}/health"

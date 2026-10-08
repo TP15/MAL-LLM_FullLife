@@ -31,6 +31,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   UNKNOWN_DECISION: "Unknown decision.",
   DECISION_OTHER_STAGE: "The decision belongs to another stage.",
   ALREADY_INVALIDATED: "The decision is already invalidated.",
+  ACCESS_REQUIRED: "Please enter the access code.",
+  ACCESS_DENIED: "Wrong access code.",
   RUN_NOT_FOUND: "The run does not exist.",
   LLM_SELECTION_REJECTED: "The selected provider or model is not allowed on this server.",
   LLM_TRANSPORT: "The LLM provider could not be reached. Try again later.",
@@ -66,6 +68,8 @@ export async function toApiError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, body.code ?? `HTTP_${response.status}`, message, body.details ?? null);
 }
 
+export const ACCESS_REQUIRED_EVENT = "malc-access-required";
+
 let headerSource: () => Record<string, string> = () => ({});
 
 /** The settings provider registers how the LLM headers are built (keeps keys out of call sites). */
@@ -98,7 +102,12 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     body,
     signal: options.signal,
   });
-  if (!response.ok) throw await toApiError(response);
+  if (!response.ok) {
+    const error = await toApiError(response);
+    // a public deployment protected by an access code (D-033): show the sign-in screen
+    if (error.code === "ACCESS_REQUIRED") window.dispatchEvent(new Event(ACCESS_REQUIRED_EVENT));
+    throw error;
+  }
   if (options.raw) return response as unknown as T;
   const type = response.headers.get("content-type") ?? "";
   return (type.includes("application/json") ? response.json() : response.text()) as Promise<T>;
@@ -107,6 +116,9 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 const run = (id: string) => `/v1/runs/${encodeURIComponent(id)}`;
 
 export const api = {
+  session: () => request<{ required: boolean; authenticated: boolean }>("/v1/session"),
+  login: (token: string) => request<{ required: boolean; authenticated: boolean }>("/v1/session", { json: { token } }),
+  logout: () => request<{ required: boolean; authenticated: boolean }>("/v1/session", { method: "DELETE" }),
   models: () => request<ModelCatalogue>("/v1/llm/models"),
   checkKey: (headers: Record<string, string>) =>
     request<{ ok: boolean; provider: string; model: string; message: string }>("/v1/llm/check", { method: "POST", headers }),

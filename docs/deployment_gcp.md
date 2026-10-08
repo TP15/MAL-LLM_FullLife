@@ -3,13 +3,13 @@
 The deployment is deliberately simple (ADR D-015, D-030): **one Cloud Run service** that serves the
 API *and* the web UI, **one Cloud Storage bucket**, **Secret Manager** for third-party API keys and a
 **service account** for Vertex AI. There is no database: each run is one versioned JSON document in
-the bucket, next to its content-addressed artifacts. Browser access is protected by
-**Identity-Aware Proxy (IAP)**: users sign in with their Google account.
+the bucket, next to its content-addressed artifacts. Access is protected by an **access code**
+(stored in Secret Manager, ADR D-033) - this works with a private Google account. Projects inside a
+Google Cloud organization can use **Identity-Aware Proxy (IAP)** instead (D-032).
 
 ```mermaid
 flowchart LR
-    U[Browser: web UI] -->|HTTPS, Google sign-in| IAP[Identity-Aware Proxy]
-    IAP --> CR
+    U[Browser: web UI] -->|HTTPS + access code<br/>or IAP sign-in| CR
     CLI[CLI / curl] -->|IAM identity token| CR[Cloud Run<br/>mal-copilot-api<br/>API + web UI]
     CR -->|service account| VA[Vertex AI<br/>Gemini · Claude on Vertex]
     CR -->|API key from Secret Manager| EXT[Anthropic API / OpenAI API]
@@ -17,7 +17,51 @@ flowchart LR
     SM[Secret Manager] -.-> CR
 ```
 
-## 1. One-time setup
+## 0. Quickest path: Cloud Run console, deploy from GitHub
+
+No command line is needed. Cloud Build builds the [Dockerfile](../Dockerfile) on every push to the
+chosen branch and redeploys the service.
+
+**Once, before the first deployment**
+
+1. **Bucket.** Cloud Storage → *Create bucket*: a name such as `<project>-mal-copilot`, location
+   type *Region*, `europe-west1`, uniform access control. Everything the tool stores lives here.
+2. **Access code.** Secret Manager → *Create secret*: name `mal-copilot-access-token`, value a long
+   random string (e.g. from `openssl rand -base64 24` in Cloud Shell). Keep it in your password
+   manager - it is what you type into the sign-in screen.
+
+**Create the service** (Cloud Run → *Connect repository*)
+
+3. *Continuously deploy from a repository* → *Set up with Cloud Build*: provider GitHub, authorise
+   and install the Cloud Build GitHub app for `TP15/MAL-LLM_FullLife`, select the repository.
+   Branch `^main$`, build type **Dockerfile**, source location `/Dockerfile`.
+4. Service name `mal-copilot`, region `europe-west1`.
+5. Authentication: **allow public access** (unauthenticated invocations). The access code protects
+   the API; only the static UI files and `/health` are reachable without it.
+6. Billing *request-based*, minimum instances `0`, **maximum instances `1`**.
+7. Container (*Edit container*):
+   * port `8080`, **memory 2 GiB, CPU 2**, **request timeout 3600** seconds;
+   * *Variables*: `MALC_GCS_BUCKET` = your bucket name, `MALC_GEMINI_USE_VERTEX` = `false`
+     (every user brings an own key in the UI; without it, calls without key would go to Vertex AI
+     and be billed to the project);
+   * *Secrets*: reference `mal-copilot-access-token` (version *latest*) as environment variable
+     **`MALC_ACCESS_TOKEN`**; accept the offer to grant the service account access to the secret.
+8. *Create*. The first build takes about 5–10 minutes.
+9. **Bucket permission.** The service runs as the Compute Engine default service account
+   (`<project-number>-compute@developer.gserviceaccount.com`, shown on the service's *Security*
+   tab). In Cloud Storage → bucket → *Permissions* → *Grant access*, give it **Storage Object Admin**.
+
+**Use it**
+
+10. Open the service URL, enter the access code, open the settings (gear icon), enter your Gemini,
+    OpenAI or Anthropic key, choose the models, and start a *New run*. Keys stay in your browser
+    (ADR D-029).
+11. Every push to `main` builds and deploys a new revision automatically.
+
+The previous MAL-LLM services (e.g. `mal-llm-backend`) are not affected; they can keep running or
+be deleted once the new service is in use.
+
+## 1. One-time setup (command line)
 
 Prerequisites: a Google Cloud project with billing, `gcloud` installed and logged in.
 
@@ -41,8 +85,12 @@ Recommended: set a billing budget with alerts for the project.
 ## 2. Build and deploy
 
 ```bash
-# web UI + API behind IAP; Gemini on Vertex AI as server-side default; two people get access
-PROJECT_ID=<project> USERS=user:ann@example.org,user:bob@example.org ./deploy/deploy.sh
+# web UI + API protected by the access code from Secret Manager (created by setup_gcp.sh)
+PROJECT_ID=<project> ./deploy/deploy.sh
+gcloud secrets versions access latest --secret=mal-copilot-access-token   # the code to sign in
+
+# projects in a Google Cloud organization: Google sign-in through IAP instead
+PROJECT_ID=<project> ACCESS=iap USERS=user:ann@example.org,user:bob@example.org ./deploy/deploy.sh
 
 PROJECT_ID=<project> PROVIDER=anthropic ./deploy/deploy.sh   # server default: Claude (key from Secret Manager)
 PROJECT_ID=<project> PROVIDER=openai    ./deploy/deploy.sh   # server default: OpenAI
@@ -59,7 +107,10 @@ and deploys it with:
 * `--max-instances 1` (the in-process run lock is then authoritative; concurrent writers from other
   instances would additionally be stopped by the bucket's generation preconditions),
 * `--timeout 3600` (a stage call may contain several LLM calls and repairs),
-* `--no-allow-unauthenticated --iap` (default `ACCESS=iap`): IAP signs users in with their Google
+* `ACCESS=token` (default): `--allow-unauthenticated` plus the secret `mal-copilot-access-token`
+  as `MALC_ACCESS_TOKEN`. The UI asks for the code once and keeps an HttpOnly session cookie for 30
+  days; scripts send `X-Access-Token: <code>` (D-033).
+* `ACCESS=iap`: `--no-allow-unauthenticated --iap`; IAP signs users in with their Google
   account; the script grants the IAP service agent `roles/run.invoker` and every principal in `USERS`
   the role `roles/iap.httpsResourceAccessor` (more people: rerun with `USERS=...`, or Security → IAP
   in the console). By default IAP admits identities of the project's organization; for users outside
@@ -67,11 +118,13 @@ and deploys it with:
   [IAP for Cloud Run documentation](https://cloud.google.com/run/docs/securing/identity-aware-proxy-cloud-run).
 * `MALC_CORS_ORIGINS=[]`: UI and API share one origin, so no cross-origin requests are allowed.
 
-Open the service URL in the browser. Verify the API from the command line (with `ACCESS=private`):
+Open the service URL in the browser. Verify the API from the command line:
 
 ```bash
 URL=$(gcloud run services describe mal-copilot-api --region europe-west1 --format 'value(status.url)')
-curl -H "Authorization: Bearer $(gcloud auth print-identity-token)" "$URL/health"
+CODE=$(gcloud secrets versions access latest --secret=mal-copilot-access-token)
+curl -H "X-Access-Token: $CODE" "$URL/v1/runs"                                  # ACCESS=token
+curl -H "Authorization: Bearer $(gcloud auth print-identity-token)" "$URL/health" # ACCESS=private
 ```
 
 ### Which LLM is used, and whose key?

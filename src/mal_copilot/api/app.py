@@ -3,6 +3,7 @@
 Endpoints (synchronous, D-012; handlers stay thin so they can move behind a queue later)::
 
     GET  /health
+    GET|POST|DELETE /v1/session                    access-code session of a public deployment (D-033)
     GET  /v1/llm/models                            selectable providers and models (UI settings)
     POST /v1/llm/check                             test the key/model given in the X-LLM-* headers
     POST /v1/runs                                  create a run (user intent + files, optional name)
@@ -56,6 +57,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from mal_copilot import __version__
 from mal_copilot.analysis.report import AnalysisOptions, analyse_files
+from mal_copilot.api import access
 from mal_copilot.api.llm_access import (
     LLMSelection,
     LLMSelectionRejected,
@@ -166,6 +168,9 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    # Access code of a public deployment (D-033); a no-op unless MALC_ACCESS_TOKEN is set.
+    access.install(app, get_settings().access_token)
 
     # ---- errors: {code, message, details}; the request's API key never appears -------------
 

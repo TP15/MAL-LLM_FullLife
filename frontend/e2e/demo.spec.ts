@@ -21,7 +21,7 @@ async function approveGate(page: Page, gate: number) {
 }
 
 test("supervisor completes the demo case from intent to report (UI spec §13)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/health"); // same origin, but without the app (which would overwrite the settings)
   await page.evaluate(() => localStorage.setItem("mal-copilot-settings", JSON.stringify({ supervisor: "E2E Supervisor", rememberKeys: true })));
 
   // runs list -> new run
@@ -106,7 +106,7 @@ test("supervisor completes the demo case from intent to report (UI spec §13)", 
 });
 
 test("LLM actions are disabled until a key is configured (UI spec §5, §11)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/health");
   await page.evaluate(() => localStorage.setItem("mal-copilot-settings", JSON.stringify({ activeProvider: "openai", rememberKeys: false })));
   await page.goto("/");
   await page.getByRole("button", { name: "New run" }).click();

@@ -118,6 +118,9 @@ class Settings(BaseSettings):
     llm_allowed_models: dict[str, list[str]] = Field(default_factory=dict)
     #: Directory with the built web UI (``frontend/dist``); served at ``/`` when set.
     frontend_dist: str | None = None
+    #: Access code for a publicly reachable deployment (D-033); unset = no check. Use a long random
+    #: value from Secret Manager, e.g. ``openssl rand -base64 24``.
+    access_token: SecretStr | None = None
 
     caps: Caps = Field(default_factory=Caps)
 

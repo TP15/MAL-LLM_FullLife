@@ -41,4 +41,13 @@ for secret in anthropic-api-key openai-api-key; do
     --role=roles/secretmanager.secretAccessor >/dev/null
 done
 echo "Add secret values with:  printf '%s' \"\$KEY\" | gcloud secrets versions add anthropic-api-key --data-file=-"
+
+echo "== 6. Access code of the public deployment (D-033): random, stored only in Secret Manager"
+if ! gcloud secrets describe mal-copilot-access-token >/dev/null 2>&1; then
+  gcloud secrets create mal-copilot-access-token --replication-policy=automatic
+  openssl rand -base64 24 | tr -d '\n' | gcloud secrets versions add mal-copilot-access-token --data-file=-
+fi
+gcloud secrets add-iam-policy-binding mal-copilot-access-token --member="serviceAccount:$SA" \
+  --role=roles/secretmanager.secretAccessor >/dev/null
+echo "Show the access code with:  gcloud secrets versions access latest --secret=mal-copilot-access-token"
 echo "Done. Bucket: gs://$BUCKET  Service account: $SA"

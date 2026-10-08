@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Eye, EyeOff, KeyRound, Loader2, ShieldAlert, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -130,6 +131,7 @@ export function SettingsDialog() {
                 </Button>
               </div>
             </div>
+            <SignOut />
             <div className="space-y-1">
               <Label htmlFor="supervisor">Supervisor name (recorded with every gate decision)</Label>
               <Input id="supervisor" value={settings.supervisor} onChange={(e) => update((s) => ({ ...s, supervisor: e.target.value }))} placeholder="e.g. A. Analyst" className="glass-input" />
@@ -157,6 +159,28 @@ function ModelSelect({ label, models, value, onChange }: { label: string; models
           ))}
         </SelectContent>
       </Select>
+    </div>
+  );
+}
+
+/** Sign out of a deployment protected by an access code (D-033). */
+function SignOut() {
+  const client = useQueryClient();
+  const { data } = useQuery({ queryKey: ["session"], queryFn: api.session, staleTime: Infinity });
+  if (!data?.required) return null;
+  return (
+    <div className="flex items-center justify-between rounded-lg border border-border p-3 text-sm">
+      <span className="text-muted-foreground">Signed in with the deployment's access code.</span>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={async () => {
+          await api.logout();
+          await client.invalidateQueries({ queryKey: ["session"] });
+        }}
+      >
+        Sign out
+      </Button>
     </div>
   );
 }

@@ -194,8 +194,9 @@ MALC_LLM_PROVIDER=fake MALC_FAKE_FIXTURES_DIR=cases/demo/fixtures MALC_FRONTEND_
   uv run uvicorn mal_copilot.api.app:app --port 8000      # open http://localhost:8000
 ```
 
-On Google Cloud the same container serves UI and API behind Identity-Aware Proxy
-(see [docs/deployment_gcp.md](docs/deployment_gcp.md)).
+On Google Cloud the same container serves UI and API, protected by an access code; it can also be
+deployed from the Cloud Run console by connecting this GitHub repository
+(see [docs/deployment_gcp.md](docs/deployment_gcp.md) §0).
 
 ### HTTP API
 
@@ -222,6 +223,7 @@ All settings are environment variables with the prefix `MALC_` (see
 | `MALC_RECORD_FIXTURES_DIR` | – | record real model answers for offline replay |
 | `MALC_CAP_*` | see config | configurable length caps of LCO text fields |
 | `MALC_FRONTEND_DIST` | – (image: `/app/ui`) | built web UI served at `/` |
+| `MALC_ACCESS_TOKEN` | – | access code of a public deployment (from Secret Manager) |
 | `MALC_CLIENT_LLM_SELECTION` / `MALC_LLM_ALLOWED_MODELS` | `true` / defaults | per-request model and key selection from the UI, allow-list |
 | `MALC_ANALYSIS_MAX_CUT_SIZE` | `2` | largest defense combination searched by the toolbox analysis |
 | `MALC_ANALYSIS_MAX_PATH_HOPS` / `MALC_ANALYSIS_MAX_PATHS` | `8` / `20` | bounds of the path search |
@@ -233,8 +235,8 @@ documents and artifacts), Secret Manager for the Claude/OpenAI API keys, and a s
 Vertex AI (Gemini). No database is required. See [docs/deployment_gcp.md](docs/deployment_gcp.md):
 
 ```bash
-PROJECT_ID=<project> ./deploy/setup_gcp.sh                                  # once
-PROJECT_ID=<project> USERS=user:<you>@<domain> ./deploy/deploy.sh           # build + deploy (UI behind IAP)
+PROJECT_ID=<project> ./deploy/setup_gcp.sh      # once (bucket, secrets incl. the access code)
+PROJECT_ID=<project> ./deploy/deploy.sh         # build + deploy UI and API, protected by the access code
 ```
 
 ## 7. Reproducibility and evaluation

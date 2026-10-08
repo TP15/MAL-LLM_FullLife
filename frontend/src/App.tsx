@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Toaster } from "sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SettingsProvider } from "@/hooks/useSettings";
+import { AccessGate } from "@/components/layout/AccessGate";
 import RunsPage from "@/pages/RunsPage";
 import WorkspacePage from "@/pages/WorkspacePage";
 import LcoPage from "@/pages/LcoPage";
@@ -22,6 +23,7 @@ const queryClient = new QueryClient({
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
+      <AccessGate>
       <SettingsProvider>
         <TooltipProvider delayDuration={200}>
           <Toaster theme="dark" richColors closeButton position="bottom-right" />
@@ -37,6 +39,7 @@ export default function App() {
           </BrowserRouter>
         </TooltipProvider>
       </SettingsProvider>
+      </AccessGate>
     </QueryClientProvider>
   );
 }
