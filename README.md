@@ -98,6 +98,7 @@ src/mal_copilot/
   api/app.py             FastAPI application (Cloud Run)
   cli.py                 command-line interface (`mal-copilot`)
   pipeline.py            wiring of all services; end-to-end case-study driver
+frontend/                web UI (React, Vite, TypeScript): stages, gates, LCO viewer, results; served by the API
 cases/demo/              demo case study: inputs, recorded LLM answers (fixtures), expected outputs
 eval/                    evaluation scripts for the paper (stage-1 regression, provider comparison)
 MAL-LLM Backend/         original MAL-LLM backend (ER 2025): main.py, reference compiler malc 0.2.0, CAPEC index
@@ -179,6 +180,23 @@ uv run mal-copilot toolbox paths    $E/language.mal $E/instance_model.json offic
 uv run mal-copilot toolbox run <run_id>                       # current instance model of a run
 ```
 
+### Web UI
+
+The web UI ([frontend/](frontend/README.md), spec [docs/plan/UI_spec.md](docs/plan/UI_spec.md)) lets a
+supervisor walk a run through all three stages, decide at each gate (approve, override, reopen) and
+inspect the results and the Lifecycle Context Object (decisions, questions, glossary, artifacts with
+versions and diffs, digests, gate log, token ledger, next-context preview). Provider, models and API keys
+(Gemini, OpenAI, Anthropic) are chosen in the settings; keys stay in the browser (ADR D-029).
+
+```bash
+cd frontend && npm install && npm run build && cd ..
+MALC_LLM_PROVIDER=fake MALC_FAKE_FIXTURES_DIR=cases/demo/fixtures MALC_FRONTEND_DIST=frontend/dist \
+  uv run uvicorn mal_copilot.api.app:app --port 8000      # open http://localhost:8000
+```
+
+On Google Cloud the same container serves UI and API behind Identity-Aware Proxy
+(see [docs/deployment_gcp.md](docs/deployment_gcp.md)).
+
 ### HTTP API
 
 `uv run uvicorn mal_copilot.api.app:app --reload` starts the API locally (OpenAPI UI at `/docs`).
@@ -203,6 +221,8 @@ All settings are environment variables with the prefix `MALC_` (see
 | `MALC_RAG_INDEX_PATH` | – (image: `/app/faiss_index`) | FAISS index of a knowledge base; the original CAPEC index is supported as-is |
 | `MALC_RECORD_FIXTURES_DIR` | – | record real model answers for offline replay |
 | `MALC_CAP_*` | see config | configurable length caps of LCO text fields |
+| `MALC_FRONTEND_DIST` | – (image: `/app/ui`) | built web UI served at `/` |
+| `MALC_CLIENT_LLM_SELECTION` / `MALC_LLM_ALLOWED_MODELS` | `true` / defaults | per-request model and key selection from the UI, allow-list |
 | `MALC_ANALYSIS_MAX_CUT_SIZE` | `2` | largest defense combination searched by the toolbox analysis |
 | `MALC_ANALYSIS_MAX_PATH_HOPS` / `MALC_ANALYSIS_MAX_PATHS` | `8` / `20` | bounds of the path search |
 
@@ -213,8 +233,8 @@ documents and artifacts), Secret Manager for the Claude/OpenAI API keys, and a s
 Vertex AI (Gemini). No database is required. See [docs/deployment_gcp.md](docs/deployment_gcp.md):
 
 ```bash
-PROJECT_ID=<project> ./deploy/setup_gcp.sh                     # once
-PROJECT_ID=<project> PROVIDER=gemini ./deploy/deploy.sh        # build + deploy
+PROJECT_ID=<project> ./deploy/setup_gcp.sh                                  # once
+PROJECT_ID=<project> USERS=user:<you>@<domain> ./deploy/deploy.sh           # build + deploy (UI behind IAP)
 ```
 
 ## 7. Reproducibility and evaluation

@@ -1,8 +1,24 @@
-# MAL Copilot API - container image for Google Cloud Run.
+# MAL Copilot - one container image for Google Cloud Run: API + web UI (ADR D-030).
 # Build:  docker build -t mal-copilot .                       (without retrieval, small image)
 #         docker build --build-arg WITH_RAG=true -t mal-copilot .   (+ CAPEC retrieval as in MAL-LLM)
-# Run:    docker run -p 8080:8080 -e MALC_LLM_PROVIDER=fake -e MALC_STORAGE_BACKEND=local mal-copilot
-FROM python:3.12-slim
+# Run:    docker run -p 8080:8080 -e MALC_STORAGE_BACKEND=local \
+#           -e MALC_LLM_PROVIDER=fake -e MALC_FAKE_FIXTURES_DIR=/app/demo-fixtures mal-copilot
+#         then open http://localhost:8080 (offline demo; real providers need a key in the UI settings)
+
+# Base images from Google's Docker Hub mirror (no anonymous pull limits in Cloud Build).
+ARG NODE_IMAGE=mirror.gcr.io/library/node:22-alpine
+ARG PYTHON_IMAGE=mirror.gcr.io/library/python:3.12-slim
+
+# ---- stage 1: build the web UI (frontend/) -------------------------------------------------------
+FROM ${NODE_IMAGE} AS ui
+WORKDIR /ui
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+RUN npm run build
+
+# ---- stage 2: API ---------------------------------------------------------------------------------
+FROM ${PYTHON_IMAGE}
 
 ARG WITH_RAG=false
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -31,11 +47,17 @@ COPY ["MAL-LLM Backend/deployment_folder/malc", "/app/malc"]
 COPY ["MAL-LLM Backend/deployment_folder/faiss_index", "/app/faiss_index"]
 RUN chmod +x /app/malc
 
+# Built web UI, served by the API at / (MALC_FRONTEND_DIST), and the recorded answers of the demo
+# case for the offline "fake" provider.
+COPY --from=ui /ui/dist /app/ui
+COPY cases/demo/fixtures /app/demo-fixtures
+
 ENV PATH="/app/.venv/bin:$PATH" \
     MALC_ENV=gcp \
     MALC_STORAGE_BACKEND=gcs \
     MALC_MALC_PATH=/app/malc \
     MALC_RAG_INDEX_PATH=/app/faiss_index \
+    MALC_FRONTEND_DIST=/app/ui \
     SENTENCE_TRANSFORMERS_HOME=/app/model_cache
 
 # Bake the embedding model into the image (avoids HuggingFace rate limits on cold starts).

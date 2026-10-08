@@ -14,7 +14,7 @@ gcloud config set project "$PROJECT_ID"
 
 echo "== 1. Enable APIs"
 gcloud services enable run.googleapis.com storage.googleapis.com secretmanager.googleapis.com \
-  artifactregistry.googleapis.com cloudbuild.googleapis.com aiplatform.googleapis.com
+  artifactregistry.googleapis.com cloudbuild.googleapis.com aiplatform.googleapis.com iap.googleapis.com
 
 echo "== 2. Service account for the Cloud Run service (no key files)"
 gcloud iam service-accounts describe "$SA" >/dev/null 2>&1 || \

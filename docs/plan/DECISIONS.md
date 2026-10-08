@@ -195,3 +195,9 @@ back to `index.html`; API paths (`/v1`, `/health`, `/generate-mal`, `/docs`) are
 `LifecycleContext.name` (optional, set at creation) is a display name for the runs list. It is metadata only and
 never part of an assembled context; the immutable user intent stays the only description of the task.
 `RunSummary` additionally reports total tokens and the time of the last activity.
+
+### D-032 Browser access through Identity-Aware Proxy — PROPOSED
+The Cloud Run service (API + web UI) is deployed with `--no-allow-unauthenticated --iap`: users sign in with their
+Google account and need `roles/iap.httpsResourceAccessor`; the IAP service agent gets `roles/run.invoker`. A public
+deployment is possible (`ACCESS=public`) but not recommended, because every visitor could use the server-side model
+credentials and read all runs. The prototype keeps `--max-instances 1` and the synchronous API (D-012, D-015).

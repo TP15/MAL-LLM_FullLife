@@ -1,14 +1,29 @@
 #!/usr/bin/env bash
-# Build the image with Cloud Build and deploy it to Cloud Run (see docs/deployment_gcp.md).
-# Usage: PROJECT_ID=my-project PROVIDER=gemini [WITH_RAG=true] ./deploy/deploy.sh
+# Build the image (API + web UI) with Cloud Build and deploy it to Cloud Run (docs/deployment_gcp.md).
+#
+# Usage:
+#   PROJECT_ID=my-project ./deploy/deploy.sh                                   # IAP, Gemini on Vertex AI
+#   PROJECT_ID=my-project USERS=user:ann@example.org,group:team@example.org ./deploy/deploy.sh
+#   PROJECT_ID=my-project PROVIDER=anthropic ./deploy/deploy.sh                # server key from Secret Manager
+#   PROJECT_ID=my-project DEMO=true ./deploy/deploy.sh                         # offline demo LLM, no API costs
+#
+# ACCESS decides who can open the service:
+#   iap      (default) Identity-Aware Proxy: browser login with a Google account; only USERS get access
+#   private  IAM only: callers send an identity token (CLI/curl; not usable from a browser)
+#   public   anyone with the URL - not recommended: every visitor can use the server's model
+#            credentials and read all runs
 set -euo pipefail
 
 : "${PROJECT_ID:?set PROJECT_ID}"
 REGION="${REGION:-europe-west1}"
+SERVICE="${SERVICE:-mal-copilot-api}"
 BUCKET="${BUCKET:-${PROJECT_ID}-mal-copilot}"
-PROVIDER="${PROVIDER:-gemini}"                 # gemini | anthropic | openai
+PROVIDER="${PROVIDER:-gemini}"                 # default provider: gemini | anthropic | openai
 VERTEX_LOCATION="${VERTEX_LOCATION:-global}"
 WITH_RAG="${WITH_RAG:-false}"                  # true: CAPEC retrieval as in MAL-LLM (larger image)
+ACCESS="${ACCESS:-iap}"                        # iap | private | public
+USERS="${USERS:-}"                             # IAP principals, e.g. user:ann@example.org,group:x@example.org
+DEMO="${DEMO:-false}"                          # true: offline fake LLM with the demo case's answers
 TAG="${TAG:-$(git rev-parse --short HEAD)}"
 IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/mal-copilot/api:${TAG}"
 SA="mal-copilot-api@${PROJECT_ID}.iam.gserviceaccount.com"
@@ -22,13 +37,52 @@ case "$PROVIDER" in
   openai)    SECRETS="--set-secrets=MALC_OPENAI_API_KEY=openai-api-key:latest" ;;
 esac
 
+ENV_VARS="MALC_ENV=gcp,MALC_STORAGE_BACKEND=gcs,MALC_GCS_BUCKET=${BUCKET},MALC_VERTEX_PROJECT=${PROJECT_ID},MALC_VERTEX_LOCATION=${VERTEX_LOCATION}"
+# UI and API share one origin (D-030): no cross-origin requests are needed.
+ENV_VARS="${ENV_VARS},MALC_CORS_ORIGINS=[]"
+if [ "$DEMO" = "true" ]; then
+  ENV_VARS="${ENV_VARS},MALC_LLM_PROVIDER=fake,MALC_FAKE_FIXTURES_DIR=/app/demo-fixtures"
+  SECRETS=""
+else
+  ENV_VARS="${ENV_VARS},MALC_LLM_PROVIDER=${PROVIDER}"
+fi
+
+case "$ACCESS" in
+  iap)     AUTH_FLAGS=(--no-allow-unauthenticated --iap); DEPLOY=(gcloud beta run deploy) ;;
+  private) AUTH_FLAGS=(--no-allow-unauthenticated);        DEPLOY=(gcloud run deploy) ;;
+  public)  AUTH_FLAGS=(--allow-unauthenticated);           DEPLOY=(gcloud run deploy)
+           echo "WARNING: ACCESS=public exposes the service and all runs to anyone with the URL." >&2 ;;
+  *) echo "ACCESS must be iap, private or public" >&2; exit 2 ;;
+esac
+
 # max-instances=1: run documents are additionally protected by GCS generation preconditions, but a
 # single instance keeps the in-process run lock authoritative (D-015). Long timeout: a stage call
-# may include several LLM calls and repairs.
-gcloud run deploy mal-copilot-api --project "$PROJECT_ID" --region "$REGION" --image "$IMAGE" \
+# may include several LLM calls and repairs (the UI waits for the synchronous request).
+"${DEPLOY[@]}" "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --image "$IMAGE" \
   --service-account "$SA" --memory 2Gi --cpu 2 --timeout 3600 --max-instances 1 \
-  --set-env-vars "MALC_ENV=gcp,MALC_STORAGE_BACKEND=gcs,MALC_GCS_BUCKET=${BUCKET},MALC_LLM_PROVIDER=${PROVIDER},MALC_VERTEX_PROJECT=${PROJECT_ID},MALC_VERTEX_LOCATION=${VERTEX_LOCATION}" \
-  ${SECRETS} --no-allow-unauthenticated
+  --set-env-vars "^@^${ENV_VARS//,/@}" \
+  ${SECRETS} "${AUTH_FLAGS[@]}"
 
-echo "Deployed. Call it with an identity token:"
-echo "  curl -H \"Authorization: Bearer \$(gcloud auth print-identity-token)\" \$(gcloud run services describe mal-copilot-api --region $REGION --format 'value(status.url)')/health"
+URL=$(gcloud run services describe "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --format 'value(status.url)')
+
+if [ "$ACCESS" = "iap" ]; then
+  # IAP calls the service on behalf of the user: its service agent needs the invoker role.
+  NUMBER=$(gcloud projects describe "$PROJECT_ID" --format 'value(projectNumber)')
+  gcloud run services add-iam-policy-binding "$SERVICE" --project "$PROJECT_ID" --region "$REGION" \
+    --member "serviceAccount:service-${NUMBER}@gcp-sa-iap.iam.gserviceaccount.com" --role roles/run.invoker >/dev/null
+  IFS=',' read -ra PRINCIPALS <<< "$USERS"
+  for principal in "${PRINCIPALS[@]}"; do
+    [ -n "$principal" ] || continue
+    gcloud beta iap web add-iam-policy-binding --project "$PROJECT_ID" --region "$REGION" \
+      --resource-type cloud-run --service "$SERVICE" \
+      --member "$principal" --role roles/iap.httpsResourceAccessor >/dev/null
+    echo "IAP access granted to ${principal}"
+  done
+  echo "Deployed. Open ${URL} in a browser and sign in with a Google account that has access."
+  [ -n "$USERS" ] || echo "No USERS given: grant access with USERS=user:<email> ./deploy/deploy.sh or in the console (Security > IAP)."
+elif [ "$ACCESS" = "private" ]; then
+  echo "Deployed. Call it with an identity token:"
+  echo "  curl -H \"Authorization: Bearer \$(gcloud auth print-identity-token)\" ${URL}/health"
+else
+  echo "Deployed publicly at ${URL}"
+fi

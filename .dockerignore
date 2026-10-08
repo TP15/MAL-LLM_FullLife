@@ -12,6 +12,11 @@ logs
 tests
 docs
 cases
+!cases/demo/fixtures
 MAL-LLM Frontend
 MAL-LLM Backend/deployment_folder/main.py
 eval
+frontend/node_modules
+frontend/dist
+frontend/test-results
+frontend/playwright-report
