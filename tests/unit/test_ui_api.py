@@ -327,3 +327,25 @@ def test_supervisor_answers_an_open_question(client: TestClient) -> None:
     assert again.status_code == 409 and again.json()["code"] == "QUESTION_RESOLVED"
     stored = client.get(f"/v1/runs/{run_id}").json()["open_questions"][0]
     assert stored["resolution"] == "Use placeholder TTCs."
+
+
+def test_stage_failures_are_logged_without_the_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    from mal_copilot.errors import LLMTransportError
+
+    copilots = build_copilots(demo_settings(tmp_path))
+    client = TestClient(create_app(lambda: copilots))
+
+    def overloaded(*_: Any, **__: Any) -> Any:
+        raise LLMTransportError("gemini: 503 overloaded (key sk-secret-123)")
+
+    monkeypatch.setattr("mal_copilot.stages.stage1_dsl.service.Stage1Service.generate", overloaded)
+    run_id = new_run(client)
+    with caplog.at_level("WARNING"):
+        response = client.post(
+            f"/v1/runs/{run_id}/dsl/generate", headers={**FAKE, "X-LLM-Api-Key": "sk-secret-123"}
+        )
+    assert response.status_code == 502
+    logged = [r.getMessage() for r in caplog.records if "LLM_TRANSPORT" in r.getMessage()]
+    assert logged and "503 overloaded" in logged[0] and "sk-secret-123" not in logged[0]
