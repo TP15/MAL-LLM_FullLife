@@ -10,16 +10,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { StageStatusChip } from "@/components/common/StatusChip";
-import { EmptyState } from "@/components/common/Feedback";
+import { Banner, EmptyState } from "@/components/common/Feedback";
 import { FileDropzone } from "@/components/common/FileDropzone";
 import { notifyError } from "@/hooks/useAction";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { formatNumber, formatTime } from "@/lib/format";
 import { STAGE_LABEL, STAGE_NUMBER, STAGES } from "@/lib/types";
 
 /** Runs list (UI spec §4.3). */
 export default function RunsPage() {
-  const { data: runs, isLoading } = useQuery({ queryKey: ["runs"], queryFn: api.runs });
+  const { data: runs, isLoading, error } = useQuery({ queryKey: ["runs"], queryFn: api.runs });
   const [params, setParams] = useSearchParams();
   const [open, setOpen] = useState(params.get("new") === "1");
   const navigate = useNavigate();
@@ -66,6 +66,10 @@ export default function RunsPage() {
         </div>
         {isLoading ? (
           <p className="text-muted-foreground">Loading runs…</p>
+        ) : error ? (
+          <Banner tone="error" title="The runs could not be loaded.">
+            {error instanceof ApiError ? `${error.code}: ${error.message}` : String(error)}
+          </Banner>
         ) : !runs?.length ? (
           <EmptyState>No runs yet. Start with "New run": describe the threat landscape you want to model.</EmptyState>
         ) : (

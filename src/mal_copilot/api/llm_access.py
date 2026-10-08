@@ -23,6 +23,7 @@ from pydantic import SecretStr
 
 from mal_copilot.config import DEFAULT_MODELS, Settings
 from mal_copilot.errors import MalCopilotError
+from mal_copilot.llm.factory import has_credentials
 
 PROVIDERS = ("gemini", "openai", "anthropic")
 LABELS = {"gemini": "Gemini", "openai": "OpenAI", "anthropic": "Anthropic", "fake": "Offline demo (fake)"}
@@ -70,13 +71,7 @@ def _providers(settings: Settings) -> list[str]:
 
 def server_credentials(settings: Settings, provider: str) -> bool:
     """Whether the server can call ``provider`` without a key from the user."""
-    if provider == "fake":
-        return True
-    if provider == "gemini":
-        return settings.gemini_use_vertex or settings.gemini_api_key is not None
-    if provider == "anthropic":
-        return settings.anthropic_use_vertex or settings.anthropic_api_key is not None
-    return settings.openai_api_key is not None
+    return has_credentials(settings, provider)
 
 
 def catalogue(settings: Settings) -> dict[str, Any]:

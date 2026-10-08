@@ -7,13 +7,58 @@ given - by the token ledger. This is the only place where provider classes are i
 
 from __future__ import annotations
 
+from typing import Any, NoReturn
+
 from mal_copilot.config import Settings
+from mal_copilot.errors import MalCopilotError
 from mal_copilot.llm.base import LLMClient
 from mal_copilot.storage.repository import LCORepository
 
 
+class LLMNotConfigured(MalCopilotError):
+    """No credentials for the selected provider (HTTP 422): the user has to enter an API key."""
+
+    code = "LLM_NOT_CONFIGURED"
+
+
+def has_credentials(settings: Settings, provider: str) -> bool:
+    """Whether the server itself can call ``provider`` (service account or a configured key)."""
+    if provider == "fake":
+        return True
+    if provider == "gemini":
+        return settings.gemini_use_vertex or settings.gemini_api_key is not None
+    if provider == "anthropic":
+        return settings.anthropic_use_vertex or settings.anthropic_api_key is not None
+    return settings.openai_api_key is not None
+
+
+class UnconfiguredLLMClient:
+    """Stand-in for a provider without credentials.
+
+    The service must start without server-side keys when users bring their own (D-029): only an
+    actual LLM call fails, with a message that tells the user what to do.
+    """
+
+    def __init__(self, provider: str) -> None:
+        self.provider = provider
+
+    def _fail(self) -> NoReturn:
+        raise LLMNotConfigured(
+            f"no API key for {self.provider}: enter one in the settings (gear icon) of the web UI, "
+            "or configure server-side credentials"
+        )
+
+    def generate_structured(self, **_: Any) -> NoReturn:
+        self._fail()
+
+    def generate_text(self, **_: Any) -> NoReturn:
+        self._fail()
+
+
 def build_provider(settings: Settings) -> LLMClient:
     name = settings.llm_provider
+    if not has_credentials(settings, name):
+        return UnconfiguredLLMClient(name)
     common = {
         "timeout_s": settings.llm_timeout_s,
         "transport_attempts": settings.llm_transport_attempts,

@@ -34,6 +34,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   ACCESS_REQUIRED: "Please enter the access code.",
   ACCESS_DENIED: "Wrong access code.",
   RUN_NOT_FOUND: "The run does not exist.",
+  LLM_NOT_CONFIGURED: "No API key for this provider: enter one in the settings (gear icon).",
   LLM_SELECTION_REJECTED: "The selected provider or model is not allowed on this server.",
   LLM_TRANSPORT: "The LLM provider could not be reached. Try again later.",
   LLM_PROVIDER_ERROR: "The LLM provider rejected the request (check key and model).",

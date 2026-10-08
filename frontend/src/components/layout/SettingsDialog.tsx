@@ -18,7 +18,7 @@ type Check = { state: "idle" | "running" | "ok" | "fail"; message?: string };
 
 /** Models & API keys (UI spec §5) plus the supervisor name used at the gates (§7). */
 export function SettingsDialog() {
-  const { open, setOpen, catalogue, settings, update, clearAllKeys } = useSettings();
+  const { open, setOpen, catalogue, catalogueError, retryCatalogue, settings, update, clearAllKeys } = useSettings();
   const [visible, setVisible] = useState<Record<string, boolean>>({});
   const [checks, setChecks] = useState<Record<string, Check>>({});
 
@@ -42,7 +42,18 @@ export function SettingsDialog() {
           <DialogTitle>Models & API keys</DialogTitle>
           <DialogDescription>Choose the provider that runs the copilots. Model lists come from the server's allow-list.</DialogDescription>
         </DialogHeader>
-        {!catalogue ? (
+        {!catalogue && catalogueError ? (
+          <div role="alert" className="space-y-2 rounded-md border border-error/40 bg-error/10 p-3 text-sm">
+            <p className="font-medium text-error">The server could not provide the model list.</p>
+            <p className="break-words text-xs text-foreground/80">
+              {catalogueError instanceof ApiError ? `${catalogueError.code}: ${catalogueError.message}` : String(catalogueError)}
+            </p>
+            <p className="text-xs text-muted-foreground">Check the service's configuration and logs in Cloud Run (see docs/deployment_gcp.md).</p>
+            <Button variant="outline" size="sm" onClick={retryCatalogue}>
+              Try again
+            </Button>
+          </div>
+        ) : !catalogue ? (
           <p className="text-sm text-muted-foreground">Loading models…</p>
         ) : (
           <div className="space-y-5">

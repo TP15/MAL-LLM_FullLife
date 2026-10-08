@@ -154,3 +154,10 @@ def test_caps_per_model_and_overrides() -> None:
         GateEventDraft(stage=StageId.DSL, action=GateAction.APPROVE, actor="a", comment="123456"), caps
     )
     assert not check_caps(decision, Caps())  # defaults are generous
+
+
+def test_bucket_name_accepts_gs_prefix() -> None:
+    from mal_copilot.config import Settings
+
+    assert Settings(gcs_bucket=" gs://my-bucket/ ").gcs_bucket == "my-bucket"  # type: ignore[call-arg]
+    assert Settings(gcs_bucket="my-bucket").gcs_bucket == "my-bucket"  # type: ignore[call-arg]

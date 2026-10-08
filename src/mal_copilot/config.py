@@ -16,7 +16,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 Provider = Literal["gemini", "anthropic", "openai", "fake"]
@@ -123,6 +123,14 @@ class Settings(BaseSettings):
     access_token: SecretStr | None = None
 
     caps: Caps = Field(default_factory=Caps)
+
+    @field_validator("gcs_bucket")
+    @classmethod
+    def _bucket_name(cls, value: str | None) -> str | None:
+        """Accept ``gs://name/`` as well as ``name`` (the console shows both forms)."""
+        if value is None:
+            return None
+        return value.strip().removeprefix("gs://").strip("/") or None
 
     def main_model(self) -> str:
         return self.model_main or DEFAULT_MODELS[self.llm_provider][0]
