@@ -264,3 +264,36 @@ def test_gate_explains_why_an_overridden_stage_cannot_be_approved(client: TestCl
     ready = next(c for c in gate["conditions"] if c["id"] == "ready")
     assert not gate["can_approve"] and ready["status"] == "fail" and "new version" in ready["reason"]
     assert client.get(f"/v1/runs/{run_id}/gates/simulation").json()["status"] == "not_started"
+
+
+def test_server_starts_without_server_side_llm_credentials(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Deployment where every user brings an own key (no Vertex AI, no server key): the API must
+    still answer, and only an LLM call without a key fails, with a hint for the user."""
+    settings = demo_settings(tmp_path).model_copy(
+        update={"llm_provider": "gemini", "gemini_use_vertex": False, "gemini_api_key": None}
+    )
+    client = TestClient(create_app(lambda: build_copilots(settings)))
+    models = client.get("/v1/llm/models")
+    assert models.status_code == 200
+    gemini = next(p for p in models.json()["providers"] if p["id"] == "gemini")
+    assert gemini["server_credentials"] is False  # the UI then asks for a key
+    assert client.get("/v1/runs").status_code == 200
+    run_id = new_run(client)
+    response = client.post(f"/v1/runs/{run_id}/dsl/generate")
+    assert response.status_code == 422 and response.json()["code"] == "LLM_NOT_CONFIGURED"
+    assert "settings" in response.json()["message"]
+    check = client.post("/v1/llm/check", headers={"X-LLM-Provider": "gemini"}).json()
+    assert check["ok"] is False and "no API key" in check["message"]
+
+    seen: dict[str, Any] = {}
+
+    def fake_build_llm(s: Settings, repo: Any = None) -> FakeLLMClient:
+        seen["key"] = s.gemini_api_key.get_secret_value() if s.gemini_api_key else None
+        return FakeLLMClient(fixtures_dir=DEMO / "fixtures")
+
+    monkeypatch.setattr("mal_copilot.llm.factory.build_llm", fake_build_llm)
+    headers = {"X-LLM-Provider": "gemini", "X-LLM-Api-Key": "AIza-user-key"}
+    assert client.post(f"/v1/runs/{run_id}/dsl/generate", headers=headers).status_code == 200
+    assert seen["key"] == "AIza-user-key"

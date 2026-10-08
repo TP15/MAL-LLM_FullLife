@@ -9,6 +9,9 @@ interface SettingsContextValue {
   update: (change: (s: UISettings) => UISettings) => void;
   clearAllKeys: () => void;
   catalogue: ModelCatalogue | undefined;
+  /** the model list could not be loaded (server error) */
+  catalogueError: Error | null;
+  retryCatalogue: () => void;
   provider: ProviderInfo | undefined;
   mainModel: string;
   lightModel: string;
@@ -34,7 +37,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     }
   });
   const [open, setOpen] = useState(false);
-  const { data: catalogue } = useQuery({ queryKey: ["models"], queryFn: api.models, staleTime: Infinity });
+  const {
+    data: catalogue,
+    error: catalogueError,
+    refetch: refetchCatalogue,
+  } = useQuery({ queryKey: ["models"], queryFn: api.models, staleTime: Infinity });
 
   // Default provider and models come from the server's catalogue (never hard-coded in the UI).
   const effective = useMemo<UISettings>(() => {
@@ -76,6 +83,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     update,
     clearAllKeys,
     catalogue,
+    catalogueError: catalogueError as Error | null,
+    retryCatalogue: () => void refetchCatalogue(),
     provider,
     mainModel: effective.providers[effective.activeProvider]?.mainModel ?? "",
     lightModel: effective.providers[effective.activeProvider]?.lightModel ?? "",

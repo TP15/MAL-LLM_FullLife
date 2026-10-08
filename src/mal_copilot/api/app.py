@@ -81,6 +81,7 @@ from mal_copilot.lco.assembler import assemble
 from mal_copilot.lco.export import export_run, import_run
 from mal_copilot.lco.models import ArtifactKind, StageId
 from mal_copilot.llm.base import CallContext
+from mal_copilot.llm.factory import LLMNotConfigured
 from mal_copilot.pipeline import (
     Copilots,
     analyse_run,
@@ -143,6 +144,7 @@ _STATUS = {
     LLMOutputError: 422,
     StageFailed: 422,
     LLMSelectionRejected: 422,
+    LLMNotConfigured: 422,
     LLMTransportError: 502,
 }
 
