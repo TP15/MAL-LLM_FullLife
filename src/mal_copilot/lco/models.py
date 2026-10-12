@@ -161,6 +161,28 @@ class AttachmentRef(_Model):
     media_type: str
 
 
+class ImageDescriptionDraft(_Model):
+    """Text that stands for an uploaded image (D-037). Copilots only ever see this text."""
+
+    stage: StageId  # the stage whose input the image belongs to
+    filename: str
+    media_type: str
+    blob_uri: str
+    sha256: str
+    size_bytes: int
+    text: str = Field(max_length=_HARD_TEXT * 5)
+    created_by: CreatedBy  # copilot = vision model, human = correction by the supervisor
+    actor: str | None = None
+    provider: str | None = None
+    model: str | None = None
+    supersedes: str | None = None  # image_id of the description this one corrects
+
+
+class ImageDescription(ImageDescriptionDraft):
+    image_id: str  # "IMG-001"
+    created_at: AwareDatetime
+
+
 class UserIntent(_Model):
     """The original request of the user. Verbatim and immutable."""
 
@@ -319,6 +341,7 @@ class LifecycleContext(_Model):
     digests: list[StageDigest] = []
     gate_events: list[GateEvent] = []
     token_ledger: list[TokenLedgerEntry] = []
+    image_descriptions: list[ImageDescription] = []  # D-037
 
     # ---- helpers -------------------------------------------------------------------------------
 
@@ -327,7 +350,16 @@ class LifecycleContext(_Model):
         times = [self.created_at]
         times += [a.created_at for a in self.artifacts] + [e.timestamp for e in self.gate_events]
         times += [d.generated_at for d in self.digests] + [t.timestamp for t in self.token_ledger]
+        times += [i.created_at for i in self.image_descriptions]
         return max(times)
+
+    def image_description(self, image_id: str) -> ImageDescription | None:
+        return next((i for i in self.image_descriptions if i.image_id == image_id), None)
+
+    def current_image_description(self, stage: StageId, sha256: str) -> ImageDescription | None:
+        """The latest description (a correction supersedes the model's text) of an image in ``stage``."""
+        candidates = [i for i in self.image_descriptions if i.stage == stage and i.sha256 == sha256]
+        return candidates[-1] if candidates else None
 
     def status(self, stage: StageId) -> StageStatus:
         return self.stage_status.get(stage, StageStatus.NOT_STARTED)

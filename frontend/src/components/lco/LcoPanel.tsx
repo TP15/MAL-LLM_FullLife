@@ -92,6 +92,23 @@ function Overview({ lco }: { lco: LCO }) {
           </p>
         ))}
       </div>
+      {(lco.image_descriptions ?? []).length > 0 && (
+        <div className="space-y-1">
+          <SectionTitle>Images (described as text, D-037)</SectionTitle>
+          <ul className="space-y-1 text-xs">
+            {(lco.image_descriptions ?? []).map((i) => (
+              <li key={i.image_id} className="rounded-md border border-border p-2">
+                <a href={api.imageUrl(lco.run_id, i.image_id)} target="_blank" rel="noreferrer" className="font-mono text-primary hover:underline">
+                  {i.image_id}
+                </a>{" "}
+                · stage {STAGE_LABEL[i.stage]} · {i.filename} ·{" "}
+                {i.created_by === "human" ? `correction of ${i.supersedes} by ${i.actor}` : `${i.provider} · ${i.model}`} · {formatTime(i.created_at)}
+                <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-muted-foreground">{i.text}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" size="sm" asChild>
           <a href={api.exportUrl(lco.run_id, true)} download={`lco-${lco.run_id}.json`}>

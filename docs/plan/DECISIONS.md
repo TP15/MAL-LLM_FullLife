@@ -241,3 +241,17 @@ reported server credentials for Gemini: the UI then sent requests without the us
 default of `config.py`. A provider error naming the disabled Vertex AI API is reported as `VERTEX_AI_DISABLED` with
 the fix in the message.
 
+### D-037 Images become reviewed text before any copilot sees them — PROPOSED
+Supervisors want to upload network diagrams, whiteboard photos and screenshots (PNG, JPEG, GIF, WEBP). Passing images
+into every copilot call was rejected: every provider, the context assembler (text tiers), the repair loops and the
+verbatim provenance check of the stage-2 inventory would change, and each retry would resend the image. Instead an
+image is turned into text **once** by a vision-capable model (`LLMClient.generate_text(images=...)`, purpose
+`image_description`, model `MALC_IMAGE_MODEL`, default the main model, recorded in the token ledger) and the
+supervisor reviews that text: in stage 2/3 it is inserted, marked, into the editable input; in stage 1 it is shown next
+to the image attachment and can be corrected - a correction is a new `ImageDescription` (`created_by=human`) that
+supersedes the model's text (append-only). Copilots only ever see the current text. Deterministic checks: file type
+from the magic bytes, size `MALC_IMAGE_MAX_BYTES` (10 MB), description non-empty and within
+`MALC_CAP_IMAGE_DESCRIPTION` (8000 characters, one retry). The same image in the same stage is not described twice.
+The LCO gains `image_descriptions` (image blob reference + sha256, text, model, actor, supersedes). The description is
+an LLM output that enters the pipeline as reviewed input; the evaluation should report when a case used images.
+

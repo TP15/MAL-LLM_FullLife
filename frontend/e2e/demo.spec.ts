@@ -58,6 +58,11 @@ test("supervisor completes the demo case from intent to report (UI spec §13)", 
   // stage 2
   await page.getByRole("link", { name: /2 Instance model/ }).first().click();
   await page.getByLabel("System description").fill(read("system.md"));
+  // an image is described as text and appended to the editable description (D-037)
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await page.locator('input[type="file"]').setInputFiles({ name: "network.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByText("network.png described")).toBeVisible();
+  await expect(page.getByLabel("System description")).toHaveValue(/--- Image network\.png \(IMG-001[\s\S]*Office LAN/);
   await page.getByRole("button", { name: "Generate instance model" }).click();
   await expect(page.getByText("Generate instance model: validated")).toBeVisible();
   // the system description is remembered in this browser: "Generate again" works after a reload

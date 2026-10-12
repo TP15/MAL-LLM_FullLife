@@ -67,3 +67,9 @@ def check_resolution(resolution: str, caps: Caps) -> list[Diagnostic]:
     """Cap of a supervisor's answer to an open question (D-034)."""
     found = _too_long("resolution", resolution, caps.resolution)
     return [found] if found else []
+
+
+def check_image_description(text: str, caps: Caps) -> list[Diagnostic]:
+    """Cap of the text that stands for an uploaded image (D-037)."""
+    found = _too_long("image_description", text, caps.image_description)
+    return [found] if found else []

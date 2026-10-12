@@ -8,9 +8,11 @@ answer is validated with Pydantic afterwards in any case.
 
 from __future__ import annotations
 
+import base64
+from collections.abc import Sequence
 from typing import Any
 
-from mal_copilot.llm.base import ProviderClient, RawResponse
+from mal_copilot.llm.base import ImageInput, ProviderClient, RawResponse
 
 
 class OpenAIClient(ProviderClient):
@@ -31,11 +33,12 @@ class OpenAIClient(ProviderClient):
         schema_name: str,
         model: str,
         temperature: float | None,
+        images: Sequence[ImageInput] = (),
     ) -> RawResponse:
         request: dict[str, Any] = {
             "model": model,
             "instructions": system,
-            "input": prompt,
+            "input": _input(prompt, images),
             "max_output_tokens": self.max_output_tokens,
         }
         if temperature is not None:
@@ -68,3 +71,19 @@ class OpenAIClient(ProviderClient):
         if isinstance(exc, (openai.RateLimitError, openai.APIConnectionError)):
             return True
         return isinstance(exc, openai.APIStatusError) and (exc.status_code == 429 or exc.status_code >= 500)
+
+
+def _input(prompt: str, images: Sequence[ImageInput]) -> Any:
+    """Plain text, or one user message with the images (as data URLs) and the text."""
+    if not images:
+        return prompt
+    content: list[dict[str, Any]] = [
+        {
+            "type": "input_image",
+            "detail": "high",
+            "image_url": f"data:{i.media_type};base64,{base64.b64encode(i.data).decode('ascii')}",
+        }
+        for i in images
+    ]
+    content.append({"type": "input_text", "text": prompt})
+    return [{"role": "user", "content": content}]

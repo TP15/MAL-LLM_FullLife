@@ -4,7 +4,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Banner, EmptyState, ProgressState, SectionTitle } from "@/components/common/Feedback";
-import { FileDropzone, readTextFiles } from "@/components/common/FileDropzone";
+import { FileDropzone, isImageFile, readTextFiles } from "@/components/common/FileDropzone";
+import { ImageAttachment } from "@/components/common/ImageAttachment";
 import { DecisionChip } from "@/components/common/Chips";
 import { Pill, ValidationChip } from "@/components/common/StatusChip";
 import { useAction } from "@/hooks/useAction";
@@ -15,7 +16,7 @@ import { attributeArtifact } from "@/lib/attribution";
 import { formatTime } from "@/lib/format";
 import { STAGE_LABEL, type LCO, type StageId, type StageRunResult } from "@/lib/types";
 import { ApiError, api } from "@/lib/api";
-import { recalledInput, recalledTurn, rememberInput, rememberTurn, STAGE_TEXT, versions } from "./stageConfig";
+import { imageBlock, recalledInput, recalledTurn, rememberInput, rememberTurn, STAGE_TEXT, versions } from "./stageConfig";
 
 export function CopilotPanel({ lco, stage, onShowArtifact }: { lco: LCO; stage: StageId; onShowArtifact: () => void }) {
   const { ready, settings, setOpen } = useSettings();
@@ -36,6 +37,21 @@ export function CopilotPanel({ lco, stage, onShowArtifact }: { lco: LCO; stage: 
     if (result.primary_artifact_id) rememberTurn(lco.run_id, result.primary_artifact_id, remembered);
     if (result.passed) toast.success(`${label}: validated`, { description: `${result.attempts} attempt(s)` });
     else toast.error(`${label}: validation failed`, { description: `${result.diagnostics.filter((d) => d.severity === "error").length} errors after ${result.attempts} attempt(s)` });
+  };
+
+  // Images (D-037): described at once by the vision model; the text goes into the editable input,
+  // so the supervisor checks it before generating. The copilot never sees the image itself.
+  const addFiles = async (next: File[]) => {
+    if (next.length <= files.length) return setFiles(next); // a file was removed
+    const added = next.slice(files.length);
+    setFiles([...files, ...added.filter((f) => !isImageFile(f))]);
+    for (const image of added.filter(isImageFile)) {
+      const d = await run(`Describing ${image.name}`, (signal) => api.describeImage(lco.run_id, stage, image, signal));
+      if (!d) continue;
+      setInput((prev) => `${prev}${prev.trim() ? "\n\n" : ""}${imageBlock(d)}`);
+      toast.success(`${image.name} described`, { description: "The description was added to the text: check it against the image." });
+    }
+    await refresh();
   };
 
   const generate = async () => {
@@ -109,7 +125,7 @@ export function CopilotPanel({ lco, stage, onShowArtifact }: { lco: LCO; stage: 
             disabled={Boolean(disabledReason) || Boolean(running)}
             className="glass-input"
           />
-          <FileDropzone files={files} onChange={setFiles} disabled={Boolean(disabledReason) || Boolean(running)} hint="TXT, MD, CSV, JSON, YAML (appended to the text)" />
+          <FileDropzone files={files} onChange={addFiles} disabled={Boolean(disabledReason) || Boolean(running)} hint="TXT, MD, CSV, JSON, YAML (appended to the text) – images (PNG, JPG, WEBP, GIF) are described as text you can check and edit" />
           <div className="flex justify-end">
             <Button id="stage-generate" onClick={generate} disabled={Boolean(disabledReason) || Boolean(running) || !input.trim()} className="glow-button">
               <Sparkles className="mr-2 h-4 w-4" /> {text.generate}
@@ -171,19 +187,24 @@ export function CopilotPanel({ lco, stage, onShowArtifact }: { lco: LCO; stage: 
 }
 
 function IntentCard({ lco }: { lco: LCO }) {
+  const pictures = lco.user_intent.attachments.filter((a) => a.media_type.startsWith("image/"));
+  const documents = lco.user_intent.attachments.filter((a) => !a.media_type.startsWith("image/"));
   return (
     <div className="glass-card space-y-2 p-4">
       <SectionTitle actions={<Pill><Lock className="h-3 w-3" /> immutable</Pill>}>User intent</SectionTitle>
       <p className="max-h-48 overflow-y-auto whitespace-pre-wrap text-sm text-foreground/90">{lco.user_intent.text}</p>
-      {lco.user_intent.attachments.length > 0 && (
+      {documents.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          {lco.user_intent.attachments.map((a) => (
+          {documents.map((a) => (
             <Pill key={a.sha256}>
               <FileText className="h-3 w-3" /> {a.filename}
             </Pill>
           ))}
         </div>
       )}
+      {pictures.map((a) => (
+        <ImageAttachment key={a.sha256} lco={lco} attachment={a} />
+      ))}
     </div>
   );
 }
