@@ -35,6 +35,13 @@ transport level but handed to the stage's repair loop, which feeds the diagnosti
 Decorators add cross-cutting concerns: `LedgerLLMClient` writes one ledger entry per call (also for
 failures), `RecordingLLMClient` stores every answer in the fixture layout of `FakeLLMClient`.
 
+**Images (D-037).** `generate_text` accepts optional `images` (`ImageInput`: bytes + media type;
+PNG, JPEG, GIF, WEBP). Each provider places them before the prompt in the user message: Gemini as
+`Part.from_bytes`, Claude as base64 `image` blocks, OpenAI as `input_image` data URLs. This is used
+by one call only - turning an uploaded image into a text description (`purpose=image_description`,
+model `MALC_IMAGE_MODEL`, default the main model) that the supervisor reviews. All other calls stay
+text-only, and the copilots never see an image.
+
 ## 2. Structured output per provider
 
 The Pydantic schema is converted once into a conservative, portable JSON schema

@@ -349,3 +349,28 @@ def test_stage_failures_are_logged_without_the_key(
     assert response.status_code == 502
     logged = [r.getMessage() for r in caplog.records if "LLM_TRANSPORT" in r.getMessage()]
     assert logged and "503 overloaded" in logged[0] and "sk-secret-123" not in logged[0]
+
+
+def test_disabled_vertex_ai_is_reported_with_the_fix(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from google.genai.errors import ClientError
+
+    copilots = build_copilots(demo_settings(tmp_path))
+    client = TestClient(create_app(lambda: copilots), raise_server_exceptions=False)
+    payload = {
+        "error": {
+            "code": 403,
+            "status": "PERMISSION_DENIED",
+            "message": "Agent Platform API has not been used in project p before or it is disabled.",
+            "details": [{"reason": "SERVICE_DISABLED", "metadata": {"service": "aiplatform.googleapis.com"}}],
+        }
+    }
+
+    def disabled(*_: Any, **__: Any) -> Any:
+        raise ClientError(403, payload)
+
+    monkeypatch.setattr("mal_copilot.stages.stage1_dsl.service.Stage1Service.generate", disabled)
+    run_id = new_run(client)
+    response = client.post(f"/v1/runs/{run_id}/dsl/generate", headers=FAKE)
+    body = response.json()
+    assert response.status_code == 502 and body["code"] == "VERTEX_AI_DISABLED"
+    assert "MALC_GEMINI_USE_VERTEX=false" in body["message"] and "SERVICE_DISABLED" in body["details"]

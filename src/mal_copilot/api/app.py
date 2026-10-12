@@ -90,10 +90,16 @@ from mal_copilot.pipeline import (
     ledger_csv,
     with_settings,
 )
+from mal_copilot.stages.common.images import ImageRejected
 
 log = logging.getLogger(__name__)
 
 #: Exceptions of these packages come from an LLM provider SDK ...
+VERTEX_AI_DISABLED = (
+    "Gemini was called through Vertex AI (no API key was sent), but the Vertex AI API is not enabled "
+    "in this Google Cloud project. Enter a Gemini API key in the settings and set "
+    "MALC_GEMINI_USE_VERTEX=false on the service, or enable the Vertex AI API (D-036)."
+)
 PROVIDER_MODULES = ("google.genai", "anthropic", "openai", "httpx", "httpx2")
 #: ... and of these from Google Cloud itself (Cloud Storage, Secret Manager, credentials).
 CLOUD_MODULES = ("google.api_core", "google.cloud", "google.auth", "grpc")
@@ -145,6 +151,11 @@ class ReopenBody(BaseModel):
     reason: str
 
 
+class CorrectionBody(BaseModel):
+    actor: str
+    text: str
+
+
 class AnswerBody(BaseModel):
     actor: str
     resolution: str
@@ -159,6 +170,7 @@ _STATUS = {
     LLMSelectionRejected: 422,
     LLMNotConfigured: 422,
     LLMTransportError: 502,
+    ImageRejected: 422,
 }
 
 
@@ -223,6 +235,8 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
         if _from(exc, CLOUD_MODULES):  # e.g. a missing bucket permission
             return _error(502, "GOOGLE_CLOUD_ERROR", message)
         if _from(exc, PROVIDER_MODULES):
+            if "SERVICE_DISABLED" in message and "aiplatform.googleapis.com" in message:
+                return _error(502, "VERTEX_AI_DISABLED", VERTEX_AI_DISABLED, message[:1000])
             return _error(502, "LLM_PROVIDER_ERROR", message)
         return _error(500, "INTERNAL_ERROR", message)
 
@@ -520,6 +534,57 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
     @app.post("/v1/runs/{run_id}/gates/{stage}/reopen")
     def gate_reopen(run_id: str, stage: StageId, body: ReopenBody, c: Copilots = C) -> dict[str, Any]:
         return protocol.reopen(c.repo, run_id, stage, body.actor, body.reason).model_dump(mode="json")
+
+    # ---- images (D-037) ----------------------------------------------------------------------
+
+    @app.post("/v1/runs/{run_id}/images")
+    async def image_describe(
+        run_id: str,
+        stage: StageId = Form(...),
+        file: UploadFile | None = File(default=None),
+        attachment_sha256: str | None = Form(default=None),
+        c: Copilots = L,
+    ) -> dict[str, Any]:
+        """Describe an uploaded image (or an image attachment of the user intent) as text."""
+        if file is not None:
+            filename, data = file.filename or "image", await file.read()
+        elif attachment_sha256:
+            intent = c.repo.get_run(run_id).user_intent
+            ref = next((a for a in intent.attachments if a.sha256 == attachment_sha256), None)
+            if ref is None:
+                raise InvalidTransition("UNKNOWN_ATTACHMENT", f"no attachment {attachment_sha256}")
+            filename, data = ref.filename, c.blobs.get(ref.blob_uri, ref.sha256)
+        else:
+            raise InvalidTransition("NO_IMAGE", "send a file or an attachment_sha256")
+        return c.service(stage).describe_image(run_id, filename, data).model_dump(mode="json")
+
+    @app.post("/v1/runs/{run_id}/images/{image_id}/correct")
+    def image_correct(run_id: str, image_id: str, body: CorrectionBody, c: Copilots = C) -> dict[str, Any]:
+        """The supervisor's correction of a description; it supersedes the model's text."""
+        if not body.actor.strip():
+            raise InvalidTransition("ACTOR_REQUIRED", "a supervisor name is required")
+        previous = c.repo.get_run(run_id).image_description(image_id)
+        if previous is None:
+            raise InvalidTransition("UNKNOWN_IMAGE", f"unknown image description {image_id}")
+        service = c.service(previous.stage)
+        return service.correct_image_description(run_id, image_id, body.text, body.actor.strip()).model_dump(
+            mode="json"
+        )
+
+    @app.get("/v1/runs/{run_id}/images/{image_id}/content")
+    def image_content(run_id: str, image_id: str, c: Copilots = C) -> Response:
+        image = c.repo.get_run(run_id).image_description(image_id)
+        if image is None:
+            raise HTTPException(404, f"unknown image description {image_id}")
+        return Response(c.blobs.get(image.blob_uri, image.sha256), media_type=image.media_type)
+
+    @app.get("/v1/runs/{run_id}/attachments/{sha256}/content")
+    def attachment_content(run_id: str, sha256: str, c: Copilots = C) -> Response:
+        intent = c.repo.get_run(run_id).user_intent
+        ref = next((a for a in intent.attachments if a.sha256 == sha256), None)
+        if ref is None:
+            raise HTTPException(404, f"no attachment {sha256}")
+        return Response(c.blobs.get(ref.blob_uri, ref.sha256), media_type=ref.media_type)
 
     # ---- open questions ----------------------------------------------------------------------
 

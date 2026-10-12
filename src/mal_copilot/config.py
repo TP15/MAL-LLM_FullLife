@@ -47,6 +47,7 @@ class Caps(BaseSettings):
     intent_summary: int = 800
     comment: int = 1000
     resolution: int = 1000
+    image_description: int = 8000
 
 
 class Settings(BaseSettings):
@@ -100,6 +101,9 @@ class Settings(BaseSettings):
     #: Stage 2: similarity (0..1) at which a near-verbatim inventory quote is accepted and replaced
     #: by the description's own text (D-035); 1.0 = only exact matches after normalisation.
     inventory_quote_min_similarity: float = 0.85
+    #: Images (D-037): largest accepted upload, and the model that describes them (default: main).
+    image_max_bytes: int = 10_000_000
+    image_model: str | None = None
 
     # --- simulation bounds (stage 3) -------------------------------------------------------------
     sim_max_iterations: int = 20000
@@ -141,6 +145,10 @@ class Settings(BaseSettings):
 
     def cheap_model(self) -> str:
         return self.model_cheap or DEFAULT_MODELS[self.llm_provider][1]
+
+    def vision_model(self) -> str:
+        """Model that turns uploaded images into text (D-037)."""
+        return self.image_model or self.main_model()
 
     def allowed_models(self, provider: str) -> list[str]:
         """Models the UI may select for ``provider`` (configured allow-list or the defaults)."""

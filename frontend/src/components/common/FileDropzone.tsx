@@ -1,8 +1,12 @@
 import { useRef, useState } from "react";
-import { FileText, Upload, X } from "lucide-react";
+import { FileText, Image as ImageIcon, Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const ACCEPT = ".pdf,.doc,.docx,.txt,.md,.csv,.json,.yaml,.yml";
+export const IMAGE_ACCEPT = ".png,.jpg,.jpeg,.gif,.webp";
+const ACCEPT = `.pdf,.doc,.docx,.txt,.md,.csv,.json,.yaml,.yml,${IMAGE_ACCEPT}`;
+
+/** PNG, JPEG, GIF or WEBP: described as text by a vision model and reviewed (D-037). */
+export const isImageFile = (f: File) => /\.(png|jpe?g|gif|webp)$/i.test(f.name) || /^image\/(png|jpeg|gif|webp)$/.test(f.type);
 
 /** Upload zone of the original frontend ("PDF, DOC, TXT, MD, CSV, JSON"), reused in all stages. */
 export function FileDropzone({ files, onChange, disabled, accept = ACCEPT, hint }: { files: File[]; onChange: (files: File[]) => void; disabled?: boolean; accept?: string; hint?: string }) {
@@ -31,14 +35,14 @@ export function FileDropzone({ files, onChange, disabled, accept = ACCEPT, hint 
       >
         <Upload className="h-5 w-5 text-muted-foreground" aria-hidden />
         <p className="text-sm">Drop files here or click to upload</p>
-        <p className="text-xs text-muted-foreground">{hint ?? "PDF, DOC, TXT, MD, CSV, JSON"}</p>
+        <p className="text-xs text-muted-foreground">{hint ?? "PDF, DOCX, TXT, MD, CSV, JSON – images (PNG, JPG, WEBP, GIF) are described as text"}</p>
         <input ref={input} type="file" multiple accept={accept} className="hidden" onChange={(e) => add(e.target.files)} />
       </div>
       {files.length > 0 && (
         <ul className="flex flex-wrap gap-2">
           {files.map((f, i) => (
             <li key={`${f.name}-${i}`} className="flex items-center gap-1 rounded-md bg-surface-elevated px-2 py-1 text-xs">
-              <FileText className="h-3 w-3" aria-hidden /> {f.name}
+              {isImageFile(f) ? <ImageIcon className="h-3 w-3" aria-hidden /> : <FileText className="h-3 w-3" aria-hidden />} {f.name}
               <button type="button" aria-label={`Remove ${f.name}`} onClick={() => onChange(files.filter((_, j) => j !== i))}>
                 <X className="h-3 w-3 text-muted-foreground hover:text-foreground" />
               </button>

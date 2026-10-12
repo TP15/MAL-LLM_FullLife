@@ -6,6 +6,7 @@ import type {
   Findings,
   GateEvent,
   GateStatus,
+  ImageDescription,
   LCO,
   Metrics,
   ModelCatalogue,
@@ -31,6 +32,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   UNKNOWN_DECISION: "Unknown decision.",
   DECISION_OTHER_STAGE: "The decision belongs to another stage.",
   ALREADY_INVALIDATED: "The decision is already invalidated.",
+  IMAGE_REJECTED: "Only PNG, JPEG, GIF and WEBP images up to the size limit are supported.",
   QUESTION_RESOLVED: "This question has already been answered.",
   ACTOR_REQUIRED: "Enter your supervisor name first.",
   ACCESS_REQUIRED: "Please enter the access code.",
@@ -40,6 +42,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   LLM_SELECTION_REJECTED: "The selected provider or model is not allowed on this server.",
   LLM_TRANSPORT: "The LLM provider could not be reached. Try again later.",
   GOOGLE_CLOUD_ERROR: "Google Cloud refused the request (check the bucket name and the service account's permissions).",
+  VERTEX_AI_DISABLED: "No Gemini API key was sent and the server's Vertex AI fallback is not enabled. Enter your Gemini key in the settings (gear icon).",
   LLM_PROVIDER_ERROR: "The LLM provider rejected the request (check key and model).",
   LLM_OUTPUT: "The model's answer did not fit the expected format.",
   STAGE_FAILED: "The stage could not complete.",
@@ -171,6 +174,23 @@ export const api = {
     request<GateEvent>(`${run(id)}/gates/${stage}/reopen`, { json: { actor, reason } }),
   regenerateDigest: (id: string, stage: StageId) =>
     request<StageDigest>(`${run(id)}/gates/${stage}/regenerate-digest`, { method: "POST", llm: true }),
+
+  describeImage: (id: string, stage: StageId, file: File, signal?: AbortSignal) => {
+    const form = new FormData();
+    form.append("stage", stage);
+    form.append("file", file);
+    return request<ImageDescription>(`${run(id)}/images`, { form, llm: true, signal });
+  },
+  describeAttachment: (id: string, sha256: string) => {
+    const form = new FormData();
+    form.append("stage", "dsl");
+    form.append("attachment_sha256", sha256);
+    return request<ImageDescription>(`${run(id)}/images`, { form, llm: true });
+  },
+  correctImage: (id: string, imageId: string, text: string, actor: string) =>
+    request<ImageDescription>(`${run(id)}/images/${encodeURIComponent(imageId)}/correct`, { json: { text, actor } }),
+  imageUrl: (id: string, imageId: string) => `${run(id)}/images/${encodeURIComponent(imageId)}/content`,
+  attachmentUrl: (id: string, sha256: string) => `${run(id)}/attachments/${sha256}/content`,
 
   answerQuestion: (id: string, questionId: string, actor: string, resolution: string) =>
     request<import("./types").OpenQuestion>(`${run(id)}/questions/${encodeURIComponent(questionId)}/answer`, { json: { actor, resolution } }),

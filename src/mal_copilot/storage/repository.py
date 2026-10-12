@@ -23,7 +23,7 @@ from typing import Literal, TypeVar
 
 from mal_copilot.config import Caps
 from mal_copilot.errors import CapExceeded, InvalidTransition, RunNotFound
-from mal_copilot.lco.caps import check_caps, check_resolution
+from mal_copilot.lco.caps import check_caps, check_image_description, check_resolution
 from mal_copilot.lco.ids import new_uuid, next_sequential_id, validate_element_name
 from mal_copilot.lco.models import (
     ArtifactKind,
@@ -33,6 +33,8 @@ from mal_copilot.lco.models import (
     GateEvent,
     GateEventDraft,
     GlossaryEntry,
+    ImageDescription,
+    ImageDescriptionDraft,
     LifecycleContext,
     OpenQuestion,
     QuestionDraft,
@@ -258,6 +260,29 @@ class LCORepository:
             question.resolved_by = actor
             question.resolved_at = utcnow()
             return question
+
+        return self._mutate(run_id, change)
+
+    def add_image_description(self, run_id: str, draft: ImageDescriptionDraft) -> ImageDescription:
+        """Append a description of an uploaded image; a correction names the one it supersedes."""
+        diagnostics = check_image_description(draft.text, self.caps)
+        if diagnostics:
+            raise CapExceeded(diagnostics)
+        if not draft.text.strip():
+            raise InvalidTransition("EMPTY_DESCRIPTION", "the image description must not be empty")
+
+        def change(lco: LifecycleContext) -> ImageDescription:
+            if draft.supersedes is not None:
+                previous = lco.image_description(draft.supersedes)
+                if previous is None or previous.sha256 != draft.sha256 or previous.stage != draft.stage:
+                    raise InvalidTransition("UNKNOWN_IMAGE", f"unknown image description {draft.supersedes}")
+            description = ImageDescription(
+                **draft.model_dump(),
+                image_id=next_sequential_id("IMG", [i.image_id for i in lco.image_descriptions]),
+                created_at=utcnow(),
+            )
+            lco.image_descriptions.append(description)
+            return description
 
         return self._mutate(run_id, change)
 

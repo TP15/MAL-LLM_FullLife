@@ -1,9 +1,15 @@
-"""Uploaded documents -> plain text (PDF, DOCX, Markdown/plain text)."""
+"""Uploaded documents -> plain text (PDF, DOCX, Markdown/plain text).
+
+Images are not read here: they are described by a vision model and reviewed (D-037,
+:mod:`mal_copilot.stages.common.images`).
+"""
 
 from __future__ import annotations
 
 import io
 from pathlib import PurePath
+
+from mal_copilot.stages.common.images import IMAGE_SUFFIXES
 
 TEXT_SUFFIXES = {".txt", ".md", ".markdown", ".csv", ".json", ".yaml", ".yml", ".mal", ".html"}
 
@@ -33,4 +39,5 @@ def media_type(filename: str) -> str:
         ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         ".json": "application/json",
         ".md": "text/markdown",
+        **IMAGE_SUFFIXES,
     }.get(suffix, "text/plain")

@@ -1,4 +1,4 @@
-import type { ArtifactKind, LCO, StageArtifact, StageId } from "@/lib/types";
+import type { ArtifactKind, ImageDescription, LCO, StageArtifact, StageId } from "@/lib/types";
 
 export const PRIMARY_KIND: Record<StageId, ArtifactKind> = { dsl: "mal_source", instance: "instance_model", simulation: "sim_config" };
 
@@ -68,4 +68,9 @@ export function recalledInput(runId: string, stage: StageId): string {
   } catch {
     return "";
   }
+}
+
+/** How an image description is inserted into a stage input (D-037): marked, so it is checked. */
+export function imageBlock(d: ImageDescription): string {
+  return `--- Image ${d.filename} (${d.image_id}, described by ${d.model ?? "a vision model"}; check it against the image) ---\n${d.text}`;
 }

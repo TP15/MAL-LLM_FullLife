@@ -14,6 +14,7 @@ Every call is recorded in :attr:`FakeLLMClient.calls` so tests can assert on pro
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, TypeVar
@@ -23,6 +24,7 @@ from pydantic import BaseModel
 from mal_copilot.errors import FixtureMissing
 from mal_copilot.llm.base import (
     CallContext,
+    ImageInput,
     LLMUsage,
     StructuredResult,
     TextResult,
@@ -39,6 +41,7 @@ class RecordedCall:
     ctx: CallContext
     schema: str | None
     model: str | None
+    images: int = 0  # number of images sent with the call
 
 
 def fixture_path(root: Path, ctx: CallContext, structured: bool) -> Path:
@@ -107,7 +110,8 @@ class FakeLLMClient:
         ctx: CallContext,
         model: str | None = None,
         temperature: float | None = None,
+        images: Sequence[ImageInput] = (),
     ) -> TextResult:
-        self.calls.append(RecordedCall(system, prompt, ctx, None, model))
+        self.calls.append(RecordedCall(system, prompt, ctx, None, model, len(images)))
         text = self._next(ctx, structured=False)
         return TextResult(text=text, usage=self._usage(system + prompt, text, model))

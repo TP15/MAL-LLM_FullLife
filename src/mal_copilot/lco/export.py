@@ -27,6 +27,7 @@ def export_run(
             a.sha256: (a.blob_uri, a.stage, a.media_type) for a in lco.artifacts
         }
         refs.update({a.sha256: (a.blob_uri, None, a.media_type) for a in lco.user_intent.attachments})
+        refs.update({i.sha256: (i.blob_uri, i.stage, i.media_type) for i in lco.image_descriptions})
         data["blobs"] = {
             sha: {
                 "content_b64": base64.b64encode(blobs.get(uri, sha)).decode(),
@@ -66,4 +67,6 @@ def import_run(repo: LCORepository, blobs: BlobStore, data: dict[str, Any]) -> s
             for a in lco.user_intent.attachments
         ]
         lco.user_intent = lco.user_intent.model_copy(update={"attachments": attachments})
+    for image in lco.image_descriptions:
+        image.blob_uri = new_uri.get(image.sha256, image.blob_uri)
     return repo.import_run(lco)

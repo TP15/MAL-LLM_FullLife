@@ -36,6 +36,7 @@ from mal_copilot.lco.models import (
     utcnow,
 )
 from mal_copilot.llm.base import CallContext
+from mal_copilot.stages.common import images
 from mal_copilot.stages.common.base import StageService
 from mal_copilot.stages.common.glossary import build_glossary
 from mal_copilot.stages.common.rationale import draft_rationale, extract_rationale
@@ -144,6 +145,15 @@ class Stage1Service(StageService):
 
     # ---- operations ----------------------------------------------------------------------------
 
+    def _document_text(self, run_id: str, name: str, data: bytes) -> str:
+        """Text of an attachment; an image contributes its (possibly corrected) description."""
+        if images.sniff(data) is None and not images.is_image_name(name):
+            return extract_text(name, data)
+        description = self.describe_image(run_id, name, data)  # reuses a reviewed description
+        current = self.lco(run_id).current_image_description(self.stage, description.sha256)
+        text = current.text if current is not None else description.text
+        return f"(image, described as text; check the description in the UI)\n{text}"
+
     def create_run(
         self, prompt: str, files: list[tuple[str, bytes]] | None = None, name: str | None = None
     ) -> str:
@@ -178,7 +188,9 @@ class Stage1Service(StageService):
         run_id = run_id or self.create_run(prompt, files)
         self.ensure_started(run_id, actor)
 
-        documents = "\n\n".join(f"--- {name} ---\n{extract_text(name, data)}" for name, data in files)
+        documents = "\n\n".join(
+            f"--- {name} ---\n{self._document_text(run_id, name, data)}" for name, data in files
+        )
         knowledge = "\n\n".join(rag.retrieve(self.settings.rag_index_path, prompt, self.settings.rag_top_k))
         user_prompt = prompts.USER_PROMPT_TEMPLATE.format(
             prompt=prompt,

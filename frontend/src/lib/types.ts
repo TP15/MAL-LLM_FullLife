@@ -136,6 +136,24 @@ export interface AttachmentRef {
   media_type: string;
 }
 
+/** Text that stands for an uploaded image (D-037); a human correction supersedes the model's text. */
+export interface ImageDescription {
+  image_id: string;
+  stage: StageId;
+  filename: string;
+  media_type: string;
+  blob_uri: string;
+  sha256: string;
+  size_bytes: number;
+  text: string;
+  created_by: "copilot" | "human";
+  actor: string | null;
+  provider: string | null;
+  model: string | null;
+  supersedes: string | null;
+  created_at: string;
+}
+
 export interface LCO {
   schema_version: string;
   run_id: string;
@@ -150,6 +168,7 @@ export interface LCO {
   digests: StageDigest[];
   gate_events: GateEvent[];
   token_ledger: TokenLedgerEntry[];
+  image_descriptions?: ImageDescription[];
 }
 
 export interface RunSummary {

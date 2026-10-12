@@ -6,7 +6,8 @@ operations:
 * :meth:`LLMClient.generate_structured` - the answer must conform to a Pydantic model; the client
   passes the model's JSON schema to the provider's structured-output feature and validates the
   answer again with Pydantic (a provider guarantee is never trusted blindly).
-* :meth:`LLMClient.generate_text` - free text.
+* :meth:`LLMClient.generate_text` - free text, optionally about images (``images``): used only to
+  turn an uploaded image into text that the supervisor reviews (D-037); every other call is text.
 
 Concrete providers (Gemini, Claude, OpenAI) only implement one method, :meth:`ProviderClient._call`,
 that sends ``system``/``prompt`` (and optionally a JSON schema) and returns the raw text plus the
@@ -23,6 +24,7 @@ from __future__ import annotations
 import json
 import time
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Generic, Protocol, TypeVar
 
@@ -49,6 +51,17 @@ class CallContext:
     stage: StageId | None
     purpose: str  # generation, retry, rationale, glossary, digest, inventory, report, ...
     attempt: int = 1
+
+
+@dataclass(frozen=True)
+class ImageInput:
+    """An image sent with a text call (PNG, JPEG, GIF or WEBP; D-037)."""
+
+    data: bytes
+    media_type: str
+
+    def __repr__(self) -> str:  # never dump image bytes into logs or tracebacks
+        return f"ImageInput({self.media_type}, {len(self.data)} bytes)"
 
 
 @dataclass(frozen=True)
@@ -107,6 +120,7 @@ class LLMClient(Protocol):
         ctx: CallContext,
         model: str | None = None,
         temperature: float | None = None,
+        images: Sequence[ImageInput] = (),
     ) -> TextResult: ...
 
 
@@ -158,8 +172,10 @@ class ProviderClient(ABC):
         schema_name: str,
         model: str,
         temperature: float | None,
+        images: Sequence[ImageInput] = (),
     ) -> RawResponse:
-        """Send one request. ``json_schema`` is ``None`` for free-text calls."""
+        """Send one request. ``json_schema`` is ``None`` for free-text calls; ``images`` precede
+        the prompt in the user message."""
 
     @abstractmethod
     def _is_transient(self, exc: BaseException) -> bool:
@@ -175,6 +191,7 @@ class ProviderClient(ABC):
         schema_name: str,
         model: str | None,
         temperature: float | None,
+        images: Sequence[ImageInput] = (),
     ) -> tuple[RawResponse, int]:
         chosen = model or self.default_model
         temp = temperature if temperature is not None else self.default_temperature
@@ -195,6 +212,7 @@ class ProviderClient(ABC):
                         schema_name=schema_name,
                         model=chosen,
                         temperature=temp,
+                        images=images,
                     )
         except Exception as exc:
             if self._is_transient(exc):
@@ -240,6 +258,7 @@ class ProviderClient(ABC):
         ctx: CallContext,
         model: str | None = None,
         temperature: float | None = None,
+        images: Sequence[ImageInput] = (),
     ) -> TextResult:
-        raw, latency = self._invoke(system, prompt, None, "text", model, temperature)
+        raw, latency = self._invoke(system, prompt, None, "text", model, temperature, images)
         return TextResult(text=raw.text, usage=self._usage(raw, latency))

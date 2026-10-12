@@ -18,10 +18,12 @@ Request settings
 
 from __future__ import annotations
 
+import base64
+from collections.abc import Sequence
 from typing import Any
 
 from mal_copilot.errors import LLMOutputError
-from mal_copilot.llm.base import ProviderClient, RawResponse
+from mal_copilot.llm.base import ImageInput, ProviderClient, RawResponse
 
 _FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
@@ -63,6 +65,7 @@ class AnthropicClient(ProviderClient):
         schema_name: str,
         model: str,
         temperature: float | None,
+        images: Sequence[ImageInput] = (),
     ) -> RawResponse:
         output_config: dict[str, Any] = {"effort": self.effort}
         if json_schema is not None:
@@ -71,7 +74,7 @@ class AnthropicClient(ProviderClient):
             "model": model,
             "max_tokens": self.max_output_tokens,
             "system": system,
-            "messages": [{"role": "user", "content": prompt}],
+            "messages": [{"role": "user", "content": _content(prompt, images)}],
             "thinking": {"type": "adaptive"},
             "output_config": output_config,
         }
@@ -102,3 +105,21 @@ class AnthropicClient(ProviderClient):
         return isinstance(exc, anthropic.APIStatusError) and (
             exc.status_code == 429 or exc.status_code >= 500
         )
+
+
+def _content(prompt: str, images: Sequence[ImageInput]) -> Any:
+    """Plain text, or image blocks followed by the text block."""
+    if not images:
+        return prompt
+    blocks: list[dict[str, Any]] = [
+        {
+            "type": "image",
+            "source": {
+                "type": "base64",
+                "media_type": i.media_type,
+                "data": base64.b64encode(i.data).decode("ascii"),
+            },
+        }
+        for i in images
+    ]
+    return [*blocks, {"type": "text", "text": prompt}]

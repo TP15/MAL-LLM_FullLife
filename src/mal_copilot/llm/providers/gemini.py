@@ -11,9 +11,10 @@ Structured output uses ``response_mime_type="application/json"`` with ``response
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
-from mal_copilot.llm.base import ProviderClient, RawResponse
+from mal_copilot.llm.base import ImageInput, ProviderClient, RawResponse
 
 
 class GeminiClient(ProviderClient):
@@ -49,6 +50,7 @@ class GeminiClient(ProviderClient):
         schema_name: str,
         model: str,
         temperature: float | None,
+        images: Sequence[ImageInput] = (),
     ) -> RawResponse:
         config: dict[str, Any] = {
             "system_instruction": system,
@@ -59,8 +61,12 @@ class GeminiClient(ProviderClient):
         if json_schema is not None:
             config["response_mime_type"] = "application/json"
             config["response_json_schema"] = json_schema
+        contents: Any = prompt
+        if images:
+            parts = [self._types.Part.from_bytes(data=i.data, mime_type=i.media_type) for i in images]
+            contents = [*parts, prompt]
         response = self._client.models.generate_content(
-            model=model, contents=prompt, config=self._types.GenerateContentConfig(**config)
+            model=model, contents=contents, config=self._types.GenerateContentConfig(**config)
         )
         usage = response.usage_metadata
         return RawResponse(

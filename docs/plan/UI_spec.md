@@ -37,7 +37,7 @@ async job infrastructure (WP6; the MVP calls synchronous endpoints and shows pro
 | Shape | radius `0.75rem` (cards 12px, buttons 10px), cards `rgba(26,26,26,.8)` | keep |
 | Layout | single column, `max-width: 768px`: header logo "MAL-LLM" → collapsible "Gemini API Key" card → upload dropzone + prompt + Send → response area | widen to a workspace (§4) |
 | API key | password field with show/hide, note "stored locally in your browser", link to Google AI Studio; stored in `localStorage["mal-llm-api-key"]` | extend to three providers (§5) |
-| Upload | dropzone "PDF, DOC, TXT, MD, CSV, JSON" | keep; reuse in stages 1–3 |
+| Upload | dropzone "PDF, DOC, TXT, MD, CSV, JSON" | keep; reuse in stages 1–3; images (PNG, JPG, WEBP, GIF) are described as reviewable text (D-037) |
 | Backend | `POST https://mal-llm-backend-…run.app/generate-mal` | keep working as "classic mode" until stage 1 v1 API is live |
 | Empty state | prompt placeholder "Configure API settings first..." while no key is set | keep the pattern for every action |
 

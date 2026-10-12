@@ -52,8 +52,11 @@ RUN chmod +x /app/malc
 COPY --from=ui /ui/dist /app/ui
 COPY cases/demo/fixtures /app/demo-fixtures
 
+# Gemini without a user key does NOT fall back to Vertex AI unless enabled explicitly (D-036):
+# deploy/deploy.sh sets MALC_GEMINI_USE_VERTEX=true, a console deployment leaves it off.
 ENV PATH="/app/.venv/bin:$PATH" \
     MALC_ENV=gcp \
+    MALC_GEMINI_USE_VERTEX=false \
     MALC_STORAGE_BACKEND=gcs \
     MALC_MALC_PATH=/app/malc \
     MALC_RAG_INDEX_PATH=/app/faiss_index \

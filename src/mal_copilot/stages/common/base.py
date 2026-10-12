@@ -9,6 +9,7 @@ and question drafts, and the gate operations (approve / override / reopen).
 from __future__ import annotations
 
 from mal_copilot.config import Settings
+from mal_copilot.errors import InvalidTransition
 from mal_copilot.lco import protocol
 from mal_copilot.lco.digest import DigestWriter
 from mal_copilot.lco.models import (
@@ -17,6 +18,8 @@ from mal_copilot.lco.models import (
     DecisionDraft,
     DesignDecision,
     GateEvent,
+    ImageDescription,
+    ImageDescriptionDraft,
     LifecycleContext,
     OpenQuestion,
     QuestionDraft,
@@ -27,6 +30,7 @@ from mal_copilot.lco.models import (
     ValidationResult,
 )
 from mal_copilot.llm.base import LLMClient
+from mal_copilot.stages.common import images
 from mal_copilot.storage.base import BlobStore
 from mal_copilot.storage.repository import LCORepository
 
@@ -97,6 +101,60 @@ class StageService:
         """Retry the digest of an approved stage (after a failed digest call, UI spec §7)."""
         return protocol.regenerate_digest(
             self.repo, self.blobs, run_id, self.stage, DigestWriter(self.llm, self.settings)
+        )
+
+    # ---- images (D-037) -------------------------------------------------------------------------
+
+    def describe_image(self, run_id: str, filename: str, data: bytes) -> ImageDescription:
+        """Store an uploaded image and its description by the vision model (reused if known)."""
+        media_type = images.check_image(filename, data, self.settings)
+        ref = self.blobs.put(run_id, self.stage, data, media_type, images.EXTENSIONS[media_type])
+        known = self.lco(run_id).current_image_description(self.stage, ref.sha256)
+        if known is not None:  # same image again: no second LLM call, the reviewed text stays
+            return known
+        result = images.describe_image(
+            self.llm,
+            self.settings,
+            run_id=run_id,
+            stage=self.stage,
+            filename=filename,
+            data=data,
+            media_type=media_type,
+        )
+        return self.repo.add_image_description(
+            run_id,
+            ImageDescriptionDraft(
+                stage=self.stage,
+                filename=filename,
+                media_type=media_type,
+                blob_uri=ref.uri,
+                sha256=ref.sha256,
+                size_bytes=ref.size_bytes,
+                text=result.text,
+                created_by="copilot",
+                provider=result.usage.provider,
+                model=result.usage.model,
+            ),
+        )
+
+    def correct_image_description(
+        self, run_id: str, image_id: str, text: str, actor: str
+    ) -> ImageDescription:
+        """The supervisor's correction; it supersedes the description ``image_id``."""
+        previous = self.lco(run_id).image_description(image_id)
+        if previous is None or previous.stage != self.stage:
+            raise InvalidTransition("UNKNOWN_IMAGE", f"unknown image description {image_id}")
+        return self.repo.add_image_description(
+            run_id,
+            ImageDescriptionDraft(
+                **previous.model_dump(
+                    include={"stage", "filename", "media_type", "blob_uri", "sha256", "size_bytes"}
+                ),
+                text=text.strip(),
+                created_by="human",
+                actor=actor,
+                supersedes=image_id,
+            ),
         )
 
     def override(self, run_id: str, actor: str, decision_ids: list[str], reason: str) -> GateEvent:
