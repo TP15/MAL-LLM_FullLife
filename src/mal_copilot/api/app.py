@@ -94,6 +94,11 @@ from mal_copilot.pipeline import (
 log = logging.getLogger(__name__)
 
 #: Exceptions of these packages come from an LLM provider SDK ...
+VERTEX_AI_DISABLED = (
+    "Gemini was called through Vertex AI (no API key was sent), but the Vertex AI API is not enabled "
+    "in this Google Cloud project. Enter a Gemini API key in the settings and set "
+    "MALC_GEMINI_USE_VERTEX=false on the service, or enable the Vertex AI API (D-036)."
+)
 PROVIDER_MODULES = ("google.genai", "anthropic", "openai", "httpx", "httpx2")
 #: ... and of these from Google Cloud itself (Cloud Storage, Secret Manager, credentials).
 CLOUD_MODULES = ("google.api_core", "google.cloud", "google.auth", "grpc")
@@ -223,6 +228,8 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
         if _from(exc, CLOUD_MODULES):  # e.g. a missing bucket permission
             return _error(502, "GOOGLE_CLOUD_ERROR", message)
         if _from(exc, PROVIDER_MODULES):
+            if "SERVICE_DISABLED" in message and "aiplatform.googleapis.com" in message:
+                return _error(502, "VERTEX_AI_DISABLED", VERTEX_AI_DISABLED, message[:1000])
             return _error(502, "LLM_PROVIDER_ERROR", message)
         return _error(500, "INTERNAL_ERROR", message)
 

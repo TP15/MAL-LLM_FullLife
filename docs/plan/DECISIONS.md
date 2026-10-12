@@ -232,3 +232,12 @@ normalisation (NFKC, quotes/dashes unified, markup removed, whitespace collapsed
 description's own span** (widened to whole words), so every stored quote still occurs verbatim in the user's text
 and the model's wording is never trusted. Translated or invented quotes are still rejected. The prompt now asks
 explicitly for a character-by-character copy in the description's language.
+
+### D-036 The container image does not fall back to Vertex AI — PROPOSED
+`gemini_use_vertex` defaults to `true` (D-005), so a console deployment without `MALC_GEMINI_USE_VERTEX=false`
+reported server credentials for Gemini: the UI then sent requests without the user's key, and they failed with
+`403 SERVICE_DISABLED` because the Vertex AI API was not enabled. The image now sets `MALC_GEMINI_USE_VERTEX=false`;
+`deploy/deploy.sh`, which enables the API and grants the role, sets it to `true` explicitly. Local runs keep the
+default of `config.py`. A provider error naming the disabled Vertex AI API is reported as `VERTEX_AI_DISABLED` with
+the fix in the message.
+

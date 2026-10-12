@@ -41,9 +41,9 @@ chosen branch and redeploys the service.
 6. Billing *request-based*, minimum instances `0`, **maximum instances `1`**.
 7. Container (*Edit container*):
    * port `8080`, **memory 2 GiB, CPU 2**, **request timeout 3600** seconds;
-   * *Variables*: `MALC_GCS_BUCKET` = your bucket name, `MALC_GEMINI_USE_VERTEX` = `false`
-     (every user brings an own key in the UI; without it, calls without key would go to Vertex AI
-     and be billed to the project);
+   * *Variables*: `MALC_GCS_BUCKET` = your bucket name. `MALC_GEMINI_USE_VERTEX` is `false` in the
+     image (D-036): every user brings an own key in the UI. Set it to `true` only if calls without
+     a key should go to Vertex AI (API enabled, billed to the project);
    * *Secrets*: reference `mal-copilot-access-token` (version *latest*) as environment variable
      **`MALC_ACCESS_TOKEN`**; accept the offer to grant the service account access to the secret.
 8. *Create*. The first build takes about 5–10 minutes.
@@ -68,6 +68,7 @@ be deleted once the new service is in use.
 | `MALC_GCS_BUCKET must be set for storage_backend=gcs` | The variable is missing or misspelt. *Edit & deploy new revision* → *Variables & Secrets* → `MALC_GCS_BUCKET` = bucket name (with or without `gs://`). |
 | `403 ... storage.objects.list` / `storage.objects.create` (code `GOOGLE_CLOUD_ERROR`) | Wrong bucket name in `MALC_GCS_BUCKET` (it must be *your* bucket, bucket names are global), or the service account lacks *Storage Object Admin* on it (step 9). |
 | `LLM_NOT_CONFIGURED` in the UI | No key for the active provider: enter it in the settings (gear icon). |
+| `VERTEX_AI_DISABLED`, or `403 PERMISSION_DENIED ... aiplatform.googleapis.com ... SERVICE_DISABLED` | A Gemini call without a user key went to Vertex AI, which is not enabled in the project. Set `MALC_GEMINI_USE_VERTEX` = `false` (the image default since D-036) and enter the Gemini key in the settings; or enable the Vertex AI API and give the service account *Vertex AI User* if the server should pay for the calls. |
 | Settings dialog: "The server could not provide the model list" | The message below it names the server error; see the rows above. |
 
 ## 1. One-time setup (command line)

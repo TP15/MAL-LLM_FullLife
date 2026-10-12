@@ -40,6 +40,8 @@ case "$PROVIDER" in
 esac
 
 ENV_VARS="MALC_ENV=gcp,MALC_STORAGE_BACKEND=gcs,MALC_GCS_BUCKET=${BUCKET},MALC_VERTEX_PROJECT=${PROJECT_ID},MALC_VERTEX_LOCATION=${VERTEX_LOCATION}"
+# The image keeps Vertex AI off (D-036); this script enables the API (setup_gcp.sh) and uses it.
+ENV_VARS="${ENV_VARS},MALC_GEMINI_USE_VERTEX=true"
 # UI and API share one origin (D-030): no cross-origin requests are needed.
 ENV_VARS="${ENV_VARS},MALC_CORS_ORIGINS=[]"
 if [ "$DEMO" = "true" ]; then
