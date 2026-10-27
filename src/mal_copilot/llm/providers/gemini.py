@@ -50,11 +50,12 @@ class GeminiClient(ProviderClient):
         schema_name: str,
         model: str,
         temperature: float | None,
+        max_output_tokens: int,
         images: Sequence[ImageInput] = (),
     ) -> RawResponse:
         config: dict[str, Any] = {
             "system_instruction": system,
-            "max_output_tokens": self.max_output_tokens,
+            "max_output_tokens": max_output_tokens,
         }
         if temperature is not None:
             config["temperature"] = temperature

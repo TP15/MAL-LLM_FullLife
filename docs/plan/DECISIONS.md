@@ -255,3 +255,12 @@ from the magic bytes, size `MALC_IMAGE_MAX_BYTES` (10 MB), description non-empty
 The LCO gains `image_descriptions` (image blob reference + sha256, text, model, actor, supersedes). The description is
 an LLM output that enters the pipeline as reviewed input; the evaluation should report when a case used images.
 
+### D-038 The stage-1 language gets its own, larger output-token budget — PROPOSED
+The size of a generated language grows with the number of assets and attack steps in the scenario, but every call
+shared one budget (`MALC_LLM_MAX_OUTPUT_TOKENS`, 32000). On Gemini thinking tokens count against that budget, and a
+truncated answer is not parseable JSON: the repair loop then regenerates with the same budget and fails again. Nothing
+else caps the language (the portable schema drops `maxItems`, the prompt asks for complete attack paths). The
+generation, repair (patch and full) and refinement calls of stage 1 now use `MALC_LLM_MAX_OUTPUT_TOKENS_LANGUAGE`
+(default 65536, the maximum output of Gemini 3.1 Pro); all other calls keep the default budget. The budget travels in
+`CallContext.max_output_tokens`, so the `LLMClient` protocol, the fake client and the fixtures are unchanged. The
+budget is an upper bound and does not change what the model generates for small scenarios.

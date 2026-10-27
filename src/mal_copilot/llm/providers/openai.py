@@ -33,13 +33,14 @@ class OpenAIClient(ProviderClient):
         schema_name: str,
         model: str,
         temperature: float | None,
+        max_output_tokens: int,
         images: Sequence[ImageInput] = (),
     ) -> RawResponse:
         request: dict[str, Any] = {
             "model": model,
             "instructions": system,
             "input": _input(prompt, images),
-            "max_output_tokens": self.max_output_tokens,
+            "max_output_tokens": max_output_tokens,
         }
         if temperature is not None:
             request["temperature"] = temperature

@@ -65,6 +65,7 @@ class AnthropicClient(ProviderClient):
         schema_name: str,
         model: str,
         temperature: float | None,
+        max_output_tokens: int,
         images: Sequence[ImageInput] = (),
     ) -> RawResponse:
         output_config: dict[str, Any] = {"effort": self.effort}
@@ -72,7 +73,7 @@ class AnthropicClient(ProviderClient):
             output_config["format"] = {"type": "json_schema", "schema": json_schema}
         request: dict[str, Any] = {
             "model": model,
-            "max_tokens": self.max_output_tokens,
+            "max_tokens": max_output_tokens,
             "system": system,
             "messages": [{"role": "user", "content": _content(prompt, images)}],
             "thinking": {"type": "adaptive"},
