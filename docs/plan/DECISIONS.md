@@ -264,3 +264,9 @@ generation, repair (patch and full) and refinement calls of stage 1 now use `MAL
 (default 65536, the maximum output of Gemini 3.1 Pro); all other calls keep the default budget. The budget travels in
 `CallContext.max_output_tokens`, so the `LLMClient` protocol, the fake client and the fixtures are unchanged. The
 budget is an upper bound and does not change what the model generates for small scenarios.
+A truncated answer is now detected from the provider's stop reason (Gemini `MAX_TOKENS`, Claude `max_tokens`, OpenAI
+`incomplete`/`max_output_tokens`) and raised as `LLMOutputTruncated`; the repair loop reports the diagnostic
+`LLM_OUTPUT_TRUNCATED` (naming the setting to raise) and stops instead of regenerating with the same budget. The
+stage-1 system prompt gains rule 10: the size of the language follows the source, every named asset, attack step and
+defense is modelled and none is merged or left out to keep the language short. This is a prompt change; generations
+before and after it are not directly comparable in the evaluation.

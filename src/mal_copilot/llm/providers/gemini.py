@@ -70,6 +70,8 @@ class GeminiClient(ProviderClient):
             model=model, contents=contents, config=self._types.GenerateContentConfig(**config)
         )
         usage = response.usage_metadata
+        candidates = getattr(response, "candidates", None) or []
+        finish = candidates[0].finish_reason if candidates else None
         return RawResponse(
             text=response.text or "",
             model=getattr(response, "model_version", None) or model,
@@ -79,6 +81,7 @@ class GeminiClient(ProviderClient):
             if usage
             else 0,
             cached_tokens=(usage.cached_content_token_count or 0) if usage else 0,
+            truncated=finish == self._types.FinishReason.MAX_TOKENS,
         )
 
     def _is_transient(self, exc: BaseException) -> bool:

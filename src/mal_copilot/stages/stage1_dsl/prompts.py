@@ -6,7 +6,8 @@ engineer, explains every construct of the JSON representation field by field and
 rules; the user prompt supplies the scenario (optionally enriched with retrieved CAPEC knowledge and
 uploaded documents). Compared with the original prompt, the role-name explanation of associations
 is corrected (see ``docs/notes/legacy_comparison.md``) and the defense semantics of MAL are stated
-explicitly; the original rules "no attacker asset" and "no empty assets" are kept.
+explicitly; the original rules "no attacker asset" and "no empty assets" are kept. Rule 10 lets the
+size of the language follow the source (D-038).
 """
 
 from __future__ import annotations
@@ -52,6 +53,8 @@ Consistency rules (the language is compiled; violations are rejected)
 8. Names are identifiers (letters, digits, underscore). Reserved words must not be used as names:
    C, I, A, E, let, include, abstract, asset, category, associations, extends, info.
 9. Use realistic TTCs; prefer the named distributions when the source gives no numbers.
+10. Let the size of the language follow the source: model every asset, attack step and defense it
+    names. Do not merge, abbreviate or leave out elements to keep the language short.
 """
 
 USER_PROMPT_TEMPLATE = """Create a MAL language for the following scenario.

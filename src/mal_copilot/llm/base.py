@@ -36,7 +36,7 @@ from tenacity import (
     wait_random_exponential,
 )
 
-from mal_copilot.errors import LLMOutputError, LLMTransportError
+from mal_copilot.errors import LLMOutputError, LLMOutputTruncated, LLMTransportError
 from mal_copilot.lco.models import StageId
 from mal_copilot.llm.schema_utils import portable_schema
 
@@ -98,6 +98,7 @@ class RawResponse:
     input_tokens: int = 0
     output_tokens: int = 0
     cached_tokens: int = 0
+    truncated: bool = False  # the answer stopped at the output-token budget
 
 
 class LLMClient(Protocol):
@@ -254,6 +255,15 @@ class ProviderClient(ABC):
             temperature,
             max_output_tokens=ctx.max_output_tokens,
         )
+        if raw.truncated:
+            budget = ctx.max_output_tokens or self.max_output_tokens
+            exc = LLMOutputTruncated(
+                raw.text[-2000:],
+                f"answer truncated at the output-token budget ({budget} tokens); raise "
+                "MALC_LLM_MAX_OUTPUT_TOKENS_LANGUAGE (stage 1) or MALC_LLM_MAX_OUTPUT_TOKENS",
+            )
+            exc.usage = self._usage(raw, latency)
+            raise exc
         try:
             value = parse_structured(raw.text, schema)
         except LLMOutputError as exc:

@@ -64,6 +64,9 @@ class OpenAIClient(ProviderClient):
             input_tokens=usage.input_tokens if usage else 0,
             output_tokens=usage.output_tokens if usage else 0,
             cached_tokens=cached,
+            truncated=response.status == "incomplete"
+            and response.incomplete_details is not None
+            and response.incomplete_details.reason == "max_output_tokens",
         )
 
     def _is_transient(self, exc: BaseException) -> bool:

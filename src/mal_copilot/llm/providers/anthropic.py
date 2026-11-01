@@ -96,6 +96,7 @@ class AnthropicClient(ProviderClient):
             input_tokens=(usage.input_tokens or 0) + (usage.cache_creation_input_tokens or 0),
             output_tokens=usage.output_tokens or 0,
             cached_tokens=usage.cache_read_input_tokens or 0,
+            truncated=message.stop_reason == "max_tokens",
         )
 
     def _is_transient(self, exc: BaseException) -> bool:

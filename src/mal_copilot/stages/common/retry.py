@@ -38,7 +38,7 @@ import jsonpatch
 from pydantic import BaseModel, Field, ValidationError
 
 from mal_copilot.config import Settings
-from mal_copilot.errors import LLMOutputError
+from mal_copilot.errors import LLMOutputError, LLMOutputTruncated
 from mal_copilot.lco.models import Diagnostic, Severity, StageId, ValidationResult
 from mal_copilot.llm.base import CallContext, LLMClient
 from mal_copilot.storage.base import sha256_hex
@@ -82,6 +82,8 @@ def apply_patch(document: dict[str, Any], operations: list[PatchOperation]) -> d
 
 def diagnostics_from_output_error(exc: LLMOutputError) -> list[Diagnostic]:
     """Turn a schema-validation failure of an LLM answer into ``SCHEMA_*`` diagnostics."""
+    if isinstance(exc, LLMOutputTruncated):
+        return [Diagnostic(severity=Severity.ERROR, code=exc.code, message=str(exc.validation_errors))]
     if isinstance(exc.validation_errors, str):
         return [
             Diagnostic(severity=Severity.ERROR, code="SCHEMA_INVALID_JSON", message=exc.validation_errors)
@@ -224,8 +226,10 @@ class RepairLoop(Generic[T]):
                 # findings of the last well-formed candidate and add the new problem.
                 errors = validator_errors + diagnostics
             outcome.history.append(diagnostics)
-            if attempt > self.settings.max_retries:
-                break
+            if attempt > self.settings.max_retries or any(
+                d.code == LLMOutputTruncated.code for d in diagnostics
+            ):
+                break  # retries exhausted, or truncated: the same budget would truncate again
             use_patch = (
                 self.settings.retry_strategy == "patch"
                 and last_valid_shape is not None
