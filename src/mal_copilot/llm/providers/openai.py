@@ -33,13 +33,14 @@ class OpenAIClient(ProviderClient):
         schema_name: str,
         model: str,
         temperature: float | None,
+        max_output_tokens: int,
         images: Sequence[ImageInput] = (),
     ) -> RawResponse:
         request: dict[str, Any] = {
             "model": model,
             "instructions": system,
             "input": _input(prompt, images),
-            "max_output_tokens": self.max_output_tokens,
+            "max_output_tokens": max_output_tokens,
         }
         if temperature is not None:
             request["temperature"] = temperature
@@ -63,6 +64,9 @@ class OpenAIClient(ProviderClient):
             input_tokens=usage.input_tokens if usage else 0,
             output_tokens=usage.output_tokens if usage else 0,
             cached_tokens=cached,
+            truncated=response.status == "incomplete"
+            and response.incomplete_details is not None
+            and response.incomplete_details.reason == "max_output_tokens",
         )
 
     def _is_transient(self, exc: BaseException) -> bool:

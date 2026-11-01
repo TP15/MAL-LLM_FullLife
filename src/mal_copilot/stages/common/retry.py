@@ -38,7 +38,7 @@ import jsonpatch
 from pydantic import BaseModel, Field, ValidationError
 
 from mal_copilot.config import Settings
-from mal_copilot.errors import LLMOutputError
+from mal_copilot.errors import LLMOutputError, LLMOutputTruncated
 from mal_copilot.lco.models import Diagnostic, Severity, StageId, ValidationResult
 from mal_copilot.llm.base import CallContext, LLMClient
 from mal_copilot.storage.base import sha256_hex
@@ -82,6 +82,8 @@ def apply_patch(document: dict[str, Any], operations: list[PatchOperation]) -> d
 
 def diagnostics_from_output_error(exc: LLMOutputError) -> list[Diagnostic]:
     """Turn a schema-validation failure of an LLM answer into ``SCHEMA_*`` diagnostics."""
+    if isinstance(exc, LLMOutputTruncated):
+        return [Diagnostic(severity=Severity.ERROR, code=exc.code, message=str(exc.validation_errors))]
     if isinstance(exc.validation_errors, str):
         return [
             Diagnostic(severity=Severity.ERROR, code="SCHEMA_INVALID_JSON", message=exc.validation_errors)
@@ -129,6 +131,7 @@ class RepairLoop(Generic[T]):
         schema: type[T],
         evaluate: Callable[[T, int], ValidationResult],
         purpose: str = "generation",
+        max_output_tokens: int | None = None,
     ) -> None:
         self.llm = llm
         self.settings = settings
@@ -138,6 +141,7 @@ class RepairLoop(Generic[T]):
         self.schema = schema
         self.evaluate = evaluate
         self.purpose = purpose  # ledger/fixture purpose of the first call
+        self.max_output_tokens = max_output_tokens  # None: provider default
         self.retry_purpose = "retry" if purpose == "generation" else f"{purpose}_retry"
 
     def _generate(self, prompt: str, attempt: int, purpose: str) -> tuple[T | None, list[Diagnostic]]:
@@ -146,7 +150,7 @@ class RepairLoop(Generic[T]):
                 system=self.system,
                 prompt=prompt,
                 schema=self.schema,
-                ctx=CallContext(self.run_id, self.stage, purpose, attempt),
+                ctx=CallContext(self.run_id, self.stage, purpose, attempt, self.max_output_tokens),
                 model=self.settings.main_model(),
             )
             return result.value, []
@@ -173,7 +177,7 @@ class RepairLoop(Generic[T]):
                 system=self.system,
                 prompt=prompt,
                 schema=PatchProposal,
-                ctx=CallContext(self.run_id, self.stage, self.retry_purpose, attempt),
+                ctx=CallContext(self.run_id, self.stage, self.retry_purpose, attempt, self.max_output_tokens),
                 model=self.settings.main_model(),
             ).value
         except LLMOutputError as exc:
@@ -222,8 +226,10 @@ class RepairLoop(Generic[T]):
                 # findings of the last well-formed candidate and add the new problem.
                 errors = validator_errors + diagnostics
             outcome.history.append(diagnostics)
-            if attempt > self.settings.max_retries:
-                break
+            if attempt > self.settings.max_retries or any(
+                d.code == LLMOutputTruncated.code for d in diagnostics
+            ):
+                break  # retries exhausted, or truncated: the same budget would truncate again
             use_patch = (
                 self.settings.retry_strategy == "patch"
                 and last_valid_shape is not None

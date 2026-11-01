@@ -7,6 +7,7 @@ import json
 import pytest
 from pydantic import ValidationError
 
+from mal_copilot.errors import LLMOutputTruncated
 from mal_copilot.lco.models import ArtifactKind, StageId, StageStatus
 from mal_copilot.stages.common.retry import PatchOperation, apply_patch
 from mal_copilot.stages.stage1_dsl.elements import changed_elements, model_elements
@@ -142,6 +143,21 @@ def test_success_after_patch_and_versions_are_chained(repo, blobs, fake, setting
     assert "MALC_SEMANTIC" in fake.calls[1].prompt
 
 
+def test_truncated_answer_stops_the_repair_loop(repo, blobs, fake, settings) -> None:
+    fake.script = [LLMOutputTruncated("{", "answer truncated at the output-token budget (65536 tokens)")]
+    result = make_service(repo, blobs, fake, settings).generate("x")
+    assert not result.passed and len(fake.calls) == 1
+    assert [d.code for d in result.diagnostics] == ["LLM_OUTPUT_TRUNCATED"]
+
+
+def test_language_calls_get_the_language_token_budget(repo, blobs, fake, settings) -> None:
+    fake.script = [broken_language(), FIX_PATCH, RATIONALE]
+    make_service(repo, blobs, fake, settings, llm_max_output_tokens_language=12345).generate("x")
+    generation, repair, rationale = fake.calls[:3]
+    assert generation.ctx.max_output_tokens == repair.ctx.max_output_tokens == 12345
+    assert rationale.ctx.max_output_tokens is None  # other calls keep the provider default
+
+
 def test_patch_failures_fall_back_to_full_regeneration(repo, blobs, fake, settings) -> None:
     bad_patch = {"operations": [{"op": "remove", "path": "/nope"}], "explanation": "x"}
     fake.script = [broken_language(), bad_patch, bad_patch, LANGUAGE, RATIONALE]
@@ -206,6 +222,8 @@ def test_refine_computes_affected_elements_from_diff(repo, blobs, fake, settings
     decision = repo.get_run(run_id).decision(result.decision_ids[0])
     assert result.passed and decision.affected_elements == ["User.clickLink"]
     assert decision.origin == "copilot_proposed"
+    refine_call = next(c for c in fake.calls if c.ctx.purpose == "refine")
+    assert refine_call.ctx.max_output_tokens == settings.llm_max_output_tokens_language
 
 
 def test_human_edit_drafts_rationale(repo, blobs, fake, settings) -> None:

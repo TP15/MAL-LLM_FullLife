@@ -133,10 +133,12 @@ def test_gemini_sends_image_parts() -> None:
         schema_name="text",
         model="gemini-x",
         temperature=None,
+        max_output_tokens=4096,
         images=[ImageInput(PNG, "image/png")],
     )
     part, text = sent["contents"]
     assert part.inline_data.mime_type == "image/png" and part.inline_data.data == PNG and text == "describe"
+    assert sent["config"].max_output_tokens == 4096
 
 
 # ---- API ---------------------------------------------------------------------------------------

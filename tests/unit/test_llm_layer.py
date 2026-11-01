@@ -109,6 +109,26 @@ def test_transport_retries_exhausted(monkeypatch) -> None:
         FlakyProvider(failures=5).generate_structured(system="s", prompt="p", schema=Pair, ctx=CTX)
 
 
+class BudgetProvider(FlakyProvider):
+    def __init__(self) -> None:
+        super().__init__(failures=0)
+        self.max_output_tokens = 100
+        self.budgets: list[int] = []
+
+    def _call(self, **kwargs: Any) -> RawResponse:
+        self.budgets.append(kwargs["max_output_tokens"])
+        return super()._call(**kwargs)
+
+
+def test_call_context_overrides_the_output_token_budget() -> None:
+    provider = BudgetProvider()
+    provider.generate_structured(system="s", prompt="p", schema=Pair, ctx=CTX)
+    big = CallContext(run_id=None, stage=StageId.DSL, purpose="generation", max_output_tokens=500)
+    provider.generate_structured(system="s", prompt="p", schema=Pair, ctx=big)
+    provider.generate_text(system="s", prompt="p", ctx=big)
+    assert provider.budgets == [100, 500, 500]
+
+
 def test_portable_schema_has_no_refs_and_closed_objects() -> None:
     schema = portable_schema(MALModel)
     text = str(schema)

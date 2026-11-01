@@ -36,7 +36,7 @@ from tenacity import (
     wait_random_exponential,
 )
 
-from mal_copilot.errors import LLMOutputError, LLMTransportError
+from mal_copilot.errors import LLMOutputError, LLMOutputTruncated, LLMTransportError
 from mal_copilot.lco.models import StageId
 from mal_copilot.llm.schema_utils import portable_schema
 
@@ -51,6 +51,8 @@ class CallContext:
     stage: StageId | None
     purpose: str  # generation, retry, rationale, glossary, digest, inventory, report, ...
     attempt: int = 1
+    #: Output-token budget of this call; ``None`` uses the provider default (``MALC_LLM_MAX_OUTPUT_TOKENS``).
+    max_output_tokens: int | None = None
 
 
 @dataclass(frozen=True)
@@ -96,6 +98,7 @@ class RawResponse:
     input_tokens: int = 0
     output_tokens: int = 0
     cached_tokens: int = 0
+    truncated: bool = False  # the answer stopped at the output-token budget
 
 
 class LLMClient(Protocol):
@@ -172,6 +175,7 @@ class ProviderClient(ABC):
         schema_name: str,
         model: str,
         temperature: float | None,
+        max_output_tokens: int,
         images: Sequence[ImageInput] = (),
     ) -> RawResponse:
         """Send one request. ``json_schema`` is ``None`` for free-text calls; ``images`` precede
@@ -192,6 +196,7 @@ class ProviderClient(ABC):
         model: str | None,
         temperature: float | None,
         images: Sequence[ImageInput] = (),
+        max_output_tokens: int | None = None,
     ) -> tuple[RawResponse, int]:
         chosen = model or self.default_model
         temp = temperature if temperature is not None else self.default_temperature
@@ -212,6 +217,7 @@ class ProviderClient(ABC):
                         schema_name=schema_name,
                         model=chosen,
                         temperature=temp,
+                        max_output_tokens=max_output_tokens or self.max_output_tokens,
                         images=images,
                     )
         except Exception as exc:
@@ -241,8 +247,23 @@ class ProviderClient(ABC):
         temperature: float | None = None,
     ) -> StructuredResult[T]:
         raw, latency = self._invoke(
-            system, prompt, portable_schema(schema), schema.__name__, model, temperature
+            system,
+            prompt,
+            portable_schema(schema),
+            schema.__name__,
+            model,
+            temperature,
+            max_output_tokens=ctx.max_output_tokens,
         )
+        if raw.truncated:
+            budget = ctx.max_output_tokens or self.max_output_tokens
+            exc = LLMOutputTruncated(
+                raw.text[-2000:],
+                f"answer truncated at the output-token budget ({budget} tokens); raise "
+                "MALC_LLM_MAX_OUTPUT_TOKENS_LANGUAGE (stage 1) or MALC_LLM_MAX_OUTPUT_TOKENS",
+            )
+            exc.usage = self._usage(raw, latency)
+            raise exc
         try:
             value = parse_structured(raw.text, schema)
         except LLMOutputError as exc:
@@ -260,5 +281,7 @@ class ProviderClient(ABC):
         temperature: float | None = None,
         images: Sequence[ImageInput] = (),
     ) -> TextResult:
-        raw, latency = self._invoke(system, prompt, None, "text", model, temperature, images)
+        raw, latency = self._invoke(
+            system, prompt, None, "text", model, temperature, images, max_output_tokens=ctx.max_output_tokens
+        )
         return TextResult(text=raw.text, usage=self._usage(raw, latency))

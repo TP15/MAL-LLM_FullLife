@@ -71,6 +71,9 @@ class Settings(BaseSettings):
     llm_timeout_s: int = 300
     llm_transport_attempts: int = 5
     llm_max_output_tokens: int = 32000
+    #: Budget of the stage-1 language generation, repair and refinement calls (D-038): a language grows with
+    #: its assets and attack steps, and thinking tokens count against the budget on Gemini.
+    llm_max_output_tokens_language: int = 65536
     fake_fixtures_dir: str | None = None
     record_fixtures_dir: str | None = None
 

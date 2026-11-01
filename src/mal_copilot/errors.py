@@ -79,6 +79,15 @@ class LLMOutputError(MalCopilotError):
         self.usage: Any = None  # LLMUsage of the failed call, filled in by the LLM layer
 
 
+class LLMOutputTruncated(LLMOutputError):
+    """The answer hit the output-token budget and is incomplete (D-038).
+
+    Retrying with the same budget cannot help, so the repair loop stops on this error.
+    """
+
+    code = "LLM_OUTPUT_TRUNCATED"
+
+
 class FixtureMissing(MalCopilotError):
     """The offline :class:`~mal_copilot.llm.fake.FakeLLMClient` has no fixture for a call."""
 

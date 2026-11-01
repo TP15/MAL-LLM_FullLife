@@ -141,6 +141,7 @@ class Stage1Service(StageService):
             system=system,
             schema=MALModel,
             evaluate=lambda model, attempt: self._store_version(run_id, model),
+            max_output_tokens=self.settings.llm_max_output_tokens_language,
         )
 
     # ---- operations ----------------------------------------------------------------------------
@@ -231,7 +232,9 @@ class Stage1Service(StageService):
                 system=prompts.REFINE_SYSTEM_PROMPT,
                 prompt=prompt + problem,
                 schema=RefineProposal,
-                ctx=CallContext(run_id, self.stage, "refine", attempt),
+                ctx=CallContext(
+                    run_id, self.stage, "refine", attempt, self.settings.llm_max_output_tokens_language
+                ),
                 model=self.settings.main_model(),
             ).value
             try:

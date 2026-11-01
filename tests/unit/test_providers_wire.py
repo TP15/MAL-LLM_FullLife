@@ -209,3 +209,32 @@ def test_transient_classification(status: int, transient: bool) -> None:
     o_exc = openai.APIStatusError("x", response=o_response, body=None)
     assert AnthropicClient("m", api_key="k")._is_transient(a_exc) is transient
     assert OpenAIClient("m", api_key="k")._is_transient(o_exc) is transient
+
+
+def test_gemini_truncated_answer_is_reported() -> None:
+    from google import genai
+    from google.genai import types
+
+    from mal_copilot.errors import LLMOutputTruncated
+    from mal_copilot.llm.providers.gemini import GeminiClient
+
+    response = {
+        "candidates": [
+            {
+                "content": {"role": "model", "parts": [{"text": '{"country": "Swe'}]},
+                "finishReason": "MAX_TOKENS",
+            }
+        ],
+        "modelVersion": "gemini-3.1-pro-preview",
+    }
+    client = GeminiClient("gemini-3.1-pro-preview", use_vertex=False, api_key="test", max_output_tokens=10)
+    client._client = genai.Client(
+        api_key="test",
+        http_options=types.HttpOptions(
+            httpx_client=httpx.Client(
+                transport=httpx.MockTransport(lambda r: httpx.Response(200, json=response))
+            )
+        ),
+    )
+    with pytest.raises(LLMOutputTruncated, match="10 tokens"):
+        client.generate_structured(system="sys", prompt="Capital?", schema=Capital, ctx=CTX)
