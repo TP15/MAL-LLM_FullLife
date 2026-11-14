@@ -6,7 +6,9 @@ Endpoints (synchronous, D-012; handlers stay thin so they can move behind a queu
     GET|POST|DELETE /v1/session                    access-code session of a public deployment (D-033)
     GET  /v1/llm/models                            selectable providers and models (UI settings)
     POST /v1/llm/check                             test the key/model given in the X-LLM-* headers
-    POST /v1/runs                                  create a run (user intent + files, optional name)
+    POST /v1/runs                                  create a run (user intent + files, optional name,
+                                                   optional base_language_url: GitHub link, D-039)
+    POST /v1/base-languages/preview                fetch + compile a base language without a run
     GET  /v1/runs                                  list runs
     POST /v1/runs/import                           import an exported run
     GET  /v1/runs/{run_id}                         LCO view (without blob contents)
@@ -53,6 +55,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel, SecretStr, ValidationError
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from mal_copilot import __version__
@@ -91,6 +94,7 @@ from mal_copilot.pipeline import (
     with_settings,
 )
 from mal_copilot.stages.common.images import ImageRejected
+from mal_copilot.stages.stage1_dsl.base_language import BaseLanguageError, preview_base_language
 
 log = logging.getLogger(__name__)
 
@@ -117,6 +121,10 @@ def get_copilots() -> Copilots:
 
 class PromptBody(BaseModel):
     prompt: str
+
+
+class BaseLanguageBody(BaseModel):
+    url: str
 
 
 class InstructionBody(BaseModel):
@@ -171,6 +179,7 @@ _STATUS = {
     LLMNotConfigured: 422,
     LLMTransportError: 502,
     ImageRejected: 422,
+    BaseLanguageError: 422,
 }
 
 
@@ -289,11 +298,26 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
     async def create_run(
         prompt: str = Form(...),
         name: str | None = Form(default=None),
+        base_language_url: str | None = Form(
+            default=None, description="GitHub link of an existing MAL language used as the base (D-039)"
+        ),
         files: list[UploadFile] = File(default=[]),
         c: Copilots = C,
     ) -> dict[str, str]:
         uploads = [(f.filename or "upload", await f.read()) for f in files]
-        return {"run_id": c.dsl.create_run(prompt, uploads, name=(name or "").strip() or None)}
+        run_id = await run_in_threadpool(  # the base-language import fetches from GitHub
+            c.dsl.create_run,
+            prompt,
+            uploads,
+            name=(name or "").strip() or None,
+            base_language_url=(base_language_url or "").strip() or None,
+        )
+        return {"run_id": run_id}
+
+    @app.post("/v1/base-languages/preview")
+    def base_language_preview(body: BaseLanguageBody, c: Copilots = C) -> dict[str, Any]:
+        """Fetch and compile a base language without creating a run (check a link in the UI)."""
+        return preview_base_language(body.url, c.dsl.settings)
 
     @app.get("/v1/runs")
     def list_runs(c: Copilots = C) -> list[dict[str, Any]]:

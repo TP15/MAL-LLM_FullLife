@@ -31,5 +31,12 @@ bundled binary): identical verdicts on 13 fault classes; malc output format
 `[ANALYZER ERROR] <file:line:col> message` is parsed into diagnostics (recorded samples in
 `tests/unit/fixtures/malc/`). See also [legacy_comparison.md](legacy_comparison.md).
 
+**Base languages (D-039).** A language built on an imported base is one file: the extension, then the
+flattened base after `// ===== BASE LANGUAGE`. Warnings that belong to the base are summarised as one
+`BASE_LANGUAGE_WARNINGS` info. malc 0.2.0 cannot parse newer MAL syntax used by some bases (CadsLang:
+`@hidden`, `effect`); if all malc errors lie in the base section and mal-toolbox compiled the language,
+they become the info `MALC_BINARY_BASE_UNSUPPORTED` (checked by mal-toolbox only). Live check:
+`tests/integration/test_base_language_live.py` (coreLang and CadsLang from GitHub).
+
 Known limitation: the analyser stops at the first semantic error, so a repair round fixes one
 semantic problem at a time; syntax errors are reported collectively (up to 20).

@@ -8,10 +8,13 @@ supports:
 
 * categories containing assets (optionally abstract, optionally extending another asset),
 * attack steps of type OR (``|``), AND (``&``) or defense (``#``), each with an optional
-  time-to-compromise (TTC) distribution and a list of *reaches* expressions (``->``),
+  time-to-compromise (TTC) distribution and a list of *reaches* expressions (``->``, or ``+>`` to
+  add to the reaches of an inherited step),
 * associations ``Left [leftField] mult <-- Name --> mult [rightField] Right``.
 
-Every element carries a short description, which is emitted as MAL ``user info`` metadata and
+With a base language (D-039) the model holds only the *extension*: new assets (typically extending
+base assets), re-declared inherited steps and new associations; the base is appended by the
+transpiler. Every element carries a short description, which is emitted as MAL ``user info`` metadata and
 feeds the glossary.
 
 Note: the legacy MAL-LLM implementation was not available in this repository; the schema was
@@ -128,13 +131,20 @@ class AttackStep(_Strict):
         description="Steps reached next: 'step' on the same asset or 'field.step' via an association "
         "field, e.g. 'hosts.connect'.",
     )
+    append_reaches: bool = Field(
+        default=False,
+        description="true only when the step re-declares a step inherited from the parent asset: its "
+        "reaches are added to the inherited ones ('+>') instead of replacing them.",
+    )
 
 
 class Asset(_Strict):
     name: Identifier = Field(description="PascalCase identifier, unique in the language.")
     description: str
     is_abstract: bool = False
-    extends: Identifier | None = Field(default=None, description="Name of the parent asset, if any.")
+    extends: Identifier | None = Field(
+        default=None, description="Name of the parent asset (of this language or the base language), if any."
+    )
     attack_steps: list[AttackStep]
 
 

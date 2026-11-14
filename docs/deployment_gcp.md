@@ -177,6 +177,12 @@ stays in `europe-west1` (ADR D-006). Record any deviation for the paper.
   bucket: `gcloud run jobs deploy mal-copilot-sim --image <simjob image> --args=--run-id,<id>,--language,<uri>#<sha>,...`.
   In the default configuration the API runs simulations in-process.
 * **Reference MAL compiler.** Set `MALC_MALC_PATH` to a `malc` binary added to the image.
+* **Base languages from GitHub (D-039).** Importing a base language fetches from `api.github.com` and
+  `raw.githubusercontent.com` (Cloud Run has outbound internet access by default; behind a VPC
+  connector with egress `all-traffic` a NAT is needed). Without a token the GitHub API allows 60
+  requests per hour per IP; the import then still works for the usual layout but records the branch
+  instead of the commit. For private repositories or a higher limit, put a token in Secret Manager
+  and expose it as `MALC_GITHUB_TOKEN`.
 * **RAG index.** Build an index with `mal_copilot.stages.stage1_dsl.rag.build_index`, install the
   `rag` extra and mount/download it; set `MALC_RAG_INDEX_PATH`.
 * **Separate frontend.** The original MAL-LLM frontend (`MAL-LLM Frontend/`) calls `POST /generate-mal`

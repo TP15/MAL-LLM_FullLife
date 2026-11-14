@@ -1,0 +1,20 @@
+category System {
+  abstract asset Machine
+    user info: "A computer that runs software."
+  {
+    | connect
+      -> access
+    & access
+      user info: "Full control over the machine."
+    # patched
+      user info: "The machine is patched."
+      -> access
+  }
+
+  asset Host extends Machine
+    user info: "A physical server."
+  {
+    | compromise
+      -> access
+  }
+}

@@ -1,0 +1,16 @@
+include "../System.mal"
+
+category Net {
+  asset Network
+    user info: "A network segment."
+  {
+    | access
+      -> hosts.connect
+    # segmented
+      -> access
+  }
+}
+
+associations {
+  Network [networks] * <-- NetworkAccess --> * [hosts] Host
+}

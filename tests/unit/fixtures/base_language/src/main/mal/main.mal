@@ -1,0 +1,5 @@
+// Small two-file base language for the D-039 tests (layout of mal-lang/coreLang).
+#id: "org.example.minilang"
+#version: "2.1.0"
+
+include "minilang.mal"
