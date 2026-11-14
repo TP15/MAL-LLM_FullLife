@@ -72,12 +72,18 @@ REFINE_SYSTEM_PROMPT = (
 You now REFINE an existing language according to an instruction of the language creator. Return
 JSON-Patch operations (add/remove/replace; JSON Pointer paths into the language JSON; values as
 JSON-encoded strings in value_json) and the design decisions behind the change.
+If OPEN QUESTIONS are listed and your change settles one of them, add it to answered_questions
+(question_id exactly as listed, a one-sentence answer naming the new or changed elements). Leave
+answered_questions empty otherwise; the supervisor confirms every proposed answer.
 """
 )
 
 
-def refine_prompt(language_json: str, instruction: str, context: str) -> str:
-    return (
+def refine_prompt(language_json: str, instruction: str, context: str, questions: str = "") -> str:
+    text = (
         f"{context}\n\nCURRENT LANGUAGE (JSON):\n{language_json}\n\n"
         f"INSTRUCTION OF THE LANGUAGE CREATOR:\n{instruction}\n"
     )
+    if questions:
+        text += f"\nOPEN QUESTIONS (answer only those your change settles):\n{questions}\n"
+    return text

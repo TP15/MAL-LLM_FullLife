@@ -19,7 +19,7 @@ import logging
 
 from pydantic import BaseModel, ValidationError
 
-from mal_copilot.errors import StageFailed
+from mal_copilot.errors import InvalidTransition, StageFailed
 from mal_copilot.lco import ids
 from mal_copilot.lco.adapters import PRIMARY_KIND
 from mal_copilot.lco.assembler import assemble
@@ -36,6 +36,7 @@ from mal_copilot.lco.models import (
     ValidationResult,
 )
 from mal_copilot.stages.common.base import StageService
+from mal_copilot.stages.common.change_request import ChangeItem, ChangeRequest
 from mal_copilot.stages.common.language import LanguageView
 from mal_copilot.stages.common.rationale import draft_rationale
 from mal_copilot.stages.common.results import StageRunResult
@@ -85,6 +86,24 @@ def changed_instance_elements(old: InstanceSpec, new: InstanceSpec) -> list[str]
 
     a, b = definitions(old), definitions(new)
     return sorted(ids.instance_asset(k) for k in set(a) | set(b) if a.get(k) != b.get(k))
+
+
+GAP_PREFIX = "gap:"
+_LEGACY_GAP_TEXT = "is not represented in the instance model"
+
+
+def open_gaps(spec: InstanceSpec, report: GapReport) -> list[Gap]:
+    """Gaps of ``report`` whose component is still not mapped onto any asset of ``spec``."""
+    mapped = {a.source_component for a in spec.assets}
+    return [g for g in report.gaps if g.component not in mapped]
+
+
+def _is_gap_question(q: OpenQuestion) -> bool:
+    if q.raised_in_stage != StageId.INSTANCE:
+        return False
+    if q.about is not None:
+        return q.about.startswith(GAP_PREFIX)
+    return _LEGACY_GAP_TEXT in q.text  # runs recorded before D-039 have no ``about`` key
 
 
 def _definition(asset: AssetSpec, components: dict[str, str]) -> str:
@@ -195,10 +214,101 @@ class Stage2Service(StageService):
             question_ids=[q.question_id for q in questions],
         )
 
+    def sync_gap_questions(self, run_id: str, spec: InstanceSpec, report: GapReport) -> list[OpenQuestion]:
+        """Keep the gap questions in line with the current version (D-039).
+
+        Every gap that is still open has exactly one question (``about = gap:<component>``); a
+        question whose gap was closed - by a new language, a refinement or a manual edit - is
+        superseded by the current instance model, also if the supervisor had answered it. Legacy
+        gap questions without a key are superseded and raised again with a key. Returns the new
+        questions.
+        """
+        primary = self.latest(run_id, ArtifactKind.INSTANCE_MODEL)
+        by = primary.artifact_id if primary else "instance"
+        gaps = {f"{GAP_PREFIX}{g.component}": g for g in open_gaps(spec, report)}
+        lco = self.lco(run_id)
+        current = [q for q in lco.open_questions if q.status != "superseded" and _is_gap_question(q)]
+        retire = [q.question_id for q in current if q.about not in gaps]
+        if retire:
+            self.repo.supersede_questions(run_id, retire, by)
+        known = {q.about for q in current if q.about in gaps}
+        names = {c.component_id: c.name for c in report.inventory}
+        drafts = []
+        for about, gap in gaps.items():
+            if about in known:
+                continue
+            text = (
+                f"'{names.get(gap.component, gap.component)}' is not represented in the instance model "
+                f"({gap.reason}); results exclude attacks through it."
+            )[: self.settings.caps.question]
+            drafts.append(
+                QuestionDraft(
+                    raised_in_stage=self.stage,
+                    target_stage=StageId.SIMULATION,
+                    text=text,
+                    about=about,
+                    source_artifact_id=primary.artifact_id if primary else None,
+                )
+            )
+        return self.persist_rationale(run_id, [], drafts)[1]
+
+    def change_request(
+        self,
+        run_id: str,
+        actor: str,
+        components: list[str] | None = None,
+        include_diagnostics: bool = True,
+        note: str | None = None,
+    ) -> ChangeRequest:
+        """Findings of this stage for gate 1 (D-040): gaps and, if it failed, validator errors.
+
+        ``components`` selects gaps by component id (``None``: all open gaps). Everything is taken
+        from the stored gap report, inventory and validation result - nothing comes from an LLM.
+        """
+        current = self.current(run_id)
+        primary = self.latest(run_id, ArtifactKind.INSTANCE_MODEL)
+        items: list[ChangeItem] = []
+        if current is not None:
+            spec, report = current
+            inventory = {c.component_id: c for c in report.inventory}
+            for gap in open_gaps(spec, report):
+                if components is not None and gap.component not in components:
+                    continue
+                component = inventory.get(gap.component)
+                items.append(
+                    ChangeItem(
+                        kind="gap",
+                        component_id=gap.component,
+                        name=component.name if component else gap.component,
+                        description=component.description if component else None,
+                        source_quote=component.source_quote if component else None,
+                        reason=gap.reason,
+                        closest_type=gap.closest_type,
+                    )
+                )
+        if include_diagnostics and primary is not None and primary.validation is not None:
+            items += [
+                ChangeItem(kind="diagnostic", code=d.code, message=d.message, location=d.location)
+                for d in primary.validation.errors
+            ]
+        note = (note or "").strip() or None
+        if not items and not note:
+            raise InvalidTransition("SEND_BACK_EMPTY", "there are no gaps or errors to send back")
+        return ChangeRequest(
+            source_run_id=run_id,
+            source_stage=self.stage,
+            target_stage=StageId.DSL,
+            source_artifact_id=primary.artifact_id if primary else None,
+            source_artifact_version=primary.version if primary else None,
+            items=items,
+            note=note,
+            actor=actor,
+        )
+
     def _mapping_rationale(self, run_id: str, spec: InstanceSpec, report: GapReport) -> tuple[list, list]:
         """Mapping notes -> decisions (elements computed in code); gaps -> open questions."""
         primary = self.latest(run_id, ArtifactKind.INSTANCE_MODEL)
-        drafts, questions = [], []
+        drafts = []
         for note in report.mapping_notes:
             asset = spec.asset(note.asset_id)
             if asset is None:
@@ -215,16 +325,8 @@ class Stage2Service(StageService):
                 log.warning("mapping note for %s exceeds caps; not recorded", asset.id)
                 continue
             drafts.append(draft)
-        names = {c.component_id: c.name for c in report.inventory}
-        for gap in report.gaps:
-            text = (
-                f"'{names.get(gap.component, gap.component)}' is not represented in the instance model "
-                f"({gap.reason}); results exclude attacks through it."
-            )[: self.settings.caps.question]
-            questions.append(
-                QuestionDraft(raised_in_stage=self.stage, target_stage=StageId.SIMULATION, text=text)
-            )
-        return self.persist_rationale(run_id, drafts, questions)
+        decisions, _ = self.persist_rationale(run_id, drafts, [])
+        return decisions, self.sync_gap_questions(run_id, spec, report)
 
     # ---- operations --------------------------------------------------------------------------
 
@@ -291,8 +393,10 @@ class Stage2Service(StageService):
         )
         outcome = loop.run(prompt)
         decisions: list[DesignDecision] = []
+        questions: list[OpenQuestion] = []
         if outcome.passed and outcome.value is not None:
             spec, report = self._split(outcome.value, inventory)
+            questions = self.sync_gap_questions(run_id, spec, report)
             affected = changed_instance_elements(old_spec, spec)
             notes = {n.asset_id: n.note for n in report.mapping_notes}
             rationale = " ".join(
@@ -309,7 +413,9 @@ class Stage2Service(StageService):
                     source_artifact_id=primary.artifact_id if primary else None,
                 )
                 decisions, _ = self.persist_rationale(run_id, [draft], [])
-        return self._result(run_id, outcome.passed, outcome.attempts, outcome.diagnostics, decisions, [])
+        return self._result(
+            run_id, outcome.passed, outcome.attempts, outcome.diagnostics, decisions, questions
+        )
 
     def submit_human_edit(
         self, run_id: str, spec_json: dict | str, rationale: str | None = None, actor: str = "user"
@@ -327,6 +433,7 @@ class Stage2Service(StageService):
         report = current[1] if current else GapReport(inventory=[], gaps=[])
         affected = changed_instance_elements(current[0], spec) if current else sorted(instance_elements(spec))
         result = self._store_version(run_id, self.language(run_id), spec, report, created_by="human")
+        questions = self.sync_gap_questions(run_id, spec, report) if result.passed else []
         decisions: list[DesignDecision] = []
         if affected:
             drafted, assumptions = False, []
@@ -356,7 +463,7 @@ class Stage2Service(StageService):
                 ],
                 [],
             )
-        return self._result(run_id, result.passed, 1, result.diagnostics, decisions, [])
+        return self._result(run_id, result.passed, 1, result.diagnostics, decisions, questions)
 
     def before_approve(self, run_id: str) -> None:
         """Glossary of the instance assets - deterministic, no LLM needed."""

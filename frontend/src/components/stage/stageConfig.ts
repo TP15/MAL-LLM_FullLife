@@ -70,6 +70,22 @@ export function recalledInput(runId: string, stage: StageId): string {
   }
 }
 
+/** A branch run starts with the remembered inputs of its parent (D-041). */
+export function carryInputs(fromRun: string, toRun: string): void {
+  for (const stage of ["instance", "simulation"] as StageId[]) {
+    const text = recalledInput(fromRun, stage);
+    if (text && !recalledInput(toRun, stage)) rememberInput(toRun, stage, text);
+  }
+}
+
+/** A change request of stage 1 the copilot has not worked on yet (D-040). */
+export function pendingChangeRequest(lco: LCO): StageArtifact | undefined {
+  const request = versions(lco, "dsl", "change_request")[0];
+  const source = latestPrimary(lco, "dsl");
+  if (!request || lco.stage_status.dsl === "approved") return undefined;
+  return !source || source.created_at < request.created_at ? request : undefined;
+}
+
 /** How an image description is inserted into a stage input (D-037): marked, so it is checked. */
 export function imageBlock(d: ImageDescription): string {
   return `--- Image ${d.filename} (${d.image_id}, described by ${d.model ?? "a vision model"}; check it against the image) ---\n${d.text}`;

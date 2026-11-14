@@ -1,13 +1,13 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
-import { AlertTriangle, Check, X } from "lucide-react";
+import { AlertTriangle, Check, Undo2, X } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { CodeView } from "@/components/common/CodeView";
 import { DecisionChip, ElementChip } from "@/components/common/Chips";
 import { EmptyState, SectionTitle } from "@/components/common/Feedback";
+import { SendBackDialog } from "@/components/gate/SendBackDialog";
 import { useArtifactContent } from "@/hooks/useRun";
 import { useWorkspace } from "@/hooks/useWorkspace";
 import { api } from "@/lib/api";
@@ -185,18 +185,22 @@ export function InstanceViews({ lco, json, filename }: { lco: LCO; json: string;
 
 function GapReport({ lco, gaps }: { lco: LCO; gaps: import("@/lib/types").GapReport }) {
   const names = new Map(gaps.inventory.map((c) => [c.component_id, c.name]));
+  const [sending, setSending] = useState(false);
   return (
     <section className="space-y-2 rounded-lg border border-warn/40 bg-warn/10 p-4" aria-label="Gap report">
       <SectionTitle
         actions={
-          <Button variant="outline" size="sm" asChild>
-            <Link to={`/runs/${lco.run_id}/dsl?tab=gate`}>Reopen stage 1</Link>
+          <Button variant="outline" size="sm" onClick={() => setSending(true)}>
+            <Undo2 className="mr-1 h-3.5 w-3.5" /> Send gaps to gate 1…
           </Button>
         }
       >
         <AlertTriangle className="mr-1 inline h-4 w-4 text-warn" /> Gap report ({gaps.gaps.length})
       </SectionTitle>
-      <p className="text-sm text-foreground/80">Gaps are components the language cannot express. To close them, reopen stage 1 and extend the language.</p>
+      <p className="text-sm text-foreground/80">
+        Gaps are components the language cannot express. Send them to gate 1: the stage-1 copilot extends the language with them (in this run or in a branch run), you approve gate 1 again and regenerate this stage.
+      </p>
+      <SendBackDialog lco={lco} open={sending} onOpenChange={setSending} />
       <table className="w-full text-sm">
         <thead className="text-left text-xs text-muted-foreground">
           <tr>

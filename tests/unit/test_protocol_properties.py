@@ -12,7 +12,15 @@ from mal_copilot.config import Settings
 from mal_copilot.errors import InvalidTransition
 from mal_copilot.lco import protocol
 from mal_copilot.lco.adapters import PRIMARY_KIND
-from mal_copilot.lco.models import GateAction, LifecycleContext, StageId, StageStatus, UserIntent, utcnow
+from mal_copilot.lco.models import (
+    GateAction,
+    LifecycleContext,
+    QuestionDraft,
+    StageId,
+    StageStatus,
+    UserIntent,
+    utcnow,
+)
 from mal_copilot.storage.local import LocalBlobStore, MemoryDocumentStore
 from mal_copilot.storage.repository import LCORepository
 from tests.unit.helpers import add_decision, digest_writer, register, validation
@@ -20,7 +28,18 @@ from tests.unit.helpers import add_decision, digest_writer, register, validation
 OPS = st.lists(
     st.tuples(
         st.sampled_from(
-            ["start", "register", "validate_ok", "validate_fail", "approve", "override", "reopen", "decide"]
+            [
+                "start",
+                "register",
+                "validate_ok",
+                "validate_fail",
+                "approve",
+                "override",
+                "reopen",
+                "send_back",
+                "decide",
+                "ask",
+            ]
         ),
         st.sampled_from(list(StageId)),
         st.integers(0, 5),
@@ -52,10 +71,14 @@ def check_invariants(lco: LifecycleContext) -> None:
             if e.action == GateAction.OVERRIDE and d.decision_id in e.invalidated_decision_ids
         ]
         assert len(refs) == (1 if d.status == "invalidated" else 0)
+        retired = [e for e in lco.gate_events if d.decision_id in e.superseded_decision_ids]  # invariant 5
+        assert len(retired) == (1 if d.status == "superseded" else 0)
+    for q in lco.open_questions:  # D-039: a superseded question names what superseded it
+        assert (q.status == "superseded") == (q.superseded_by is not None)
 
 
 @pytest.mark.usefixtures("dummy_adapters")
-@settings(max_examples=60, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@settings(max_examples=120, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
 @given(ops=OPS)
 def test_random_operation_sequences_keep_invariants(ops) -> None:
     repo = LCORepository(MemoryDocumentStore())
@@ -84,12 +107,18 @@ def test_random_operation_sequences_keep_invariants(ops) -> None:
                 protocol.override(repo, run_id, stage, "u", ids, "r")
             elif op == "reopen":
                 protocol.reopen(repo, run_id, stage, "u", "r")
+            elif op == "send_back" and stage.previous() is not None:
+                protocol.send_back(repo, blobs, run_id, stage, stage.previous(), "u", "r", b"{}")
+            elif op == "ask":
+                repo.add_open_question(
+                    run_id, QuestionDraft(raised_in_stage=stage, target_stage=StageId.SIMULATION, text="q")
+                )
             elif op == "decide":
                 add_decision(repo, run_id, stage, ["Host"])
         except InvalidTransition:
             pass
         lco = repo.get_run(run_id)
         check_invariants(lco)
-        now_invalid = {d.decision_id for d in lco.decisions if d.status == "invalidated"}
+        now_invalid = {d.decision_id for d in lco.decisions if d.status != "active"}
         assert invalidated <= now_invalid  # invariant 3: never re-activated
         invalidated = now_invalid

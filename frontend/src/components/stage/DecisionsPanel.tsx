@@ -36,7 +36,7 @@ export function DecisionTable({ decisions, focus }: { decisions: DesignDecision[
               <tr
                 key={d.decision_id}
                 id={`decision-${d.decision_id}`}
-                className={cn("border-t border-border align-top", d.status === "invalidated" && "text-muted-foreground", focus === d.decision_id && "bg-primary/5")}
+                className={cn("border-t border-border align-top", d.status !== "active" && "text-muted-foreground", focus === d.decision_id && "bg-primary/5")}
               >
                 <td className="pl-2 pt-2">
                   <button type="button" onClick={() => setOpen(expanded ? null : d.decision_id)} aria-expanded={expanded} aria-label={`Details of ${d.decision_id}`}>
@@ -46,7 +46,7 @@ export function DecisionTable({ decisions, focus }: { decisions: DesignDecision[
                 <td className="px-3 py-2">
                   <DecisionChip id={d.decision_id} />
                 </td>
-                <td className={cn("px-3 py-2", d.status === "invalidated" && "line-through")}>{d.summary}</td>
+                <td className={cn("px-3 py-2", d.status !== "active" && "line-through")}>{d.summary}</td>
                 <td className="px-3 py-2">
                   <DecisionStatusChip status={d.status} />
                 </td>
@@ -84,6 +84,11 @@ export function DecisionTable({ decisions, focus }: { decisions: DesignDecision[
                     {d.status === "invalidated" && (
                       <p className="text-xs text-error">
                         Invalidated by gate event {d.invalidated_by_event}: {d.invalidation_reason}
+                      </p>
+                    )}
+                    {d.status === "superseded" && (
+                      <p className="text-xs text-stale">
+                        Superseded by gate event {d.superseded_by}: an earlier stage was reopened, so this decision describes outdated work. It is kept for the audit trail and no copilot sees it.
                       </p>
                     )}
                   </td>

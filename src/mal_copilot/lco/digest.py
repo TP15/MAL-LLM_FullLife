@@ -65,7 +65,7 @@ class DigestWriter:
                 f"{q.question_id}: {q.text}"
                 + (f" (answered: {q.resolution})" if q.status == "resolved" else "")
                 for q in lco.open_questions
-                if q.raised_in_stage == stage
+                if q.raised_in_stage == stage and q.status != "superseded"  # D-039
             )
             or "(none)"
         )
@@ -88,11 +88,13 @@ class DigestWriter:
             elif decision.stage != stage:
                 found.append(_diag("DIGEST_DECISION_OTHER_STAGE", f"{decision_id} is from {decision.stage}"))
             elif decision.status != "active":
-                found.append(_diag("DIGEST_DECISION_INVALIDATED", f"{decision_id} is invalidated"))
+                found.append(_diag("DIGEST_DECISION_INVALIDATED", f"{decision_id} is {decision.status}"))
         questions = {q.question_id: q for q in lco.open_questions}
         for question_id in draft.open_question_ids:
             if question_id not in questions:
                 found.append(_diag("DIGEST_UNKNOWN_QUESTION", f"{question_id} does not exist"))
+            elif questions[question_id].status == "superseded":
+                found.append(_diag("DIGEST_QUESTION_SUPERSEDED", f"{question_id} was superseded"))
         glossary = {g.element for g in lco.glossary_for(stage)}
         for element in draft.glossary_elements:
             if element not in glossary:

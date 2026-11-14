@@ -24,7 +24,13 @@ export function StageStatusChip({ status, className }: { status: StageStatus | "
   );
 }
 
-export function DecisionStatusChip({ status }: { status: "active" | "invalidated" }) {
+export function DecisionStatusChip({ status }: { status: "active" | "invalidated" | "superseded" }) {
+  if (status === "superseded")
+    return (
+      <span className={cn(chip, "text-stale border-stale/40 bg-stale/10")} title="An earlier stage was reopened: the decision describes outdated work (D-039)">
+        <CircleDashed className="h-3 w-3" aria-hidden /> Superseded
+      </span>
+    );
   return status === "active" ? (
     <span className={cn(chip, "text-ok border-ok/40 bg-ok/10")}>
       <Check className="h-3 w-3" aria-hidden /> Active

@@ -250,7 +250,7 @@ reachable from the entry points") shown before the gate.
 | **Glossary** | element · kind · definition, grouped by stage | search; click element → highlight everywhere |
 | **Artifacts** | per stage and kind: version tree (`supersedes`), created by, provider/model, sha256, validation status | open, download, diff two versions |
 | **Digests** | per stage: current digest + previous ones | compare digest vs. decisions it references |
-| **Gate log** | timeline of approve / override / reopen with actor, comment, invalidated decisions, stale stages | — |
+| **Gate log** | timeline of approve / override / reopen / send_back with actor, comment, invalidated and superseded decisions/questions, stale stages | — |
 | **Tokens** | ledger table: stage · purpose · provider/model · input/output/cached tokens · latency · attempt · success | totals per stage and purpose (bar chart); CSV export (evaluation instrumentation) |
 | **Next context** | what the next copilot will receive: sections with tier (0/1/task) and estimated tokens, from `GET …/context` | expand each section; shows that invalidated decisions are absent |
 
@@ -273,6 +273,8 @@ All under `/v1`. LLM-calling endpoints accept the headers in §10. Existing `/ge
 | Stage actions | `POST /runs/{id}/{stage}/generate`, `/refine`, `/edit` (stage ∈ dsl, instance, simulation) | WP3–WP5 |
 | Gate status + conditions | `GET /runs/{id}/gates/{stage}` | new (computed from protocol) |
 | Gate actions | `POST /runs/{id}/gates/{stage}/approve`, `/override`, `/reopen`, `/regenerate-digest` | WP2/WP3 |
+| Send gaps to gate 1 | `GET`/`POST /runs/{id}/instance/send-back`, then `POST /runs/{id}/dsl/apply-change-request` | D-040 |
+| Branch run (reopen without changing the run) | `POST /runs/{id}/branches` | D-041 |
 | Run simulation | `POST /runs/{id}/simulation/run`, `GET /runs/{id}/simulation/status` | WP5 |
 | Metrics, paths, report | `GET /runs/{id}/simulation/metrics`, `/report` | WP5 |
 | Next-context preview | `GET /runs/{id}/context?stage=…&task=…&focus=…` | WP2 M5 (expose CLI as endpoint) |

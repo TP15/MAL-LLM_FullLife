@@ -2,8 +2,8 @@
 
 The repository is the *only* way to mutate a run. Its API is append-only by construction: there is
 no method to edit an artifact, the content of a design decision, a gate event or a ledger entry.
-The only mutable fields are the ``status``/``invalidated_*`` fields of decisions and the
-``status``/``resolution`` fields of open questions.
+The only mutable fields are the ``status``/``invalidated_*``/``superseded_by`` fields of decisions
+and the ``status``/``resolution``/``superseded_by``/``proposed_*`` fields of open questions.
 
 Persistence
 -----------
@@ -108,7 +108,7 @@ class LCORepository:
         return run_id
 
     def import_run(self, lco: LifecycleContext) -> str:
-        """Store a complete LCO as-is (used by :mod:`mal_copilot.lco.export`)."""
+        """Store a complete LCO as-is (export import, branch runs of D-041)."""
         self.documents.write(lco.run_id, lco.model_dump_json(), expected_token=None)
         return lco.run_id
 
@@ -123,6 +123,7 @@ class LCORepository:
                 RunSummary(
                     run_id=run_id,
                     name=lco.name,
+                    forked_from=lco.forked_from,
                     created_at=lco.created_at,
                     stage_status=lco.stage_status,
                     intent_preview=lco.user_intent.text[:120],
@@ -216,11 +217,62 @@ class LCORepository:
                 decision = lco.decision(decision_id)
                 if decision is None:
                     raise InvalidTransition("UNKNOWN_DECISION", f"unknown decision {decision_id}")
-                if decision.status == "invalidated":
-                    raise InvalidTransition("ALREADY_INVALIDATED", f"{decision_id} already invalidated")
+                if decision.status != "active":
+                    raise InvalidTransition("ALREADY_INVALIDATED", f"{decision_id} is {decision.status}")
                 decision.status = "invalidated"
                 decision.invalidated_by_event = event_id
                 decision.invalidation_reason = reason
+
+        self._mutate(run_id, change)
+
+    def supersede_decisions(self, run_id: str, ids: list[str], by: str) -> None:
+        """``active -> superseded`` (D-039): the work they describe is being redone."""
+
+        def change(lco: LifecycleContext) -> None:
+            for decision_id in ids:
+                decision = lco.decision(decision_id)
+                if decision is None:
+                    raise InvalidTransition("UNKNOWN_DECISION", f"unknown decision {decision_id}")
+                if decision.status != "active":
+                    raise InvalidTransition("ALREADY_INVALIDATED", f"{decision_id} is {decision.status}")
+                decision.status = "superseded"
+                decision.superseded_by = by
+
+        self._mutate(run_id, change)
+
+    def supersede_questions(self, run_id: str, ids: list[str], by: str) -> None:
+        """``open|resolved -> superseded`` (D-039): the question is about work that was redone or replaced.
+
+        The answer of a resolved question is kept in the document for the audit trail.
+        """
+
+        def change(lco: LifecycleContext) -> None:
+            for question_id in ids:
+                question = lco.question(question_id)
+                if question is None:
+                    raise InvalidTransition("UNKNOWN_QUESTION", f"unknown question {question_id}")
+                if question.status == "superseded":
+                    raise InvalidTransition("QUESTION_SUPERSEDED", f"{question_id} is already superseded")
+                question.status = "superseded"
+                question.superseded_by = by
+
+        self._mutate(run_id, change)
+
+    def propose_resolution(self, run_id: str, question_id: str, text: str, proposed_by: str) -> None:
+        """Store a copilot's proposed answer (D-040); the question stays open."""
+        text = text.strip()
+        diagnostics = check_resolution(text, self.caps)
+        if diagnostics:
+            raise CapExceeded(diagnostics)
+
+        def change(lco: LifecycleContext) -> None:
+            question = lco.question(question_id)
+            if question is None:
+                raise InvalidTransition("UNKNOWN_QUESTION", f"unknown question {question_id}")
+            if question.status != "open":
+                raise InvalidTransition("QUESTION_RESOLVED", f"{question_id} is {question.status}")
+            question.proposed_resolution = text
+            question.proposed_by = proposed_by
 
         self._mutate(run_id, change)
 
@@ -255,6 +307,8 @@ class LCORepository:
                 raise InvalidTransition("UNKNOWN_QUESTION", f"unknown question {question_id}")
             if question.status == "resolved":
                 raise InvalidTransition("QUESTION_RESOLVED", f"{question_id} is already answered")
+            if question.status == "superseded":
+                raise InvalidTransition("QUESTION_SUPERSEDED", f"{question_id} was superseded")
             question.status = "resolved"
             question.resolution = resolution
             question.resolved_by = actor

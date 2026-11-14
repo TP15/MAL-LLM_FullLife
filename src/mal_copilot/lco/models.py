@@ -81,6 +81,7 @@ class ArtifactKind(StrEnum):
     METRICS = "metrics"
     ANALYST_REPORT = "analyst_report"
     ATTACHMENT = "attachment"
+    CHANGE_REQUEST = "change_request"  # findings of a later stage sent back to this stage (D-040)
 
 
 class Severity(StrEnum):
@@ -93,6 +94,7 @@ class GateAction(StrEnum):
     APPROVE = "approve"
     OVERRIDE = "override"
     REOPEN = "reopen"
+    SEND_BACK = "send_back"  # reopen because of findings of a later stage (D-040)
 
 
 # --------------------------------------------------------------------------------------------------
@@ -222,12 +224,18 @@ class DecisionDraft(_Model):
     source_artifact_id: str | None = None
 
 
+DecisionStatus = Literal["active", "invalidated", "superseded"]
+
+
 class DesignDecision(DecisionDraft):
     decision_id: str  # "D-001", sequential per run
     run_id: str
-    status: Literal["active", "invalidated"] = "active"
+    #: ``invalidated`` - rejected by a gate override (D-002); ``superseded`` - the stage was sent
+    #: back to work because an earlier stage changed, so the decision describes outdated work (D-039).
+    status: DecisionStatus = "active"
     invalidated_by_event: str | None = None
     invalidation_reason: str | None = None
+    superseded_by: str | None = None  # gate event id (D-039)
     created_at: AwareDatetime
 
 
@@ -235,6 +243,10 @@ class QuestionDraft(_Model):
     raised_in_stage: StageId
     target_stage: StageId
     text: str = Field(max_length=_HARD_TEXT)
+    #: Stable key of what the question is about, computed by code (e.g. ``gap:c-firewall`` for a gap
+    #: of the instance model), so a later version can retire or keep the question (D-039).
+    about: str | None = None
+    source_artifact_id: str | None = None
 
     @model_validator(mode="after")
     def _target_not_earlier(self) -> QuestionDraft:
@@ -243,12 +255,21 @@ class QuestionDraft(_Model):
         return self
 
 
+QuestionStatus = Literal["open", "resolved", "superseded"]
+
+
 class OpenQuestion(QuestionDraft):
     question_id: str  # "Q-001"
-    status: Literal["open", "resolved"] = "open"
+    #: ``superseded`` - the work that raised the question was redone or replaced (D-039).
+    status: QuestionStatus = "open"
     resolution: str | None = Field(default=None, max_length=_HARD_TEXT)
     resolved_by: str | None = None  # the supervisor who answered (D-034)
     resolved_at: AwareDatetime | None = None
+    superseded_by: str | None = None  # gate event id or artifact id (D-039)
+    #: An answer the copilot proposes after a change (D-040). Never an answer by itself: only the
+    #: supervisor resolves a question, possibly by accepting this text.
+    proposed_resolution: str | None = Field(default=None, max_length=_HARD_TEXT)
+    proposed_by: str | None = None  # the model that proposed it
     created_at: AwareDatetime
 
 
@@ -289,6 +310,10 @@ class GateEventDraft(_Model):
     artifact_id: str | None = None
     invalidated_decision_ids: list[str] = []
     stale_stages: list[StageId] = []
+    #: Work of the stale stages that this event retired (D-039).
+    superseded_decision_ids: list[str] = []
+    superseded_question_ids: list[str] = []
+    source_stage: StageId | None = None  # send_back: the stage whose findings were sent back
 
 
 class GateEvent(GateEventDraft):
@@ -310,9 +335,21 @@ class TokenLedgerEntry(_Model):
     timestamp: AwareDatetime
 
 
+class ForkOrigin(_Model):
+    """Where a branch run came from (D-041). The parent run is never changed by branching."""
+
+    run_id: str
+    run_name: str | None = None
+    stage: StageId  # the stage that is reworked in the branch; earlier stages are copied as they are
+    actor: str
+    reason: str = Field(max_length=_HARD_TEXT)
+    created_at: AwareDatetime
+
+
 class RunSummary(_Model):
     run_id: str
     name: str | None = None
+    forked_from: ForkOrigin | None = None
     created_at: AwareDatetime
     stage_status: dict[StageId, StageStatus]
     intent_preview: str
@@ -342,6 +379,7 @@ class LifecycleContext(_Model):
     gate_events: list[GateEvent] = []
     token_ledger: list[TokenLedgerEntry] = []
     image_descriptions: list[ImageDescription] = []  # D-037
+    forked_from: ForkOrigin | None = None  # D-041
 
     # ---- helpers -------------------------------------------------------------------------------
 
@@ -379,6 +417,9 @@ class LifecycleContext(_Model):
             (d for d in self.decisions if d.status == "active" and (stages is None or d.stage in stages)),
             key=lambda d: _id_number(d.decision_id),
         )
+
+    def question(self, question_id: str) -> OpenQuestion | None:
+        return next((q for q in self.open_questions if q.question_id == question_id), None)
 
     def current_digest(self, stage: StageId) -> StageDigest | None:
         candidates = [d for d in self.digests if d.stage == stage]
