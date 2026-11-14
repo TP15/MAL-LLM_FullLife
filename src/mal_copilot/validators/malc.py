@@ -25,7 +25,7 @@ shown to the human reviewer):
   (the reference compiler warns about this as well).
 * ``MAL_EMPTY_ASSET`` - a concrete asset has no attack steps or defenses (also inherited).
 
-If the language is built on an imported **base language** (D-039), the base is appended to the source
+If the language is built on an imported **base language** (D-042), the base is appended to the source
 after :data:`BASE_MARKER`. Warnings that belong to the base (lint findings on base assets and
 associations, ``malc`` warnings located in the base section) are not the copilot's doing and cannot be
 fixed in stage 1; they are replaced by one ``BASE_LANGUAGE_WARNINGS`` info diagnostic. Errors are
@@ -59,7 +59,7 @@ _MALC_LINE = re.compile(
 )
 
 
-#: First line of the imported base language in a generated ``.mal`` source (D-039).
+#: First line of the imported base language in a generated ``.mal`` source (D-042).
 BASE_MARKER = "// ===== BASE LANGUAGE"
 _BASE_MARKER_RE = re.compile(r"^" + re.escape(BASE_MARKER), re.MULTILINE)
 
@@ -216,7 +216,7 @@ def _base_names(source: str) -> tuple[frozenset[str], frozenset[str]]:
 
 
 def _malc_on_base(source: str, diagnostics: list[Diagnostic]) -> list[Diagnostic]:
-    """``malc`` errors that all lie in the base section: the base uses newer MAL syntax (D-039).
+    """``malc`` errors that all lie in the base section: the base uses newer MAL syntax (D-042).
 
     mal-toolbox compiled the complete language, so the base is valid MAL; malc 0.2.0 does not know
     newer constructs (e.g. ``@hidden`` tags, ``effect`` steps of CadsLang) and stops parsing. The

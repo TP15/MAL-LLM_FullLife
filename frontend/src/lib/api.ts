@@ -7,11 +7,13 @@ import type {
   Findings,
   GateEvent,
   GateStatus,
+  GoBackResult,
   ImageDescription,
   LCO,
   Metrics,
   ModelCatalogue,
   RunSummary,
+  SendBackPreview,
   SimulationStatus,
   StageDigest,
   StageId,
@@ -35,6 +37,9 @@ export const ERROR_MESSAGES: Record<string, string> = {
   ALREADY_INVALIDATED: "The decision is already invalidated.",
   IMAGE_REJECTED: "Only PNG, JPEG, GIF and WEBP images up to the size limit are supported.",
   QUESTION_RESOLVED: "This question has already been answered.",
+  QUESTION_SUPERSEDED: "This question belongs to outdated work and was superseded.",
+  SEND_BACK_EMPTY: "There are no gaps or errors to send back.",
+  SEND_BACK_DIRECTION: "Findings can only be sent back to an earlier gate.",
   ACTOR_REQUIRED: "Enter your supervisor name first.",
   ACCESS_REQUIRED: "Please enter the access code.",
   ACCESS_DENIED: "Wrong access code.",
@@ -175,6 +180,14 @@ export const api = {
     request<GateEvent>(`${run(id)}/gates/${stage}/override`, { json: { actor, decision_ids: decisionIds, reason } }),
   reopen: (id: string, stage: StageId, actor: string, reason: string) =>
     request<GateEvent>(`${run(id)}/gates/${stage}/reopen`, { json: { actor, reason } }),
+  /** Reopen a stage in a new branch run; the run itself stays unchanged (D-041). */
+  branch: (id: string, stage: StageId, actor: string, reason: string, name: string | null) =>
+    request<GoBackResult>(`${run(id)}/branches`, { json: { stage, actor, reason, name } }),
+  sendBackPreview: (id: string) => request<SendBackPreview>(`${run(id)}/instance/send-back`),
+  sendBack: (id: string, body: { actor: string; components: string[] | null; include_diagnostics: boolean; note: string | null; branch: boolean; name: string | null }) =>
+    request<GoBackResult>(`${run(id)}/instance/send-back`, { json: body }),
+  applyChangeRequest: (id: string, actor: string, artifactId: string | null, signal?: AbortSignal) =>
+    request<StageRunResult>(`${run(id)}/dsl/apply-change-request`, { json: { actor, artifact_id: artifactId }, llm: true, signal }),
   regenerateDigest: (id: string, stage: StageId) =>
     request<StageDigest>(`${run(id)}/gates/${stage}/regenerate-digest`, { method: "POST", llm: true }),
 

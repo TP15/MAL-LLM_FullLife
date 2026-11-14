@@ -1,4 +1,4 @@
-"""D-039: an existing MAL language (GitHub link) as the base of stage 1 - offline tests.
+"""D-042: an existing MAL language (GitHub link) as the base of stage 1 - offline tests.
 
 GitHub is replaced by an in-memory getter serving ``tests/unit/fixtures/base_language`` (the layout
 of mal-lang/coreLang: ``src/main/mal/main.mal`` with nested includes).
@@ -354,3 +354,20 @@ def test_malc_errors_inside_the_base_only_skip_the_reference_compiler() -> None:
     assert [d.code for d in _malc_on_base(source, [in_base])] == ["MALC_BINARY_BASE_UNSUPPORTED"]
     assert _malc_on_base(source, [in_base, in_extension]) == [in_base, in_extension]
     assert _malc_on_base("a\n", [in_base]) == [in_base]
+
+
+def test_a_branch_keeps_the_base_language(repo, blobs, fake, settings) -> None:
+    from mal_copilot.lco.branch import branch_run
+
+    service, run_id = service_with_base(repo, blobs, fake, settings)
+    fake.script = [EXTENSION, RATIONALE]
+    service.generate("PLC scenario", run_id=run_id)
+    branch = branch_run(repo, blobs, run_id, StageId.DSL, "analyst", "try another extension")
+    base = repo.get_run(branch).user_intent.base_language
+    assert (
+        base is not None
+        and base.flattened_sha256 == repo.get_run(run_id).user_intent.base_language.flattened_sha256
+    )
+    assert service.base_language(branch) is not None and BASE_MARKER in service.render(
+        branch, service.current_model(branch)
+    )

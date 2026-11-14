@@ -1,4 +1,4 @@
-"""D-039 against the real mal-lang repositories (network: github.com / raw.githubusercontent.com).
+"""D-042 against the real mal-lang repositories (network: github.com / raw.githubusercontent.com).
 
 Imports coreLang and CadsLang through their GitHub links, checks that the flattened base compiles,
 and that an extension using inheritance (``extends`` + ``+>``) passes the stage-1 validator with

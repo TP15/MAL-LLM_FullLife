@@ -38,12 +38,12 @@ classDiagram
     class DesignDecision {
         decision_id (D-001); stage; summary; rationale; assumptions
         affected_elements (computed in code); origin
-        status : active | invalidated; invalidated_by_event
+        status : active | invalidated | superseded; invalidated_by_event; superseded_by
     }
-    class OpenQuestion { question_id (Q-001); raised_in_stage; target_stage; text; status }
+    class OpenQuestion { question_id (Q-001); raised_in_stage; target_stage; text; about; status : open | resolved | superseded; proposed_resolution }
     class GlossaryEntry { stage; element; kind; definition }
     class StageDigest { stage; seq; intent_summary; key_decision_ids; open_question_ids; based_on_artifact_sha256 }
-    class GateEvent { event_id (G-001); stage; action; actor; invalidated_decision_ids; stale_stages }
+    class GateEvent { event_id (G-001); stage; action; actor; invalidated_decision_ids; stale_stages; superseded_decision_ids; superseded_question_ids; source_stage }
     class TokenLedgerEntry { stage; purpose; provider; model; tokens; latency_ms; attempt; succeeded }
     LifecycleContext *-- UserIntent
     LifecycleContext *-- "*" StageArtifact
@@ -61,8 +61,9 @@ Key properties:
 * **Content by reference.** Artifact content lives in content-addressed blob storage; the LCO keeps
   URI and sha256. Every read is verified against the hash.
 * **Append-only.** The repository offers no operation to modify artifacts, decision content, gate
-  events or ledger entries. Only the status of decisions (`active → invalidated`) and of open
-  questions (`open → resolved`, once, with the supervisor's answer, D-034) can change.
+  events or ledger entries. Only the status of decisions (`active → invalidated | superseded`) and of
+  open questions (`open → resolved`, once, with the supervisor's answer, D-034; `open | resolved →
+  superseded`, D-039) and a copilot's proposed answer (D-040) can change.
 * **Qualified element names** link decisions to model elements: `Host`, `Host.compromise`,
   `Host.#patched`, `assoc:NetworkAccess`, `inst:web01`, `inst:web01.compromise`. Two names match if
   they are equal or one is a prefix of the other at a `.` boundary.
@@ -82,11 +83,13 @@ stateDiagram-v2
     ready_for_gate --> approved: approve (human) + digest
     approved --> approved: register_artifact(derived)\n[simulation only]
     approved --> in_progress: reopen
+    approved --> in_progress: send_back(findings of a later stage)
     approved --> in_progress: override(decisions)
     ready_for_gate --> in_progress: override(decisions)
     note right of approved
-        reopen / override set every later stage
-        that has started to "stale"
+        reopen / send_back / override set every later
+        stage that has started to "stale" and supersede
+        its active decisions and open questions (D-039)
     end note
 ```
 
@@ -100,6 +103,20 @@ Operations (all executed under a per-run lock, errors carry stable codes):
 | `approve` | `ready_for_gate` | latest primary artifact validated and passed (`NOT_VALIDATED`, `VALIDATION_FAILED`); writes a gate event; then the digest writer runs |
 | `override` | `ready_for_gate`, `approved` | named decisions must exist, belong to the stage and be active; they become `invalidated`; later stages become `stale` |
 | `reopen` | `approved` | later stages become `stale` |
+| `send_back` | target `approved` (reopened) or `in_progress`/`ready_for_gate` | findings of a *later* stage (`SEND_BACK_DIRECTION`) are stored as a `change_request` artifact of the target stage and referenced by a `send_back` event; the copilot of the target stage then works on them, and the target gate must be approved again (D-040) |
+
+**Going back retires later work (D-039).** `override`, `reopen` and `send_back` set every later stage
+that has started to `stale`, set its active decisions and open questions to `superseded` (listed in
+the event: `superseded_decision_ids`, `superseded_question_ids`) and clear its glossary. Artifacts,
+digests, gate events and the supervisor's answers stay. Earlier stages and the reopened stage itself
+are untouched (except the decisions an override names). The gate status lists what going back would
+retire (`superseded_on_override_or_reopen`).
+
+**Branch runs (D-041).** Instead of going back in place, a run can be branched: a new run copies the
+reopened stage and all earlier stages (artifacts with their blobs, decisions, questions, glossary,
+digests, image descriptions and gate events, with their IDs) and starts the later stages as
+`not_started`. The parent run is only read; the branch records `forked_from`. The operation is then
+the same `reopen`/`send_back`, applied in the branch.
 
 If writing the digest fails after an approval, the stage remains `approved` without digest and the
 next stage cannot start until `regenerate_digest` succeeds.
@@ -113,8 +130,9 @@ sequences ([`tests/unit/test_protocol_properties.py`](../tests/unit/test_protoco
    `approve` event exists after that artifact's creation.
 2. A stage after `dsl` is `in_progress`, `ready_for_gate` or `approved` only if all earlier stages
    are `approved`.
-3. An invalidated decision never becomes active again.
+3. An invalidated or superseded decision never becomes active again.
 4. Every invalidation is referenced by exactly one `override` event.
+5. Every superseded decision is referenced by exactly one gate event (D-039).
 
 ## 5. Context tiers
 
@@ -128,7 +146,8 @@ Downstream copilots receive upstream knowledge exclusively through the determini
 | task | the instruction of the current call | stage service |
 
 Rules: fixed section order (stable prefixes, cache friendly); all lists sorted; no timestamps;
-invalidated decisions never included; optional focus filtering by element names (prefix rule).
+invalidated and superseded decisions and superseded questions never included; optional focus
+filtering by element names (prefix rule).
 Example (abridged, from the demo case study, context of stage 2):
 
 ```

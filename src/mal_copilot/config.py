@@ -108,7 +108,7 @@ class Settings(BaseSettings):
     image_max_bytes: int = 10_000_000
     image_model: str | None = None
 
-    # --- base languages (D-039) -------------------------------------------------------------------
+    # --- base languages (D-042) -------------------------------------------------------------------
     #: Limits for importing an existing MAL language from GitHub as the base of stage 1.
     base_language_max_files: int = 60
     base_language_max_bytes: int = 3_000_000

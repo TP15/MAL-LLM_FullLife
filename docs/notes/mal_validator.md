@@ -31,7 +31,7 @@ bundled binary): identical verdicts on 13 fault classes; malc output format
 `[ANALYZER ERROR] <file:line:col> message` is parsed into diagnostics (recorded samples in
 `tests/unit/fixtures/malc/`). See also [legacy_comparison.md](legacy_comparison.md).
 
-**Base languages (D-039).** A language built on an imported base is one file: the extension, then the
+**Base languages (D-042).** A language built on an imported base is one file: the extension, then the
 flattened base after `// ===== BASE LANGUAGE`. Warnings that belong to the base are summarised as one
 `BASE_LANGUAGE_WARNINGS` info. malc 0.2.0 cannot parse newer MAL syntax used by some bases (CadsLang:
 `@hidden`, `effect`); if all malc errors lie in the base section and mal-toolbox compiled the language,

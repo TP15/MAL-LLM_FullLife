@@ -29,7 +29,7 @@ def export_run(
         refs.update({a.sha256: (a.blob_uri, None, a.media_type) for a in lco.user_intent.attachments})
         refs.update({i.sha256: (i.blob_uri, i.stage, i.media_type) for i in lco.image_descriptions})
         base = lco.user_intent.base_language
-        if base is not None:  # D-039: fetched files + flattened base
+        if base is not None:  # D-042: fetched files + flattened base
             refs.update({f.sha256: (f.blob_uri, None, "text/x-mal") for f in base.files})
             refs[base.flattened_sha256] = (base.flattened_blob_uri, None, "text/x-mal")
         data["blobs"] = {

@@ -109,7 +109,7 @@ test("supervisor completes the demo case from intent to report (UI spec §13)", 
   await dialog.getByRole("button", { name: "Invalidate and reopen" }).click();
   await expect(page.getByText(`${decisionId} invalidated`)).toBeVisible();
   await page.getByRole("tab", { name: "Next context", exact: true }).click();
-  await expect(page.getByText(new RegExp(`Invalidated decisions \\(.*${decisionId}.*\\) are absent`))).toBeVisible();
+  await expect(page.getByText(new RegExp(`Invalidated and superseded decisions \\(.*${decisionId}.*\\) are absent`))).toBeVisible();
   await shot(page, "5-override-next-context");
 
   // export LCO and token ledger

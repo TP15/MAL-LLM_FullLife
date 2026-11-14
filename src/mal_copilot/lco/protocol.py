@@ -15,14 +15,24 @@ Transition table (current status -> operation -> new status)::
     ready_for_gate|approved  override              -> in_progress    (named decisions invalidated,
                                                                       later stages -> stale)
     approved           reopen                      -> in_progress    (later stages -> stale)
+    approved           send_back(from later stage) -> in_progress    (later stages -> stale,
+                                                                      + change_request artifact)
+
+Going back (override, reopen, send_back) retires the work of every later stage that was started
+(D-039): the stage becomes ``stale``, its active decisions and open questions become ``superseded``
+(listed in the gate event), and its glossary is cleared. Artifacts, digests, resolved questions and
+the gate log stay as the audit trail. Earlier stages and the reopened stage itself are untouched,
+except for the decisions an override names. To keep a run as it is, branch it instead
+(:mod:`mal_copilot.lco.branch`, D-041) and go back in the branch.
 
 Invariants (property-tested in ``tests/unit/test_protocol_properties.py``):
 
 1. A stage is ``approved`` only if its latest primary artifact has a passing validation and an
    ``approve`` event exists after that artifact's creation.
 2. A stage after ``dsl`` is in progress, ready or approved only if all earlier stages are approved.
-3. An invalidated decision never becomes active again.
+3. An invalidated or superseded decision never becomes active again.
 4. Every invalidation is referenced by exactly one ``override`` event.
+5. Every superseded decision is referenced by exactly one gate event (D-039).
 
 All operations run under :meth:`LCORepository.lock_run` and raise
 :class:`~mal_copilot.errors.InvalidTransition` with a stable error code on violation.
@@ -66,6 +76,7 @@ ERROR_CODES = (
     "DECISION_OTHER_STAGE",
     "ALREADY_INVALIDATED",
     "SUPERSEDES_MISMATCH",
+    "SEND_BACK_DIRECTION",
 )
 
 
@@ -85,11 +96,46 @@ def _primary(lco: LifecycleContext, stage: StageId) -> StageArtifact:
     return artifact
 
 
-def _mark_later_stages_stale(repo: LCORepository, lco: LifecycleContext, stage: StageId) -> list[StageId]:
+def _sorted_ids(ids: list[str]) -> list[str]:
+    return sorted(ids, key=lambda i: int(i.split("-", 1)[1]))
+
+
+def later_work(lco: LifecycleContext, stage: StageId) -> tuple[list[StageId], list[str], list[str]]:
+    """What going back to ``stage`` retires (D-039): stale stages, decisions and open questions."""
     stale = [s for s in stage.later() if lco.status(s) != StageStatus.NOT_STARTED]
+    decisions = [d.decision_id for d in lco.decisions if d.stage in stale and d.status == "active"]
+    questions = [
+        q.question_id for q in lco.open_questions if q.raised_in_stage in stale and q.status == "open"
+    ]
+    return stale, _sorted_ids(decisions), _sorted_ids(questions)
+
+
+def _go_back(repo: LCORepository, lco: LifecycleContext, draft: GateEventDraft) -> GateEvent:
+    """Record the event, retire the work of the later stages and reopen ``draft.stage``."""
+    stale, decisions, questions = later_work(lco, draft.stage)
+    event = repo.add_gate_event(
+        lco.run_id,
+        draft.model_copy(
+            update={
+                "stale_stages": stale,
+                "superseded_decision_ids": decisions,
+                "superseded_question_ids": questions,
+            }
+        ),
+    )
+    if draft.invalidated_decision_ids:
+        repo.invalidate_decisions(
+            lco.run_id, draft.invalidated_decision_ids, event.event_id, draft.comment or ""
+        )
+    if decisions:
+        repo.supersede_decisions(lco.run_id, decisions, event.event_id)
+    if questions:
+        repo.supersede_questions(lco.run_id, questions, event.event_id)
     for s in stale:
         repo.set_stage_status(lco.run_id, s, StageStatus.STALE)
-    return stale
+        repo.replace_glossary(lco.run_id, s, [])  # it described the work that is now outdated
+    repo.set_stage_status(lco.run_id, draft.stage, StageStatus.IN_PROGRESS)
+    return event
 
 
 # ---- operations ---------------------------------------------------------------------------------
@@ -231,10 +277,10 @@ def override(
             if decision.stage != stage:
                 raise InvalidTransition("DECISION_OTHER_STAGE", f"{decision_id} belongs to {decision.stage}")
             if decision.status != "active":
-                raise InvalidTransition("ALREADY_INVALIDATED", f"{decision_id} is already invalidated")
-        stale = [s for s in stage.later() if lco.status(s) != StageStatus.NOT_STARTED]
-        event = repo.add_gate_event(
-            run_id,
+                raise InvalidTransition("ALREADY_INVALIDATED", f"{decision_id} is {decision.status}")
+        return _go_back(
+            repo,
+            lco,
             GateEventDraft(
                 stage=stage,
                 action=GateAction.OVERRIDE,
@@ -242,30 +288,86 @@ def override(
                 comment=reason,
                 artifact_id=_primary(lco, stage).artifact_id,
                 invalidated_decision_ids=sorted(decision_ids),
-                stale_stages=stale,
             ),
         )
-        repo.invalidate_decisions(run_id, decision_ids, event.event_id, reason)
-        _mark_later_stages_stale(repo, lco, stage)
-        repo.set_stage_status(run_id, stage, StageStatus.IN_PROGRESS)
-        return event
+
+
+def require_reopenable(lco: LifecycleContext, stage: StageId) -> None:
+    """Raise unless :func:`reopen` is possible (checked before a branch run is created)."""
+    _require_status(lco, stage, {StageStatus.APPROVED})
 
 
 def reopen(repo: LCORepository, run_id: str, stage: StageId, actor: str, reason: str) -> GateEvent:
-    """Reopen an approved stage for further work; later stages become ``stale``."""
+    """Reopen an approved stage for further work; the work of later stages is retired (D-039)."""
     with repo.lock_run(run_id):
         lco = repo.get_run(run_id)
         _require_status(lco, stage, {StageStatus.APPROVED})
-        stale = [s for s in stage.later() if lco.status(s) != StageStatus.NOT_STARTED]
-        event = repo.add_gate_event(
-            run_id,
-            GateEventDraft(
-                stage=stage, action=GateAction.REOPEN, actor=actor, comment=reason, stale_stages=stale
-            ),
+        return _go_back(
+            repo, lco, GateEventDraft(stage=stage, action=GateAction.REOPEN, actor=actor, comment=reason)
         )
-        _mark_later_stages_stale(repo, lco, stage)
-        repo.set_stage_status(run_id, stage, StageStatus.IN_PROGRESS)
-        return event
+
+
+def require_send_back(
+    lco: LifecycleContext, source_stage: StageId, stage: StageId, in_branch: bool = False
+) -> None:
+    """Raise unless findings of ``source_stage`` can be sent back to ``stage`` (D-040).
+
+    ``in_branch``: the run is a fresh branch, in which the later stage has not started (its
+    findings come from the parent run).
+    """
+    if stage.order >= source_stage.order:
+        raise InvalidTransition(
+            "SEND_BACK_DIRECTION", f"findings of {source_stage.value} can only go to an earlier stage"
+        )
+    _require_status(lco, stage, {StageStatus.APPROVED, StageStatus.IN_PROGRESS, StageStatus.READY_FOR_GATE})
+    if not in_branch and lco.status(source_stage) == StageStatus.NOT_STARTED:
+        raise InvalidTransition("WRONG_STATUS", f"stage {source_stage.value} has not started")
+
+
+def send_back(
+    repo: LCORepository,
+    blobs: BlobStore,
+    run_id: str,
+    source_stage: StageId,
+    stage: StageId,
+    actor: str,
+    reason: str,
+    change_request: bytes,
+    in_branch: bool = False,
+) -> tuple[GateEvent, StageArtifact]:
+    """Send findings of ``source_stage`` back to the earlier ``stage`` (D-040).
+
+    ``stage`` is reopened if it is approved (later work is retired as for :func:`reopen`); if it is
+    already in progress the findings are simply added. The findings are stored as a
+    ``change_request`` artifact of ``stage`` and referenced by a ``send_back`` gate event. Nothing
+    is regenerated here: the copilot of ``stage`` works on the request afterwards, and its result
+    has to pass the gate of ``stage`` again. ``in_branch``: the findings come from the parent of a
+    branch run, in which ``source_stage`` has not started (D-041).
+    """
+    with repo.lock_run(run_id):
+        lco = repo.get_run(run_id)
+        require_send_back(lco, source_stage, stage, in_branch=in_branch)
+        draft = GateEventDraft(
+            stage=stage, action=GateAction.SEND_BACK, actor=actor, comment=reason, source_stage=source_stage
+        )
+        if lco.status(stage) == StageStatus.APPROVED:
+            event = _go_back(repo, lco, draft)
+        else:  # already reopened: later stages are stale and their work was retired then
+            event = repo.add_gate_event(run_id, draft)
+        previous = lco.latest_artifact(stage, ArtifactKind.CHANGE_REQUEST)
+        artifact = register_artifact(
+            repo,
+            blobs,
+            run_id,
+            stage,
+            ArtifactKind.CHANGE_REQUEST,
+            change_request,
+            "application/json",
+            "json",
+            "human",
+            previous.artifact_id if previous else None,
+        )
+        return event, artifact
 
 
 # ---- read model for the gate panel (UI spec §7) ------------------------------------------------
@@ -370,7 +472,7 @@ def gate_conditions(lco: LifecycleContext, stage: StageId) -> dict[str, object]:
 
     blocking = [c for c in conditions if c["required"] and c["status"] == "fail"]
     active = [d for d in lco.decisions if d.stage == stage and d.status == "active"]
-    stale_on_change = [s.value for s in later if lco.status(s) != StageStatus.NOT_STARTED]
+    stale_on_change, retired_decisions, retired_questions = later_work(lco, stage)
     return {
         "stage": stage.value,
         "status": status.value,
@@ -381,6 +483,10 @@ def gate_conditions(lco: LifecycleContext, stage: StageId) -> dict[str, object]:
         "can_reopen": status == StageStatus.APPROVED,
         "can_regenerate_digest": status == StageStatus.APPROVED,
         "active_decision_ids": [d.decision_id for d in active],
-        "stale_on_override_or_reopen": stale_on_change,
+        "stale_on_override_or_reopen": [s.value for s in stale_on_change],
+        "superseded_on_override_or_reopen": {
+            "decision_ids": retired_decisions,
+            "question_ids": retired_questions,
+        },
         "digest": digest.model_dump(mode="json") if digest else None,
     }

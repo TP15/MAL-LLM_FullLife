@@ -7,7 +7,7 @@ Workflow of :meth:`Stage1Service.generate` (cf. Fig. 4 of the MAL-LLM paper, ext
                           ─(pass)─▶ stage ready for gate
           ─▶ rationale extraction (decisions, open questions)   [cheap model]
 
-With a base language (D-039, :mod:`~mal_copilot.stages.stage1_dsl.base_language`) the run's
+With a base language (D-042, :mod:`~mal_copilot.stages.stage1_dsl.base_language`) the run's
 ``mal_json`` holds only the extension; every stored ``mal_source`` is the extension followed by the
 flattened base, so the validator and the later stages see one self-contained language.
 
@@ -43,6 +43,7 @@ from mal_copilot.lco.models import (
 from mal_copilot.llm.base import CallContext
 from mal_copilot.stages.common import images
 from mal_copilot.stages.common.base import StageService
+from mal_copilot.stages.common.change_request import ChangeRequest
 from mal_copilot.stages.common.glossary import build_glossary
 from mal_copilot.stages.common.rationale import draft_rationale, extract_rationale
 from mal_copilot.stages.common.results import StageRunResult
@@ -62,9 +63,15 @@ class ProposedChangeDecision(BaseModel):
     assumptions: list[str] = Field(default_factory=list)
 
 
+class ProposedAnswer(BaseModel):
+    question_id: str
+    answer: str
+
+
 class RefineProposal(BaseModel):
     operations: list[PatchOperation]
     decisions: list[ProposedChangeDecision]
+    answered_questions: list[ProposedAnswer] = Field(default_factory=list)
 
 
 class Stage1Service(StageService):
@@ -78,7 +85,7 @@ class Stage1Service(StageService):
     def validator(self) -> MalcValidator:
         return MalcValidator(self.settings.malc_path, self.settings.malc_timeout_s)
 
-    # ---- base language (D-039) -------------------------------------------------------------------
+    # ---- base language (D-042) -------------------------------------------------------------------
 
     def base_language(self, run_id: str) -> BaseLanguage | None:
         ref = self.repo.get_run(run_id).user_intent.base_language
@@ -206,7 +213,7 @@ class Stage1Service(StageService):
     ) -> str:
         """Create a run whose user intent is ``prompt`` verbatim plus the uploaded files.
 
-        ``base_language_url`` (a GitHub link) imports an existing MAL language as the base (D-039);
+        ``base_language_url`` (a GitHub link) imports an existing MAL language as the base (D-042);
         an import failure raises ``BaseLanguageError`` and no run is created.
         """
         run_id = new_uuid()
@@ -278,6 +285,42 @@ class Stage1Service(StageService):
             run_id, outcome.passed, outcome.attempts, outcome.diagnostics, decisions, questions
         )
 
+    def _answerable_questions(self, run_id: str) -> list[OpenQuestion]:
+        """Open questions a language change may settle: raised in or addressed to stage 1."""
+        return [
+            q
+            for q in self.lco(run_id).open_questions
+            if q.status == "open" and StageId.DSL in (q.raised_in_stage, q.target_stage)
+        ]
+
+    def _propose_answers(
+        self, run_id: str, proposal: RefineProposal, offered: list[OpenQuestion], model: str
+    ) -> list[str]:
+        """Store the copilot's proposed answers (D-040) for offered questions only; never resolves."""
+        ids = {q.question_id for q in offered}
+        stored = []
+        for answer in proposal.answered_questions:
+            text = answer.answer.strip()[: self.settings.caps.resolution]
+            if answer.question_id in ids and text and answer.question_id not in stored:
+                self.repo.propose_resolution(run_id, answer.question_id, text, model)
+                stored.append(answer.question_id)
+        return stored
+
+    def apply_change_request(
+        self, run_id: str, actor: str = "user", artifact_id: str | None = None
+    ) -> StageRunResult:
+        """Refine the language with the findings sent back from a later stage (D-040)."""
+        artifact = (
+            self.lco(run_id).artifact(artifact_id)
+            if artifact_id
+            else self.latest(run_id, ArtifactKind.CHANGE_REQUEST)
+        )
+        if artifact is None or artifact.kind != ArtifactKind.CHANGE_REQUEST or artifact.stage != self.stage:
+            raise StageFailed("no change request for the language in this run")
+        request = ChangeRequest.model_validate_json(self.read(artifact))
+        result = self.refine(run_id, request.instruction(), actor)
+        return result.model_copy(update={"message": request.summary()})
+
     def refine(self, run_id: str, instruction: str, actor: str = "user") -> StageRunResult:
         """Change the current language according to ``instruction`` (copilot-proposed change)."""
         self.ensure_started(run_id, actor)
@@ -285,10 +328,16 @@ class Stage1Service(StageService):
         if old is None:
             raise StageFailed("nothing to refine: generate a language first")
         context = assemble(self.lco(run_id), self.blobs, self.stage, "Refine the language.").render()
-        prompt = prompts.refine_prompt(old.model_dump_json(indent=1), instruction, context)
-        proposal, candidate, problem = None, None, ""
+        offered = self._answerable_questions(run_id)
+        prompt = prompts.refine_prompt(
+            old.model_dump_json(indent=1),
+            instruction,
+            context,
+            "\n".join(f"{q.question_id} {q.text}" for q in offered),
+        )
+        proposal, candidate, problem, model_name = None, None, "", ""
         for attempt in (1, 2):
-            proposal = self.llm.generate_structured(
+            answer = self.llm.generate_structured(
                 system=self.system_prompt(run_id, refine=True),
                 prompt=prompt + problem,
                 schema=RefineProposal,
@@ -296,7 +345,8 @@ class Stage1Service(StageService):
                     run_id, self.stage, "refine", attempt, self.settings.llm_max_output_tokens_language
                 ),
                 model=self.settings.main_model(),
-            ).value
+            )
+            proposal, model_name = answer.value, answer.usage.model
             try:
                 candidate = MALModel.model_validate(
                     apply_patch(old.model_dump(mode="json"), proposal.operations)
@@ -325,6 +375,7 @@ class Stage1Service(StageService):
                 for d in proposal.decisions
             ]
             decisions, _ = self.persist_rationale(run_id, drafts, [])
+            self._propose_answers(run_id, proposal, offered, model_name)
         return self._result(run_id, outcome.passed, outcome.attempts, outcome.diagnostics, decisions, [])
 
     def submit_human_edit(
@@ -378,7 +429,7 @@ class Stage1Service(StageService):
             return
         elements = described_elements(model)
         base = self.base_language(run_id)
-        if base is not None:  # base asset types with their own description; no LLM call (D-039)
+        if base is not None:  # base asset types with their own description; no LLM call (D-042)
             elements = {**base.glossary_elements(), **elements}
         entries = build_glossary(
             self.llm,

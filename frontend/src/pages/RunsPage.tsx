@@ -94,6 +94,15 @@ export default function RunsPage() {
                       <Link to={`/runs/${r.run_id}/dsl`} className="font-medium hover:text-primary">
                         {r.name || r.run_id.slice(0, 8)}
                       </Link>
+                      {r.forked_from && (
+                        <span className="block text-xs text-muted-foreground">
+                          branch of{" "}
+                          <Link to={`/runs/${r.forked_from.run_id}/dsl`} className="hover:text-primary">
+                            {r.forked_from.run_name || r.forked_from.run_id.slice(0, 8)}
+                          </Link>{" "}
+                          (stage {r.forked_from.stage})
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-2 whitespace-nowrap text-muted-foreground">{formatTime(r.created_at)}</td>
                     <td className="max-w-xs truncate px-4 py-2">{r.intent_preview.split("\n")[0]}</td>

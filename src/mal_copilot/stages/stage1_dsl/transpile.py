@@ -23,7 +23,7 @@ The output follows the conventional MAL layout::
         user info: "..."
     }
 
-With a base language (D-039) the flattened base is appended after a marker line.
+With a base language (D-042) the flattened base is appended after a marker line.
 
 The function is pure: the same model always produces the same bytes, which is what makes the
 sha256-based provenance in the LCO meaningful.
@@ -108,7 +108,7 @@ def base_header(base_label: str) -> str:
 def json_to_mal(model: MALModel, base: tuple[str, str] | None = None) -> str:
     """Render ``model`` as ``.mal`` source text.
 
-    ``base`` is ``(label, flattened base language)`` (D-039): the base is appended after
+    ``base`` is ``(label, flattened base language)`` (D-042): the base is appended after
     :data:`BASE_MARKER`, so the result is one self-contained, compilable file whose line numbers
     of the generated part do not depend on the base.
     """

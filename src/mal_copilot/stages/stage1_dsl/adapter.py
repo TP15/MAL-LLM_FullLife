@@ -18,7 +18,7 @@ class DslAdapter:
         return LanguageView.from_source(artifact_bytes.decode("utf-8")).summary()
 
     def render_tier0(self, artifact_bytes: bytes) -> str:
-        """The generated language verbatim; an imported base language (D-039) as a compact summary.
+        """The generated language verbatim; an imported base language (D-042) as a compact summary.
 
         The flattened base can be thousands of lines (coreLang: ~2000); downstream copilots need its
         asset types, steps and fields, not its source text.

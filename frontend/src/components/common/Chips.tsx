@@ -9,12 +9,12 @@ import { DecisionStatusChip } from "./StatusChip";
 export function DecisionChip({ id }: { id: string }) {
   const ws = useWorkspace();
   const decision = ws?.lco.decisions.find((d) => d.decision_id === id);
-  const invalid = decision?.status === "invalidated";
+  const invalid = decision !== undefined && decision.status !== "active";
   return (
     <button
       type="button"
       onClick={() => ws?.openLco("decisions", id)}
-      title={decision ? `${decision.summary}${invalid ? " (invalidated)" : ""}` : id}
+      title={decision ? `${decision.summary}${invalid ? ` (${decision.status})` : ""}` : id}
       className={cn(
         "inline-flex items-center gap-1 rounded-md border px-1.5 py-0 text-xs font-mono align-baseline",
         invalid ? "border-error/40 text-error line-through" : "border-primary/40 text-primary hover:bg-primary/10",
@@ -65,7 +65,7 @@ export function ElementChip({ name, className }: { name: string; className?: str
           {decisions.map((d) => (
             <div key={d.decision_id} className="flex items-start gap-2">
               <DecisionChip id={d.decision_id} />
-              <span className={cn("text-xs", d.status === "invalidated" && "line-through text-muted-foreground")}>{d.summary}</span>
+              <span className={cn("text-xs", d.status !== "active" && "line-through text-muted-foreground")}>{d.summary}</span>
             </div>
           ))}
         </div>
@@ -81,7 +81,7 @@ export function DecisionRow({ id }: { id: string }) {
   return (
     <div className="flex items-start gap-2 text-sm">
       <DecisionChip id={id} />
-      <span className={cn(d.status === "invalidated" && "line-through text-muted-foreground")}>{d.summary}</span>
+      <span className={cn(d.status !== "active" && "line-through text-muted-foreground")}>{d.summary}</span>
       <DecisionStatusChip status={d.status} />
     </div>
   );

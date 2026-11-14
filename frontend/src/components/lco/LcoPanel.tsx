@@ -169,7 +169,7 @@ function Decisions({ lco, focus }: { lco: LCO; focus?: string | null }) {
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
         <FilterSelect label="stage" value={stage} onChange={setStage} options={["all", ...STAGES]} />
-        <FilterSelect label="status" value={status} onChange={setStatus} options={["all", "active", "invalidated"]} />
+        <FilterSelect label="status" value={status} onChange={setStatus} options={["all", "active", "invalidated", "superseded"]} />
         <FilterSelect label="origin" value={origin} onChange={setOrigin} options={["all", "copilot_proposed", "human_directed"]} />
         <div className="relative">
           <Search className="absolute left-2 top-2 h-4 w-4 text-muted-foreground" aria-hidden />
@@ -187,7 +187,7 @@ function Questions({ lco }: { lco: LCO }) {
   if (!lco.open_questions.length) return <EmptyState>Open questions appear when a copilot cannot decide something on its own.</EmptyState>;
   return (
     <div className="space-y-2">
-      <FilterSelect label="status" value={status} onChange={setStatus} options={["all", "open", "resolved"]} />
+      <FilterSelect label="status" value={status} onChange={setStatus} options={["all", "open", "resolved", "superseded"]} />
       <ul className="space-y-2 text-sm">
         {shown.map((q) => (
           <QuestionItem key={q.question_id} runId={lco.run_id} question={q} />
@@ -410,7 +410,7 @@ function NextContext({ lco }: { lco: LCO }) {
   const next = STAGES.find((s) => lco.stage_status[s] !== "approved") ?? "simulation";
   const [stage, setStage] = useState<StageId>(next);
   const [open, setOpen] = useState<string | null>(null);
-  const invalidated = lco.decisions.filter((d) => d.status === "invalidated").map((d) => d.decision_id);
+  const invalidated = lco.decisions.filter((d) => d.status !== "active").map((d) => d.decision_id);
   const { data, error } = useQuery({ queryKey: ["context", lco.run_id, stage, lco.decisions.length, lco.gate_events.length, lco.digests.length], queryFn: () => api.context(lco.run_id, stage) });
   return (
     <div className="space-y-2">
@@ -432,13 +432,13 @@ function NextContext({ lco }: { lco: LCO }) {
               <span className="ml-auto text-muted-foreground">≈ {formatNumber(s.est_tokens)} tokens</span>
             </button>
             {expanded && <pre className="max-h-80 overflow-auto whitespace-pre-wrap border-t border-border p-2 text-[11px]">{s.content}</pre>}
-            {leaked.length > 0 && <p className="px-2 pb-1 text-xs text-error">contains invalidated {leaked.join(", ")}</p>}
+            {leaked.length > 0 && <p className="px-2 pb-1 text-xs text-error">contains invalidated or superseded {leaked.join(", ")}</p>}
           </div>
         );
       })}
       {invalidated.length > 0 && data && !data.sections.some((s) => invalidated.some((id) => s.content.includes(id))) && (
         <p className="text-xs text-ok">
-          Invalidated decisions ({invalidated.join(", ")}) are absent from the assembled context.
+          Invalidated and superseded decisions ({invalidated.join(", ")}) are absent from the assembled context.
         </p>
       )}
     </div>

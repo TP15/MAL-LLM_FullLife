@@ -34,6 +34,7 @@ export type ArtifactKind =
   | "sim_results"
   | "metrics"
   | "analyst_report"
+  | "change_request"
   | string;
 
 export interface StageArtifact {
@@ -63,9 +64,11 @@ export interface DesignDecision {
   origin: "copilot_proposed" | "human_directed";
   rationale_drafted_by_llm: boolean;
   source_artifact_id: string | null;
-  status: "active" | "invalidated";
+  status: "active" | "invalidated" | "superseded";
   invalidated_by_event: string | null;
   invalidation_reason: string | null;
+  /** gate event that retired the decision when an earlier stage was reopened (D-039) */
+  superseded_by?: string | null;
   created_at: string;
 }
 
@@ -74,10 +77,17 @@ export interface OpenQuestion {
   raised_in_stage: StageId;
   target_stage: StageId;
   text: string;
-  status: "open" | "resolved";
+  status: "open" | "resolved" | "superseded";
   resolution: string | null;
   resolved_by?: string | null;
   resolved_at?: string | null;
+  about?: string | null;
+  source_artifact_id?: string | null;
+  /** gate event or artifact that retired the question (D-039) */
+  superseded_by?: string | null;
+  /** answer proposed by a copilot after a change; the supervisor accepts or ignores it (D-040) */
+  proposed_resolution?: string | null;
+  proposed_by?: string | null;
   created_at: string;
 }
 
@@ -105,12 +115,15 @@ export interface StageDigest {
 export interface GateEvent {
   event_id: string;
   stage: StageId;
-  action: "approve" | "override" | "reopen" | string;
+  action: "approve" | "override" | "reopen" | "send_back" | string;
   actor: string;
   comment: string | null;
   artifact_id: string | null;
   invalidated_decision_ids: string[];
   stale_stages: StageId[];
+  superseded_decision_ids?: string[];
+  superseded_question_ids?: string[];
+  source_stage?: StageId | null;
   timestamp: string;
 }
 
@@ -128,7 +141,7 @@ export interface TokenLedgerEntry {
   timestamp: string;
 }
 
-/** Existing MAL language the stage-1 language extends (D-039). */
+/** Existing MAL language the stage-1 language extends (D-042). */
 export interface BaseLanguageRef {
   source_url: string;
   repository: string;
@@ -183,6 +196,16 @@ export interface ImageDescription {
   created_at: string;
 }
 
+/** Where a branch run came from (D-041). */
+export interface ForkOrigin {
+  run_id: string;
+  run_name: string | null;
+  stage: StageId;
+  actor: string;
+  reason: string;
+  created_at: string;
+}
+
 export interface LCO {
   schema_version: string;
   run_id: string;
@@ -198,11 +221,13 @@ export interface LCO {
   gate_events: GateEvent[];
   token_ledger: TokenLedgerEntry[];
   image_descriptions?: ImageDescription[];
+  forked_from?: ForkOrigin | null;
 }
 
 export interface RunSummary {
   run_id: string;
   name: string | null;
+  forked_from?: ForkOrigin | null;
   created_at: string;
   stage_status: Record<StageId, StageStatus>;
   intent_preview: string;
@@ -242,6 +267,7 @@ export interface GateStatus {
   can_regenerate_digest: boolean;
   active_decision_ids: string[];
   stale_on_override_or_reopen: StageId[];
+  superseded_on_override_or_reopen?: { decision_ids: string[]; question_ids: string[] };
   digest: StageDigest | null;
 }
 
@@ -377,4 +403,36 @@ export interface ToolboxReport {
     variants: { name: string; reached_steps: number; reached_targets: string[] }[];
     reachability: { attack_steps_total: number; reached_steps: number };
   } | null;
+}
+
+/** One finding of stage 2 that is sent back to gate 1 (D-040). */
+export interface ChangeItem {
+  kind: "gap" | "diagnostic";
+  component_id?: string | null;
+  name?: string | null;
+  description?: string | null;
+  source_quote?: string | null;
+  reason?: string | null;
+  closest_type?: string | null;
+  code?: string | null;
+  message?: string | null;
+  location?: string | null;
+}
+
+export interface SendBackPreview {
+  items: ChangeItem[];
+  instruction: string;
+  dsl_status?: StageStatus;
+  stale_stages: StageId[];
+  superseded_decision_ids?: string[];
+  superseded_question_ids?: string[];
+}
+
+/** Result of going back to an earlier gate, in place or in a branch run (D-040, D-041). */
+export interface GoBackResult {
+  run_id: string;
+  source_run_id: string;
+  branched: boolean;
+  event: GateEvent;
+  change_request_artifact_id: string | null;
 }

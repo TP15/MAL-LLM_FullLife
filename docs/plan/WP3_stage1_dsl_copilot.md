@@ -89,7 +89,7 @@ src/mal_copilot/api/stage1.py                   # FastAPI router
   (real Gemini, `integration`) and reports: compile success on attempt 1, success after retries, element counts,
   structural diff to the original output, tokens and latency per run. Output `eval/regression/report.md`.
   The refactor must not reduce first-attempt compile success. If inputs are missing, stop and ask.
-- [x] **M10 Existing language as base (D-039).** A run may name an existing MAL language by its GitHub link
+- [x] **M10 Existing language as base (D-042).** A run may name an existing MAL language by its GitHub link
   (e.g. `mal-lang/coreLang`, `mal-lang/CadsLang`). The import is deterministic (entry file, includes, flatten,
   compile; pinned by commit and sha256 in `UserIntent.base_language`); the copilot generates only an extension
   (`extends`, `+>`, new associations); the stored `.mal` is self-contained (extension + base). API field
@@ -118,5 +118,5 @@ unchanged; offline `e2e --case cases/demo --llm fake` reaches an approved stage 
 | M6 | done (D-019: descriptions first, LLM only for missing definitions) | `stages/common/glossary.py` |
 | M7 | done – `mal-copilot export-handoff --stage dsl`; demo fixtures serve as WP4 input | `cli.py`, `cases/demo/` |
 | M8 | done – `/v1/runs/...` endpoints | `api/app.py` |
-| M10 | done (D-039) – import, extension prompt, base-aware validation, glossary, Tier 0, export; offline tests with a two-file fixture, live test against coreLang and CadsLang | `stages/stage1_dsl/base_language.py`, `tests/unit/test_base_language.py`, `tests/integration/test_base_language_live.py` |
+| M10 | done (D-042) – import, extension prompt, base-aware validation, glossary, Tier 0, export; offline tests with a two-file fixture, live test against coreLang and CadsLang | `stages/stage1_dsl/base_language.py`, `tests/unit/test_base_language.py`, `tests/integration/test_base_language_live.py` |
 | M9 | **blocked on owner input**: script ready (`eval/run_stage1_eval.py`), the five ER 2025 inputs and original outputs must be added to `eval/regression/` | `eval/` |

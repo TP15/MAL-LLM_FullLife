@@ -177,7 +177,7 @@ stays in `europe-west1` (ADR D-006). Record any deviation for the paper.
   bucket: `gcloud run jobs deploy mal-copilot-sim --image <simjob image> --args=--run-id,<id>,--language,<uri>#<sha>,...`.
   In the default configuration the API runs simulations in-process.
 * **Reference MAL compiler.** Set `MALC_MALC_PATH` to a `malc` binary added to the image.
-* **Base languages from GitHub (D-039).** Importing a base language fetches from `api.github.com` and
+* **Base languages from GitHub (D-042).** Importing a base language fetches from `api.github.com` and
   `raw.githubusercontent.com` (Cloud Run has outbound internet access by default; behind a VPC
   connector with egress `all-traffic` a NAT is needed). Without a token the GitHub API allows 60
   requests per hour per IP; the import then still works for the usual layout but records the branch

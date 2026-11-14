@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { MessageSquareReply } from "lucide-react";
+import { MessageSquareReply, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,6 +14,8 @@ import { STAGE_NUMBER, type OpenQuestion } from "@/lib/types";
 /**
  * One open question with the supervisor's answer (D-034). Answering resolves the question; the
  * answer reaches the target stage's copilot as Tier 1 context. It never starts a stage itself.
+ * A copilot may propose an answer after a change (D-040): the supervisor takes it over into the
+ * answer field and saves it, or ignores it. Superseded questions (D-039) are shown read-only.
  */
 export function QuestionItem({ runId, question: q, compact = false }: { runId: string; question: OpenQuestion; compact?: boolean }) {
   const { settings, setOpen } = useSettings();
@@ -42,10 +44,15 @@ export function QuestionItem({ runId, question: q, compact = false }: { runId: s
     <li className="space-y-1 rounded-md border border-border p-2 text-sm">
       <p className="text-xs text-muted-foreground">
         <span className="font-mono">{q.question_id}</span>
-        {!compact && <> · raised in stage {STAGE_NUMBER[q.raised_in_stage]}</>} → stage {STAGE_NUMBER[q.target_stage]} · <Pill>{q.status === "resolved" ? "answered" : "open"}</Pill>
+        {!compact && <> · raised in stage {STAGE_NUMBER[q.raised_in_stage]}</>} → stage {STAGE_NUMBER[q.target_stage]} · <Pill>{q.status === "resolved" ? "answered" : q.status}</Pill>
       </p>
-      <p>{q.text}</p>
-      {q.status === "resolved" ? (
+      <p className={q.status === "superseded" ? "text-muted-foreground line-through" : undefined}>{q.text}</p>
+      {q.status === "superseded" ? (
+        <p className="text-xs text-stale">
+          Superseded by {q.superseded_by ?? "a later change"}: the work that raised it was redone or the gap was closed. No copilot sees it any more.
+          {q.resolution && <span className="block text-muted-foreground">Former answer: {q.resolution}</span>}
+        </p>
+      ) : q.status === "resolved" ? (
         <p className="text-xs text-ok">
           Answer: {q.resolution}
           {q.resolved_by && <span className="text-muted-foreground"> — {q.resolved_by}{q.resolved_at ? `, ${formatTime(q.resolved_at)}` : ""}</span>}
@@ -68,9 +75,32 @@ export function QuestionItem({ runId, question: q, compact = false }: { runId: s
           </div>
         </div>
       ) : (
-        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setAnswering(true)}>
-          <MessageSquareReply className="mr-1 h-3.5 w-3.5" /> Answer
-        </Button>
+        <div className="space-y-1">
+          {q.proposed_resolution && (
+            <p className="rounded border border-primary/30 bg-primary/5 px-2 py-1 text-xs">
+              <Sparkles className="mr-1 inline h-3 w-3 text-primary" aria-hidden />
+              Proposed by the copilot{q.proposed_by ? ` (${q.proposed_by})` : ""}: {q.proposed_resolution}
+            </p>
+          )}
+          <div className="flex gap-2">
+            {q.proposed_resolution && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs"
+                onClick={() => {
+                  setText(q.proposed_resolution ?? "");
+                  setAnswering(true);
+                }}
+              >
+                Use proposal…
+              </Button>
+            )}
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setAnswering(true)}>
+              <MessageSquareReply className="mr-1 h-3.5 w-3.5" /> Answer
+            </Button>
+          </div>
+        </div>
       )}
     </li>
   );

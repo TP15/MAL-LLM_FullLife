@@ -15,8 +15,10 @@ from pathlib import Path
 
 from mal_copilot.analysis.report import AnalysisRequest, ToolboxReport, analyse_files
 from mal_copilot.config import Settings
+from mal_copilot.lco import protocol
+from mal_copilot.lco.branch import branch_run
 from mal_copilot.lco.export import export_run
-from mal_copilot.lco.models import ArtifactKind, StageId
+from mal_copilot.lco.models import ArtifactKind, GateEvent, StageId
 from mal_copilot.llm.base import LLMClient
 from mal_copilot.llm.factory import build_llm
 from mal_copilot.stages.common.base import StageService
@@ -75,6 +77,81 @@ def with_settings(copilots: Copilots, settings: Settings) -> Copilots:
         Stage2Service(*args),
         Stage3Service(*args),
     )
+
+
+@dataclass
+class GoBackResult:
+    """Outcome of going back to an earlier gate, in place or in a branch run (D-040, D-041)."""
+
+    run_id: str  # the run in which the stage was reopened (the branch, if one was created)
+    source_run_id: str
+    branched: bool
+    event: GateEvent
+    change_request_artifact_id: str | None = None
+
+    def to_json(self) -> dict:
+        return {
+            "run_id": self.run_id,
+            "source_run_id": self.source_run_id,
+            "branched": self.branched,
+            "event": self.event.model_dump(mode="json"),
+            "change_request_artifact_id": self.change_request_artifact_id,
+        }
+
+
+def send_back_gaps(
+    copilots: Copilots,
+    run_id: str,
+    actor: str,
+    components: list[str] | None = None,
+    include_diagnostics: bool = True,
+    note: str | None = None,
+    branch: bool = False,
+    name: str | None = None,
+) -> GoBackResult:
+    """Send the gaps (and errors) of stage 2 back to gate 1 (D-040).
+
+    In place, stage 1 is reopened in ``run_id`` and the work of stage 2 and 3 is retired (D-039).
+    With ``branch``, ``run_id`` stays unchanged: a branch run with stage 1 is created (D-041) and
+    reopened instead. The stage-1 copilot is *not* called here - see
+    :meth:`Stage1Service.apply_change_request` - so this step needs no LLM and never fails half-way.
+    """
+    request = copilots.instance.change_request(run_id, actor, components, include_diagnostics, note)
+    summary = request.summary()[: copilots.settings.caps.comment]
+    target = run_id
+    protocol.require_send_back(copilots.repo.get_run(run_id), StageId.INSTANCE, StageId.DSL)
+    if branch:
+        target = branch_run(copilots.repo, copilots.blobs, run_id, StageId.DSL, actor, summary, name)
+    event, artifact = protocol.send_back(
+        copilots.repo,
+        copilots.blobs,
+        target,
+        StageId.INSTANCE,
+        StageId.DSL,
+        actor,
+        summary,
+        request.model_dump_json(indent=2).encode(),
+        in_branch=branch,
+    )
+    return GoBackResult(target, run_id, branch, event, artifact.artifact_id)
+
+
+def reopen(
+    copilots: Copilots,
+    run_id: str,
+    stage: StageId,
+    actor: str,
+    reason: str,
+    branch: bool = False,
+    name: str | None = None,
+) -> GoBackResult:
+    """Reopen ``stage`` in place, or in a branch run that leaves ``run_id`` unchanged (D-041)."""
+    target = run_id
+    if branch:
+        protocol.require_reopenable(copilots.repo.get_run(run_id), stage)
+        target = branch_run(copilots.repo, copilots.blobs, run_id, stage, actor, reason, name)
+    event = protocol.reopen(copilots.repo, target, stage, actor, reason)
+    return GoBackResult(target, run_id, branch, event)
 
 
 def ledger_csv(repo: LCORepository, run_id: str) -> str:

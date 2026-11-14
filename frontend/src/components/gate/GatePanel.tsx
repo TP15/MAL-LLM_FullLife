@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Check, CircleDashed, Diamond, RefreshCw, RotateCcw, ShieldX, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { AlertTriangle, Check, CircleDashed, Diamond, RefreshCw, RotateCcw, ShieldX, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -26,6 +27,8 @@ import { useRefreshRun } from "@/hooks/useRun";
 import { useSettings } from "@/hooks/useSettings";
 import { api } from "@/lib/api";
 import { formatTime, shortSha } from "@/lib/format";
+import { carryInputs } from "@/components/stage/stageConfig";
+import { GoBackModePicker, SendBackDialog, type GoBackMode } from "./SendBackDialog";
 import { STAGE_NUMBER, type GateCondition, type LCO, type StageId } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -47,6 +50,7 @@ export function GatePanel({ lco, stage }: { lco: LCO; stage: StageId }) {
   const [confirm, setConfirm] = useState(false);
   const [overriding, setOverriding] = useState(false);
   const [reopening, setReopening] = useState(false);
+  const [sendingBack, setSendingBack] = useState(false);
   const number = STAGE_NUMBER[stage];
   const actor = settings.supervisor.trim();
 
@@ -111,6 +115,11 @@ export function GatePanel({ lco, stage }: { lco: LCO; stage: StageId }) {
               <RotateCcw className="mr-1 h-4 w-4" /> Reopen
             </Button>
           )}
+          {stage === "instance" && gate.artifact && (
+            <Button variant="outline" onClick={() => setSendingBack(true)} disabled={!actor || Boolean(running)} title="The language cannot represent everything: send the gaps to gate 1">
+              <Undo2 className="mr-1 h-4 w-4" /> Send findings to gate 1…
+            </Button>
+          )}
         </div>
         {failing.length > 0 && gate.status !== "approved" && <p className="text-xs text-error">Approve is disabled: {failing.map((c) => c.reason).join("; ")}.</p>}
       </div>
@@ -139,14 +148,15 @@ export function GatePanel({ lco, stage }: { lco: LCO; stage: StageId }) {
         </AlertDialogContent>
       </AlertDialog>
       <OverrideDialog lco={lco} stage={stage} open={overriding} onOpenChange={setOverriding} decisionIds={gate.active_decision_ids} stale={gate.stale_on_override_or_reopen} actor={actor} onDone={refresh} />
-      <ReopenDialog lco={lco} stage={stage} open={reopening} onOpenChange={setReopening} stale={gate.stale_on_override_or_reopen} actor={actor} onDone={refresh} />
+      <ReopenDialog lco={lco} stage={stage} open={reopening} onOpenChange={setReopening} stale={gate.stale_on_override_or_reopen} retired={gate.superseded_on_override_or_reopen} actor={actor} onDone={refresh} />
+      {stage === "instance" && <SendBackDialog lco={lco} open={sendingBack} onOpenChange={setSendingBack} />}
     </div>
   );
 }
 
 /** Open questions for this or a later stage: answered here, they reach the target copilot (D-034). */
 function GateQuestions({ lco, stage }: { lco: LCO; stage: StageId }) {
-  const relevant = lco.open_questions.filter((q) => STAGE_NUMBER[q.target_stage] >= STAGE_NUMBER[stage]);
+  const relevant = lco.open_questions.filter((q) => q.status !== "superseded" && STAGE_NUMBER[q.target_stage] >= STAGE_NUMBER[stage]);
   if (!relevant.length) return null;
   return (
     <section className="space-y-2">
@@ -236,7 +246,11 @@ function GateLog({ lco, stage }: { lco: LCO; stage: StageId }) {
             <span className="font-mono text-xs">{e.event_id}</span> <strong>{e.action}</strong> by {e.actor} · {formatTime(e.timestamp)}
             {e.comment && <span className="block text-muted-foreground">“{e.comment}”</span>}
             {e.invalidated_decision_ids.length > 0 && <span className="block text-xs text-error">invalidated: {e.invalidated_decision_ids.join(", ")}</span>}
+            {e.source_stage && <span className="block text-xs text-muted-foreground">findings of stage {STAGE_NUMBER[e.source_stage]}</span>}
             {e.stale_stages.length > 0 && <span className="block text-xs text-stale">stale: {e.stale_stages.join(", ")}</span>}
+            {(e.superseded_decision_ids?.length ?? 0) + (e.superseded_question_ids?.length ?? 0) > 0 && (
+              <span className="block text-xs text-stale">superseded: {[...(e.superseded_decision_ids ?? []), ...(e.superseded_question_ids ?? [])].join(", ")}</span>
+            )}
           </li>
         ))}
       </ol>
@@ -244,7 +258,8 @@ function GateLog({ lco, stage }: { lco: LCO; stage: StageId }) {
   );
 }
 
-const staleText = (stale: StageId[]) => (stale.length ? `Stage ${stale.map((s) => STAGE_NUMBER[s]).join(" and ")} will become stale.` : "No later stage is affected.");
+const staleText = (stale: StageId[]) =>
+  stale.length ? `Stage ${stale.map((s) => STAGE_NUMBER[s]).join(" and ")} will become stale; its active decisions and open questions are superseded.` : "No later stage is affected.";
 
 function OverrideDialog({ lco, stage, open, onOpenChange, decisionIds, stale, actor, onDone }: { lco: LCO; stage: StageId; open: boolean; onOpenChange: (v: boolean) => void; decisionIds: string[]; stale: StageId[]; actor: string; onDone: () => Promise<void> }) {
   const [chosen, setChosen] = useState<string[]>([]);
@@ -309,12 +324,25 @@ function OverrideDialog({ lco, stage, open, onOpenChange, decisionIds, stale, ac
   );
 }
 
-function ReopenDialog({ lco, stage, open, onOpenChange, stale, actor, onDone }: { lco: LCO; stage: StageId; open: boolean; onOpenChange: (v: boolean) => void; stale: StageId[]; actor: string; onDone: () => Promise<void> }) {
+function ReopenDialog({ lco, stage, open, onOpenChange, stale, retired, actor, onDone }: { lco: LCO; stage: StageId; open: boolean; onOpenChange: (v: boolean) => void; stale: StageId[]; retired?: { decision_ids: string[]; question_ids: string[] }; actor: string; onDone: () => Promise<void> }) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<GoBackMode>("in_place");
+  const [name, setName] = useState("");
+  const navigate = useNavigate();
   const submit = async () => {
     setBusy(true);
     try {
+      if (mode === "branch") {
+        const result = await api.branch(lco.run_id, stage, actor, reason.trim(), name.trim() || null);
+        carryInputs(lco.run_id, result.run_id);
+        toast.success(`Branch created, stage ${STAGE_NUMBER[stage]} reopened there`, { description: "The original run is unchanged." });
+        onOpenChange(false);
+        setReason("");
+        await onDone();
+        navigate(`/runs/${result.run_id}/${stage}`);
+        return;
+      }
       await api.reopen(lco.run_id, stage, actor, reason.trim());
       toast.success(`Stage ${STAGE_NUMBER[stage]} reopened`);
       onOpenChange(false);
@@ -331,15 +359,16 @@ function ReopenDialog({ lco, stage, open, onOpenChange, stale, actor, onDone }: 
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Reopen stage {STAGE_NUMBER[stage]}</DialogTitle>
-          <DialogDescription>The stage returns to “in progress” so that it can be changed. {staleText(stale)}</DialogDescription>
+          <DialogDescription>The stage returns to “in progress” so that it can be changed.</DialogDescription>
         </DialogHeader>
         <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason (required)" aria-label="Reason" />
+        <GoBackModePicker lco={lco} mode={mode} onMode={setMode} name={name} onName={setName} stale={stale} retired={{ decisions: retired?.decision_ids.length ?? 0, questions: retired?.question_ids.length ?? 0 }} />
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
           <Button onClick={submit} disabled={busy || !reason.trim()}>
-            Reopen
+            {mode === "branch" ? "Create branch and reopen" : "Reopen"}
           </Button>
         </DialogFooter>
       </DialogContent>

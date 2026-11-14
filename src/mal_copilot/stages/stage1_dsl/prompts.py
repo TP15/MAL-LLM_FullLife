@@ -7,7 +7,7 @@ rules; the user prompt supplies the scenario (optionally enriched with retrieved
 uploaded documents). Compared with the original prompt, the role-name explanation of associations
 is corrected (see ``docs/notes/legacy_comparison.md``) and the defense semantics of MAL are stated
 explicitly; the original rules "no attacker asset" and "no empty assets" are kept. Rule 10 lets the
-size of the language follow the source (D-038). With a base language (D-039) the system prompt gains
+size of the language follow the source (D-038). With a base language (D-042) the system prompt gains
 :func:`base_language_block`: the copilot writes an extension that inherits from the base instead of
 redefining it.
 """
@@ -74,6 +74,9 @@ REFINE_SYSTEM_PROMPT = (
 You now REFINE an existing language according to an instruction of the language creator. Return
 JSON-Patch operations (add/remove/replace; JSON Pointer paths into the language JSON; values as
 JSON-encoded strings in value_json) and the design decisions behind the change.
+If OPEN QUESTIONS are listed and your change settles one of them, add it to answered_questions
+(question_id exactly as listed, a one-sentence answer naming the new or changed elements). Leave
+answered_questions empty otherwise; the supervisor confirms every proposed answer.
 """
 )
 
@@ -104,8 +107,11 @@ def base_language_block(summary: str) -> str:
     return BASE_LANGUAGE_RULES.format(summary=summary)
 
 
-def refine_prompt(language_json: str, instruction: str, context: str) -> str:
-    return (
+def refine_prompt(language_json: str, instruction: str, context: str, questions: str = "") -> str:
+    text = (
         f"{context}\n\nCURRENT LANGUAGE (JSON):\n{language_json}\n\n"
         f"INSTRUCTION OF THE LANGUAGE CREATOR:\n{instruction}\n"
     )
+    if questions:
+        text += f"\nOPEN QUESTIONS (answer only those your change settles):\n{questions}\n"
+    return text

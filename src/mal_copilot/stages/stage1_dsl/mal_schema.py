@@ -12,7 +12,7 @@ supports:
   add to the reaches of an inherited step),
 * associations ``Left [leftField] mult <-- Name --> mult [rightField] Right``.
 
-With a base language (D-039) the model holds only the *extension*: new assets (typically extending
+With a base language (D-042) the model holds only the *extension*: new assets (typically extending
 base assets), re-declared inherited steps and new associations; the base is appended by the
 transpiler. Every element carries a short description, which is emitted as MAL ``user info`` metadata and
 feeds the glossary.

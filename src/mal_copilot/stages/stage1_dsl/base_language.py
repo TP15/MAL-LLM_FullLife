@@ -1,4 +1,4 @@
-"""Existing MAL languages as the base of stage 1 (D-039).
+"""Existing MAL languages as the base of stage 1 (D-042).
 
 A user can name an existing MAL language by its GitHub link - e.g. ``https://github.com/mal-lang/coreLang``
 or ``https://github.com/mal-lang/CadsLang`` - when creating a run. The stage-1 copilot then does not
@@ -412,7 +412,7 @@ class BaseLanguage:
         return result
 
     def glossary_elements(self) -> dict[str, tuple[GlossaryKind, str | None]]:
-        """Base asset types that carry a description (D-039: the base is not re-described)."""
+        """Base asset types that carry a description (D-042: the base is not re-described)."""
         return {
             ids.asset_type(a["name"]): ("asset_type", (a.get("meta") or {}).get("user"))
             for a in self.spec["assets"]

@@ -39,8 +39,10 @@ from mal_copilot.pipeline import (
     handoff_package,
     ledger_csv,
     run_case,
+    send_back_gaps,
     write_outputs,
 )
+from mal_copilot.pipeline import reopen as pipeline_reopen
 from mal_copilot.stages.stage3_sim.config_schema import SimulationConfig
 from mal_copilot.validators.toolbox_model import ToolboxModelChecker, load_language, parse_model
 
@@ -158,7 +160,7 @@ def dsl_generate(
     run_id: str | None = None,
     llm: str | None = None,
     base_language: str | None = typer.Option(
-        None, "--base-language", help="GitHub link of an existing MAL language to extend (D-039)"
+        None, "--base-language", help="GitHub link of an existing MAL language to extend (D-042)"
     ),
 ) -> None:
     files = [(p.name, p.read_bytes()) for p in attach]
@@ -248,10 +250,38 @@ def gate_override(
 
 @gate_app.command("reopen")
 def gate_reopen(
-    run_id: str, stage: StageId = typer.Option(...), reason: str = typer.Option(...), actor: str = "analyst"
+    run_id: str,
+    stage: StageId = typer.Option(...),
+    reason: str = typer.Option(...),
+    actor: str = "analyst",
+    branch: bool = typer.Option(False, help="Reopen in a new branch run; this run stays unchanged."),
+    name: str | None = typer.Option(None, help="Name of the branch run."),
 ) -> None:
+    if branch:
+        _print(pipeline_reopen(_copilots(), run_id, stage, actor, reason, branch=True, name=name).to_json())
+        return
     c = _copilots()
     _print(protocol.reopen(c.repo, run_id, stage, actor, reason))
+
+
+@gate_app.command("send-back")
+def gate_send_back(
+    run_id: str,
+    actor: str = "analyst",
+    component: list[str] = typer.Option([], help="Gap component ids to send (default: all)."),
+    diagnostics: bool = typer.Option(True, help="Also send the validator errors of stage 2."),
+    note: str | None = None,
+    branch: bool = typer.Option(False, help="Reopen gate 1 in a new branch run; this run stays unchanged."),
+    name: str | None = None,
+    apply: bool = typer.Option(True, help="Let the stage-1 copilot extend the language right away."),
+    llm: str | None = None,
+) -> None:
+    """Send the gaps of the instance model back to gate 1 (D-040)."""
+    c = _copilots(llm)
+    result = send_back_gaps(c, run_id, actor, component or None, diagnostics, note, branch=branch, name=name)
+    _print(result.to_json())
+    if apply:
+        _print(c.dsl.apply_change_request(result.run_id, actor, result.change_request_artifact_id))
 
 
 @app.command("export-handoff")

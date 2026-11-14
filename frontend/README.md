@@ -15,7 +15,8 @@ src/
   components/
     layout/     header with run selector and model indicator, settings dialog, stage stepper
     stage/      shared stage screen: Copilot · Artifact · Validation · Decisions · Gate
-    gate/       gate panel: crossing conditions, approve / override / reopen, digest
+    gate/       gate panel: crossing conditions, approve / override / reopen (in place or as branch run),
+                send gaps to gate 1, digest
     instance/   stage 2: assets, links, graph (Cytoscape), gap report, coverage
     simulation/ stage 3: config form, results (metrics, CDF chart, attack paths), report
     lco/        LCO viewer: overview, decisions, questions, glossary, artifacts, digests, gate log,
