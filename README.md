@@ -160,6 +160,8 @@ uv run mal-copilot gate approve <run_id> --stage simulation  # human gate 3 (bef
 uv run mal-copilot sim run <run_id>
 uv run mal-copilot sim report <run_id>
 uv run mal-copilot gate override <run_id> --stage dsl --decisions D-002 --reason "..."
+uv run mal-copilot gate send-back <run_id> [--branch]          # gaps of stage 2 -> gate 1 (D-040)
+uv run mal-copilot gate reopen <run_id> --stage instance --reason "..." --branch  # branch run (D-041)
 uv run mal-copilot context <run_id> --stage instance         # inspect what a copilot sees
 uv run mal-copilot ledger <run_id> --csv ledger.csv          # tokens, latency per call
 ```
@@ -184,9 +186,28 @@ uv run mal-copilot toolbox run <run_id>                       # current instance
 
 The web UI ([frontend/](frontend/README.md), spec [docs/plan/UI_spec.md](docs/plan/UI_spec.md)) lets a
 supervisor walk a run through all three stages, decide at each gate (approve, override, reopen) and
-inspect the results and the Lifecycle Context Object (decisions, questions, glossary, artifacts with
+send the gaps of the instance model back to gate 1, inspect the results and the Lifecycle Context Object (decisions, questions, glossary, artifacts with
 versions and diffs, digests, gate log, token ledger, next-context preview). Provider, models and API keys
 (Gemini, OpenAI, Anthropic) are chosen in the settings; keys stay in the browser (ADR D-029).
+
+### Going back to an earlier gate
+
+If stage 2 finds components the language cannot represent (gaps), use **Send gaps to gate 1…** (gap
+report or gate 2) instead of adding the assets by hand. The gaps - with each component's description
+and verbatim quote, optionally the validator errors and a note - go to stage 1 as a change request;
+the stage-1 copilot extends the language, you approve gate 1 again and regenerate stage 2 (ADR D-040).
+The copilot may propose answers to open questions the change settles; you take them over or not.
+
+Going back (send back, reopen, override) **retires the work of the later stages**: they become stale,
+their active decisions and open questions become *superseded* (kept in the audit trail, never shown to
+a copilot or at a gate again) and their glossary is cleared. Artifacts, digests, the gate log, your
+answers and everything of the reopened and earlier stages stay. Stage 2 keeps one question per open
+gap and retires the question of a gap that a new version closes (ADR D-039).
+
+Both dialogs offer **in this run** or **as a new branch run**. A branch copies the stages up to the
+reopened one and starts the later ones fresh; the original run stays exactly as it was, so you can
+compare or reuse it. Branches show their origin in the runs list; tokens are counted only in the run
+that spent them (ADR D-041).
 
 ```bash
 cd frontend && npm install && npm run build && cd ..

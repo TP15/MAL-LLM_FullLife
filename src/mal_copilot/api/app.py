@@ -16,9 +16,12 @@ Endpoints (synchronous, D-012; handlers stay thin so they can move behind a queu
     GET  /v1/runs/{run_id}/ledger[?format=csv]     token ledger
     GET  /v1/runs/{run_id}/export                  complete run export (LCO + blobs)
     GET  /v1/runs/{run_id}/handoff/{stage}         hand-over package of a stage (zip)
-    POST /v1/runs/{run_id}/dsl/generate | refine | edit
+    POST /v1/runs/{run_id}/dsl/generate | refine | edit | apply-change-request
     POST /v1/runs/{run_id}/instance/generate | refine | edit
     GET  /v1/runs/{run_id}/instance
+    GET  /v1/runs/{run_id}/instance/send-back      preview: gaps + errors that would go to gate 1
+    POST /v1/runs/{run_id}/instance/send-back      send them to gate 1, in place or as a branch run
+    POST /v1/runs/{run_id}/branches                reopen a stage in a branch run (run unchanged)
     GET  /v1/runs/{run_id}/instance/analysis       mal-toolbox analysis of the current instance model
     POST /v1/runs/{run_id}/simulation/generate (= configure) | refine | edit | run | report
     GET  /v1/runs/{run_id}/simulation/status | metrics
@@ -88,8 +91,10 @@ from mal_copilot.pipeline import (
     build_copilots,
     handoff_package,
     ledger_csv,
+    send_back_gaps,
     with_settings,
 )
+from mal_copilot.pipeline import reopen as pipeline_reopen
 from mal_copilot.stages.common.images import ImageRejected
 
 log = logging.getLogger(__name__)
@@ -149,6 +154,27 @@ class OverrideBody(BaseModel):
 class ReopenBody(BaseModel):
     actor: str
     reason: str
+
+
+class BranchBody(BaseModel):
+    stage: StageId
+    actor: str
+    reason: str
+    name: str | None = None
+
+
+class SendBackBody(BaseModel):
+    actor: str
+    components: list[str] | None = None  # gap components to send; None = all open gaps
+    include_diagnostics: bool = True
+    note: str | None = None
+    branch: bool = False  # True: keep this run unchanged, reopen stage 1 in a branch run (D-041)
+    name: str | None = None  # name of the branch run
+
+
+class ChangeRequestBody(BaseModel):
+    actor: str
+    artifact_id: str | None = None  # default: the latest change request of stage 1
 
 
 class CorrectionBody(BaseModel):
@@ -384,6 +410,11 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
             mode="json"
         )
 
+    @app.post("/v1/runs/{run_id}/dsl/apply-change-request")
+    def dsl_apply_change_request(run_id: str, body: ChangeRequestBody, c: Copilots = L) -> dict[str, Any]:
+        """The stage-1 copilot extends the language with the findings sent back (D-040)."""
+        return c.dsl.apply_change_request(run_id, body.actor, body.artifact_id).model_dump(mode="json")
+
     @app.get("/v1/runs/{run_id}/dsl", response_class=PlainTextResponse)
     def dsl_source(run_id: str, c: Copilots = C) -> str:
         return c.dsl.current_source(run_id) or ""
@@ -410,6 +441,46 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
         if current is None:
             raise HTTPException(404, "no instance model yet")
         return {"instance": current[0].model_dump(), "gap_report": current[1].model_dump()}
+
+    @app.get("/v1/runs/{run_id}/instance/send-back")
+    def instance_send_back_preview(run_id: str, c: Copilots = C) -> dict[str, Any]:
+        """What sending back to gate 1 would contain (D-040); deterministic, no LLM."""
+        try:
+            request = c.instance.change_request(run_id, actor="preview")
+        except InvalidTransition as exc:
+            if exc.code != "SEND_BACK_EMPTY":
+                raise
+            return {"items": [], "instruction": "", "stale_stages": []}
+        lco = c.repo.get_run(run_id)
+        stale, decisions, questions = protocol.later_work(lco, StageId.DSL)
+        return {
+            "items": [i.model_dump() for i in request.items],
+            "instruction": request.instruction(),
+            "dsl_status": lco.status(StageId.DSL).value,
+            "stale_stages": [s.value for s in stale],
+            "superseded_decision_ids": decisions,
+            "superseded_question_ids": questions,
+        }
+
+    @app.post("/v1/runs/{run_id}/instance/send-back")
+    def instance_send_back(run_id: str, body: SendBackBody, c: Copilots = C) -> dict[str, Any]:
+        """Send the gaps of stage 2 to gate 1, in place or in a branch run (D-040, D-041).
+
+        Reopens stage 1 and stores the change request; the stage-1 copilot then works on it via
+        ``POST /v1/runs/{run_id}/dsl/apply-change-request`` (an LLM call, so a separate request).
+        """
+        if not body.actor.strip():
+            raise InvalidTransition("ACTOR_REQUIRED", "a supervisor name is required")
+        return send_back_gaps(
+            c,
+            run_id,
+            body.actor.strip(),
+            body.components,
+            body.include_diagnostics,
+            body.note,
+            body.branch,
+            body.name,
+        ).to_json()
 
     @app.get("/v1/runs/{run_id}/instance/analysis")
     def instance_analysis(run_id: str, c: Copilots = C) -> dict[str, Any]:
@@ -534,6 +605,15 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
     @app.post("/v1/runs/{run_id}/gates/{stage}/reopen")
     def gate_reopen(run_id: str, stage: StageId, body: ReopenBody, c: Copilots = C) -> dict[str, Any]:
         return protocol.reopen(c.repo, run_id, stage, body.actor, body.reason).model_dump(mode="json")
+
+    @app.post("/v1/runs/{run_id}/branches")
+    def create_branch(run_id: str, body: BranchBody, c: Copilots = C) -> dict[str, Any]:
+        """Reopen ``stage`` in a new branch run; this run stays as it is (D-041)."""
+        if not body.actor.strip():
+            raise InvalidTransition("ACTOR_REQUIRED", "a supervisor name is required")
+        return pipeline_reopen(
+            c, run_id, body.stage, body.actor.strip(), body.reason, branch=True, name=body.name
+        ).to_json()
 
     # ---- images (D-037) ----------------------------------------------------------------------
 

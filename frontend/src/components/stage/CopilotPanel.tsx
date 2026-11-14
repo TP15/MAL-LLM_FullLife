@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { Bot, FileText, Lock, Send, Sparkles, User } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Bot, FileText, GitBranch, Lock, Send, Sparkles, Undo2, User } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,7 +17,7 @@ import { attributeArtifact } from "@/lib/attribution";
 import { formatTime } from "@/lib/format";
 import { STAGE_LABEL, type LCO, type StageId, type StageRunResult } from "@/lib/types";
 import { ApiError, api } from "@/lib/api";
-import { imageBlock, recalledInput, recalledTurn, rememberInput, rememberTurn, STAGE_TEXT, versions } from "./stageConfig";
+import { imageBlock, pendingChangeRequest, recalledInput, recalledTurn, rememberInput, rememberTurn, STAGE_TEXT, versions } from "./stageConfig";
 
 export function CopilotPanel({ lco, stage, onShowArtifact }: { lco: LCO; stage: StageId; onShowArtifact: () => void }) {
   const { ready, settings, setOpen } = useSettings();
@@ -67,6 +68,28 @@ export function CopilotPanel({ lco, stage, onShowArtifact }: { lco: LCO; stage: 
     await refresh();
   };
 
+  // Findings sent back from stage 2 (D-040): the copilot extends the language. Started from the
+  // send-back dialog via ?apply=<artifact id>, or by the button if it was interrupted.
+  const pending = stage === "dsl" ? pendingChangeRequest(lco) : undefined;
+  const [params, setParams] = useSearchParams();
+  const autoStarted = useRef<string | null>(null);
+  const applyChangeRequest = async (artifactId: string) => {
+    const result = await run("The copilot extends the language with the findings of stage 2", (signal) => api.applyChangeRequest(lco.run_id, actor, artifactId, signal));
+    if (result?.primary_artifact_id) rememberTurn(lco.run_id, result.primary_artifact_id, result.message || "Findings of stage 2 sent back");
+    if (result?.passed) toast.success("Language extended and validated", { description: "Review it, approve gate 1 again, then regenerate stage 2." });
+    else if (result) toast.error("The extended language did not pass validation", { description: "Fix it with Refine or Edit before approving gate 1." });
+    await refresh();
+  };
+  const requested = params.get("apply");
+  useEffect(() => {
+    if (!requested || !pending || pending.artifact_id !== requested || !ready || autoStarted.current === requested) return;
+    autoStarted.current = requested;
+    const next = new URLSearchParams(params);
+    next.delete("apply");
+    setParams(next, { replace: true });
+    void applyChangeRequest(requested);
+  }, [requested, pending?.artifact_id, ready]);
+
   const refine = async () => {
     const result = await run("Refining", (signal) => api.refine(lco.run_id, stage, instruction, actor, signal));
     report(result, "Refine", instruction);
@@ -108,6 +131,20 @@ export function CopilotPanel({ lco, stage, onShowArtifact }: { lco: LCO; stage: 
           <span className="break-words font-mono text-xs">
             {error instanceof ApiError ? `${error.code}: ${error.message}` : error instanceof Error ? error.message : String(error)}
           </span>
+        </Banner>
+      )}
+
+      {pending && !running && (
+        <Banner
+          tone="warn"
+          title="Findings of stage 2 are waiting for the copilot"
+          actions={
+            <Button size="sm" onClick={() => applyChangeRequest(pending.artifact_id)} disabled={Boolean(disabledReason)}>
+              <Undo2 className="mr-1 h-3.5 w-3.5" /> Extend the language
+            </Button>
+          }
+        >
+          The instance model could not represent some components. The change request (v{pending.version}) lists them with their description and quote; the copilot extends the language, and you approve gate 1 again.
         </Banner>
       )}
 
@@ -189,9 +226,16 @@ export function CopilotPanel({ lco, stage, onShowArtifact }: { lco: LCO; stage: 
 function IntentCard({ lco }: { lco: LCO }) {
   const pictures = lco.user_intent.attachments.filter((a) => a.media_type.startsWith("image/"));
   const documents = lco.user_intent.attachments.filter((a) => !a.media_type.startsWith("image/"));
+  const origin = lco.forked_from;
   return (
     <div className="glass-card space-y-2 p-4">
       <SectionTitle actions={<Pill><Lock className="h-3 w-3" /> immutable</Pill>}>User intent</SectionTitle>
+      {origin && (
+        <p className="text-xs text-muted-foreground">
+          <GitBranch className="mr-1 inline h-3.5 w-3.5" aria-hidden />
+          Branch of <Link className="text-primary hover:underline" to={`/runs/${origin.run_id}/${origin.stage}`}>{origin.run_name || origin.run_id.slice(0, 8)}</Link>, reworking stage {origin.stage} — {origin.reason}
+        </p>
+      )}
       <p className="max-h-48 overflow-y-auto whitespace-pre-wrap text-sm text-foreground/90">{lco.user_intent.text}</p>
       {documents.length > 0 && (
         <div className="flex flex-wrap gap-2">

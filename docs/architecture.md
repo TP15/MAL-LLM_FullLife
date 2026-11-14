@@ -85,7 +85,13 @@ sequenceDiagram
     C3->>V: report validation (placeholders, citations)
     C3->>L: results, metrics, report
     H-->>L: optional override of decisions -> later stages become stale
+    H-->>C1: optional send back of stage-2 gaps -> change request, stage 1 reopened (in place or as a branch run)
 ```
+
+Going back to an earlier gate (override, reopen, send back) makes every later stage that has started
+`stale` and supersedes its active decisions and open questions (ADR D-039). Instead of changing the run,
+the supervisor can branch it: a new run copies the stages up to the reopened one, the original run stays
+untouched (ADR D-041). Details: [protocol.md](protocol.md) §3.
 
 ## 3. Stage workflows
 
@@ -117,7 +123,10 @@ sequenceDiagram
   [notes/schema_honesty.md](notes/schema_honesty.md)).
 * **Inventory and coverage.** The description is first turned into a component inventory with
   verbatim quotes; every component must be mapped to an asset or reported as a *gap*. Gaps become
-  open questions for the simulation stage, so that the report can state what is not covered.
+  open questions for the simulation stage (one per open gap, retired when a version closes it, ADR
+  D-039), so that the report can state what is not covered.
+* **Send back.** Gaps (and validator errors) can be sent to gate 1 as a deterministic change request;
+  the stage-1 copilot extends the language, which must pass its validator and gate 1 again (ADR D-040).
 * **Output format.** The instance model is stored in the mal-toolbox model format (ADR D-007), so the
   attack graph can be generated without conversion ([notes/maltoolbox_format.md](notes/maltoolbox_format.md)).
 
