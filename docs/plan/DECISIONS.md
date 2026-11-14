@@ -271,7 +271,7 @@ stage-1 system prompt gains rule 10: the size of the language follows the source
 defense is modelled and none is merged or left out to keep the language short. This is a prompt change; generations
 before and after it are not directly comparable in the evaluation.
 
-### D-039 Going back retires the work of later stages; gap questions follow the instance model — PROPOSED
+### D-039 Going back retires the work of later stages; gap questions follow the instance model — ACCEPTED (owner, November 2026)
 Supervisors reported that after extending the language because of stage-2 gaps, the old questions were still there
 although the new assets covered them. Reopening (or overriding) a stage only marked later stages `stale`: their
 decisions stayed active (and reached the regenerated stage as Tier 1 context), their open questions stayed open (and
@@ -289,10 +289,9 @@ whose gap was closed is superseded by the new instance model - also an answered 
 component that is now modelled; legacy gap questions without a key are re-raised with one. New invariant 5: every
 superseded decision is referenced by exactly one gate event. This narrows D-002 only for decisions of *later*
 stages that depend on the reopened artifact by construction; evaluation E2 should report it (it removes a source of
-stale context that the non-cascading override left in place). **Owner to confirm**, since it extends the protocol
-described in the paper.
+stale context that the non-cascading override left in place). It extends the protocol described in the paper.
 
-### D-040 Gaps of stage 2 can be sent back to gate 1 — PROPOSED
+### D-040 Gaps of stage 2 can be sent back to gate 1 — ACCEPTED (owner, November 2026)
 Instead of adding missing asset types by hand, the supervisor sends the gaps (and, optionally, the validator errors
 of the instance model and a note) back to gate 1. The findings are built deterministically from the stored gap
 report and inventory (component name, description, verbatim quote, reason, closest type) into a `ChangeRequest`,
@@ -306,7 +305,7 @@ offered IDs are stored, as `proposed_resolution` on the still-open question, and
 (or not) - copilots never resolve questions. Endpoints: `GET/POST /v1/runs/{id}/instance/send-back`; CLI
 `gate send-back`.
 
-### D-041 Branch runs — PROPOSED
+### D-041 Branch runs — ACCEPTED (owner, November 2026)
 Going back in place changes the run, so the earlier result is no longer available for reuse or comparison. Reopen
 and send-back can therefore create a **branch run** instead (`POST /v1/runs/{id}/branches`, `branch: true` on
 send-back, CLI `--branch`): a new run with the same user intent that copies the reopened stage and all earlier stages
