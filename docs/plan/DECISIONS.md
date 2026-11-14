@@ -316,3 +316,34 @@ runs list shows it. The token ledger is not copied, so every token is counted on
 cost of a branch's result is the sum over the lineage. The UI copies the remembered stage-2/3 inputs of the browser to
 the branch. A branch is a normal run: it can be exported or branched again.
 
+### D-042 An existing MAL language can be the base of stage 1 (GitHub link, inheritance) — PROPOSED
+Users want to build on published languages (e.g. `mal-lang/coreLang`, `mal-lang/CadsLang`) instead of letting the
+copilot regenerate generic assets. A run can now name a **base language** by its GitHub link (repository, folder,
+`.mal` file or raw link; `POST /v1/runs` field `base_language_url`, CLI `--base-language`, UI field "Base language").
+*Import* (deterministic, once per run, before any LLM call): resolve the ref (default branch) and, if the GitHub API
+is reachable, the commit; find the entry file (`main.mal`, `src/main/mal/main.mal`, or the only `main.mal` in the
+tree); follow `include`s with the tree-sitter MAL parser (commented-out includes are ignored, paths outside the
+repository rejected); **flatten** (each file inlined once with a `// --- file:` comment, defines removed); compile
+with the stage-1 compiler - a base that does not compile is rejected. Only GitHub hosts are contacted; limits
+`MALC_BASE_LANGUAGE_MAX_FILES` / `_MAX_BYTES` / `_TIMEOUT_S`; optional `MALC_GITHUB_TOKEN`. The LCO records the
+reference in the immutable `UserIntent.base_language` (link, repository, ref, commit, entry file, defines, every
+fetched file and the flattened base as blob references + sha256); exports include these blobs.
+*Generation:* the copilot's `mal.json` holds only the **extension** - new assets that `extends` base assets,
+re-declared inherited steps with `append_reaches` (`+>`, new schema field, default `false`), new associations. The
+system prompt gains rules B1-B6 (never redefine base elements, reuse them, extend the most specific base asset) and
+a deterministic summary of what each base asset declares (capped by `MALC_BASE_LANGUAGE_PROMPT_MAX_CHARS`).
+*Artifact:* every `mal_source` version is ONE self-contained file - the generated extension first (its `#id`), then
+the flattened base after the marker line `// ===== BASE LANGUAGE`. Alternatives rejected: keeping `include`
+statements would require every consumer (stage 2/3, handoff zip, malc, mal-toolbox, the simulation job) to resolve
+includes against stored files; putting the base first would shift every line number the repair loop sees. MAL
+resolves names after parsing, so the order does not matter to the compilers.
+*Validation:* errors are always reported (e.g. a redefined base asset). Warnings that belong to the base (lint on base
+assets/associations, malc warnings in the base section) are replaced by one `BASE_LANGUAGE_WARNINGS` info - they
+cannot be fixed in the extension. If malc fails only inside the base while mal-toolbox compiled the language (CadsLang
+uses `@hidden` tags and `effect` steps, which malc 0.2.0 cannot parse), the result carries
+`MALC_BINARY_BASE_UNSUPPORTED` (info) and the language counts as checked by mal-toolbox only.
+*Downstream:* base elements are elements of the approved stage-1 artifact, so stage 2/3 may use them (the "only
+upstream elements" rule is unchanged). Decisions may reference base elements. The glossary takes base asset types
+with their own `user info` (no LLM call); the base's steps are not re-described. Tier 0 shows the extension verbatim
+and the base as a one-line-per-asset summary (coreLang: ~12k instead of ~114k characters).
+Evaluation: runs with a base language are a separate condition (different prompt and artifact size).

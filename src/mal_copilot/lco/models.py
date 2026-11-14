@@ -185,6 +185,40 @@ class ImageDescription(ImageDescriptionDraft):
     created_at: AwareDatetime
 
 
+class BaseLanguageFile(_Model):
+    """One ``.mal`` file of an imported base language, as fetched (content in blob storage)."""
+
+    path: str  # path inside the source repository, e.g. "src/main/mal/coreLang.mal"
+    blob_uri: str
+    sha256: str
+    size_bytes: int
+
+
+class BaseLanguageRef(_Model):
+    """An existing MAL language that the stage-1 language extends (D-042).
+
+    The files are stored verbatim; ``flattened_*`` is the single-file form (includes resolved,
+    defines removed) that the transpiler appends to every generated language. It is validated with
+    the stage-1 compiler when imported.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    source_url: str  # as given by the user
+    repository: str  # "owner/name"
+    ref: str  # branch, tag or commit as resolved
+    commit_sha: str | None = None  # resolved commit, if the GitHub API was reachable
+    entry_path: str  # file whose includes were followed, e.g. "src/main/mal/main.mal"
+    language_id: str
+    version: str
+    files: list[BaseLanguageFile]
+    flattened_blob_uri: str
+    flattened_sha256: str
+    asset_count: int
+    association_count: int
+    imported_at: AwareDatetime
+
+
 class UserIntent(_Model):
     """The original request of the user. Verbatim and immutable."""
 
@@ -192,6 +226,8 @@ class UserIntent(_Model):
 
     text: str
     attachments: list[AttachmentRef] = []
+    #: Existing MAL language the stage-1 language is built on (D-042); ``None`` = from scratch.
+    base_language: BaseLanguageRef | None = None
     created_at: AwareDatetime
 
 

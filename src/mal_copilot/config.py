@@ -108,6 +108,17 @@ class Settings(BaseSettings):
     image_max_bytes: int = 10_000_000
     image_model: str | None = None
 
+    # --- base languages (D-042) -------------------------------------------------------------------
+    #: Limits for importing an existing MAL language from GitHub as the base of stage 1.
+    base_language_max_files: int = 60
+    base_language_max_bytes: int = 3_000_000
+    base_language_timeout_s: int = 30
+    #: Largest base-language summary (characters) put into the stage-1 prompt; a longer summary
+    #: is cut and the cut is stated in the prompt.
+    base_language_prompt_max_chars: int = 60_000
+    #: Optional GitHub token (Secret Manager on GCP): higher API rate limit, private repositories.
+    github_token: SecretStr | None = None
+
     # --- simulation bounds (stage 3) -------------------------------------------------------------
     sim_max_iterations: int = 20000
     sim_max_horizon: float = 10000.0

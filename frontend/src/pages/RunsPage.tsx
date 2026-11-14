@@ -16,6 +16,7 @@ import { notifyError } from "@/hooks/useAction";
 import { api, ApiError } from "@/lib/api";
 import { formatNumber, formatTime } from "@/lib/format";
 import { STAGE_LABEL, STAGE_NUMBER, STAGES } from "@/lib/types";
+import type { BaseLanguagePreview } from "@/lib/types";
 
 /** Runs list (UI spec §4.3). */
 export default function RunsPage() {
@@ -147,6 +148,9 @@ function NewRunDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v:
   const [name, setName] = useState("");
   const [intent, setIntent] = useState("");
   const [files, setFiles] = useState<File[]>([]);
+  const [baseUrl, setBaseUrl] = useState("");
+  const [basePreview, setBasePreview] = useState<BaseLanguagePreview | null>(null);
+  const [checking, setChecking] = useState(false);
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
   const client = useQueryClient();
@@ -154,7 +158,7 @@ function NewRunDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v:
   const create = async () => {
     setBusy(true);
     try {
-      const { run_id } = await api.createRun(name.trim(), intent, files);
+      const { run_id } = await api.createRun(name.trim(), intent, files, baseUrl);
       await client.invalidateQueries({ queryKey: ["runs"] });
       onOpenChange(false);
       navigate(`/runs/${run_id}/dsl`);
@@ -162,6 +166,18 @@ function NewRunDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v:
       notifyError(error);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const checkBase = async () => {
+    setChecking(true);
+    setBasePreview(null);
+    try {
+      setBasePreview(await api.previewBaseLanguage(baseUrl.trim()));
+    } catch (error) {
+      notifyError(error);
+    } finally {
+      setChecking(false);
     }
   };
 
@@ -192,6 +208,35 @@ function NewRunDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v:
             </p>
           </div>
           <FileDropzone files={files} onChange={setFiles} />
+          <div className="space-y-1">
+            <Label htmlFor="run-base">Base language (optional)</Label>
+            <div className="flex gap-2">
+              <Input
+                id="run-base"
+                value={baseUrl}
+                onChange={(e) => {
+                  setBaseUrl(e.target.value);
+                  setBasePreview(null);
+                }}
+                placeholder="https://github.com/mal-lang/coreLang"
+                className="glass-input"
+              />
+              <Button variant="outline" onClick={checkBase} disabled={checking || !baseUrl.trim()}>
+                {checking ? "Checking…" : "Check"}
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              GitHub link of an existing MAL language (repository, folder or .mal file). Stage 1 then extends it through
+              inheritance instead of starting from scratch.
+            </p>
+            {basePreview && (
+              <p className="text-xs text-ok" data-testid="base-preview">
+                {basePreview.language_id} {basePreview.version} · {basePreview.assets.length} assets ·{" "}
+                {basePreview.association_count} associations · {basePreview.files.length} files ·{" "}
+                {basePreview.commit_sha ? basePreview.commit_sha.slice(0, 12) : basePreview.ref}
+              </p>
+            )}
+          </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>

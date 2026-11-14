@@ -2,7 +2,7 @@
 
 A branch is a new run that starts as a copy of the parent up to and including ``stage``:
 
-* the immutable user intent (attachments copied),
+* the immutable user intent (attachments and an imported base language copied),
 * every artifact, design decision, open question, glossary entry, digest, image description and
   gate event of ``stage`` and the stages before it - with their IDs, timestamps and statuses, so
   the protocol invariants hold in the branch exactly as in the parent,
@@ -56,6 +56,20 @@ def branch_run(
             ]
         }
     )
+    base = intent.base_language
+    if base is not None:  # D-042: the imported base language travels with the intent
+        base = base.model_copy(
+            update={
+                "files": [
+                    f.model_copy(update={"blob_uri": copy(f.blob_uri, f.sha256, None, "text/x-mal")})
+                    for f in base.files
+                ],
+                "flattened_blob_uri": copy(
+                    base.flattened_blob_uri, base.flattened_sha256, None, "text/x-mal"
+                ),
+            }
+        )
+        intent = intent.model_copy(update={"base_language": base})
     artifacts = [
         a.model_copy(update={"run_id": new_id, "blob_uri": copy(a.blob_uri, a.sha256, a.stage, a.media_type)})
         for a in parent.artifacts

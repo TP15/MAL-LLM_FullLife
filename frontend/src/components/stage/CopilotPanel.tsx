@@ -15,7 +15,7 @@ import { useSettings } from "@/hooks/useSettings";
 import { useWorkspace } from "@/hooks/useWorkspace";
 import { attributeArtifact } from "@/lib/attribution";
 import { formatTime } from "@/lib/format";
-import { STAGE_LABEL, type LCO, type StageId, type StageRunResult } from "@/lib/types";
+import { STAGE_LABEL, type BaseLanguageRef, type LCO, type StageId, type StageRunResult } from "@/lib/types";
 import { ApiError, api } from "@/lib/api";
 import { imageBlock, pendingChangeRequest, recalledInput, recalledTurn, rememberInput, rememberTurn, STAGE_TEXT, versions } from "./stageConfig";
 
@@ -237,6 +237,7 @@ function IntentCard({ lco }: { lco: LCO }) {
         </p>
       )}
       <p className="max-h-48 overflow-y-auto whitespace-pre-wrap text-sm text-foreground/90">{lco.user_intent.text}</p>
+      {lco.user_intent.base_language && <BaseLanguageNote base={lco.user_intent.base_language} />}
       {documents.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {documents.map((a) => (
@@ -250,6 +251,19 @@ function IntentCard({ lco }: { lco: LCO }) {
         <ImageAttachment key={a.sha256} lco={lco} attachment={a} />
       ))}
     </div>
+  );
+}
+
+function BaseLanguageNote({ base }: { base: BaseLanguageRef }) {
+  return (
+    <p className="rounded-md border border-info/30 bg-info/5 p-2 text-xs text-foreground/90" data-testid="base-language">
+      Extends{" "}
+      <a href={base.source_url} target="_blank" rel="noreferrer" className="font-mono text-primary hover:underline">
+        {base.language_id} {base.version}
+      </a>{" "}
+      ({base.repository}@{base.commit_sha ? base.commit_sha.slice(0, 12) : base.ref}, {base.asset_count} assets). The base is
+      appended to the generated language and is not edited by the copilot.
+    </p>
   );
 }
 

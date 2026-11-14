@@ -28,6 +28,10 @@ def export_run(
         }
         refs.update({a.sha256: (a.blob_uri, None, a.media_type) for a in lco.user_intent.attachments})
         refs.update({i.sha256: (i.blob_uri, i.stage, i.media_type) for i in lco.image_descriptions})
+        base = lco.user_intent.base_language
+        if base is not None:  # D-042: fetched files + flattened base
+            refs.update({f.sha256: (f.blob_uri, None, "text/x-mal") for f in base.files})
+            refs[base.flattened_sha256] = (base.flattened_blob_uri, None, "text/x-mal")
         data["blobs"] = {
             sha: {
                 "content_b64": base64.b64encode(blobs.get(uri, sha)).decode(),
@@ -67,6 +71,12 @@ def import_run(repo: LCORepository, blobs: BlobStore, data: dict[str, Any]) -> s
             for a in lco.user_intent.attachments
         ]
         lco.user_intent = lco.user_intent.model_copy(update={"attachments": attachments})
+    base = lco.user_intent.base_language
+    if base is not None:
+        files = [f.model_copy(update={"blob_uri": new_uri.get(f.sha256, f.blob_uri)}) for f in base.files]
+        flat_uri = new_uri.get(base.flattened_sha256, base.flattened_blob_uri)
+        base = base.model_copy(update={"files": files, "flattened_blob_uri": flat_uri})
+        lco.user_intent = lco.user_intent.model_copy(update={"base_language": base})
     for image in lco.image_descriptions:
         image.blob_uri = new_uri.get(image.sha256, image.blob_uri)
     return repo.import_run(lco)

@@ -7,7 +7,9 @@ rules; the user prompt supplies the scenario (optionally enriched with retrieved
 uploaded documents). Compared with the original prompt, the role-name explanation of associations
 is corrected (see ``docs/notes/legacy_comparison.md``) and the defense semantics of MAL are stated
 explicitly; the original rules "no attacker asset" and "no empty assets" are kept. Rule 10 lets the
-size of the language follow the source (D-038).
+size of the language follow the source (D-038). With a base language (D-042) the system prompt gains
+:func:`base_language_block`: the copilot writes an extension that inherits from the base instead of
+redefining it.
 """
 
 from __future__ import annotations
@@ -77,6 +79,32 @@ If OPEN QUESTIONS are listed and your change settles one of them, add it to answ
 answered_questions empty otherwise; the supervisor confirms every proposed answer.
 """
 )
+
+
+BASE_LANGUAGE_RULES = """
+BASE LANGUAGE
+This language EXTENDS an existing MAL language, summarised below. The base is appended to your
+language automatically; return ONLY the extension. Rules (they override rules 7 and 10 where they differ):
+B1. Never redefine a base asset or association: your asset names must differ from every base asset name.
+B2. Reuse the base: use base assets directly in associations and reach their steps through fields.
+    Create a new asset only for a concept the base does not cover, and let it extend the most
+    specific fitting base asset ("extends": "<BaseAsset>") so that it inherits steps, defenses and
+    association fields. A new asset with only inherited steps is fine when the concept needs its own type.
+B3. To add behaviour to an inherited step, re-declare it in your child asset with the same name and
+    step_type and "append_reaches": true; its reaches are ADDED to the inherited ones ('+>'). Without
+    append_reaches a re-declared step REPLACES the inherited reaches - do that only on purpose.
+B4. "field.step" may use association fields inherited from base parents and steps of base assets.
+B5. Model with new elements what the source names and the base does not cover; do not copy base
+    elements into your language.
+B6. language_id is a new identifier of the extension (e.g. "org.example.icslang"), version "1.0.0".
+
+BASE LANGUAGE SUMMARY:
+{summary}
+"""
+
+
+def base_language_block(summary: str) -> str:
+    return BASE_LANGUAGE_RULES.format(summary=summary)
 
 
 def refine_prompt(language_json: str, instruction: str, context: str, questions: str = "") -> str:

@@ -3,6 +3,7 @@
 
 import type {
   AssembledContext,
+  BaseLanguagePreview,
   Findings,
   GateEvent,
   GateStatus,
@@ -136,13 +137,15 @@ export const api = {
     request<{ ok: boolean; provider: string; model: string; message: string }>("/v1/llm/check", { method: "POST", headers }),
 
   runs: () => request<RunSummary[]>("/v1/runs"),
-  createRun: (name: string, prompt: string, files: File[]) => {
+  createRun: (name: string, prompt: string, files: File[], baseLanguageUrl = "") => {
     const form = new FormData();
     form.append("prompt", prompt);
     if (name) form.append("name", name);
+    if (baseLanguageUrl.trim()) form.append("base_language_url", baseLanguageUrl.trim());
     files.forEach((f) => form.append("files", f));
     return request<{ run_id: string }>("/v1/runs", { form });
   },
+  previewBaseLanguage: (url: string) => request<BaseLanguagePreview>("/v1/base-languages/preview", { json: { url } }),
   importRun: (file: File) => {
     const form = new FormData();
     form.append("file", file);

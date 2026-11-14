@@ -141,6 +141,35 @@ export interface TokenLedgerEntry {
   timestamp: string;
 }
 
+/** Existing MAL language the stage-1 language extends (D-042). */
+export interface BaseLanguageRef {
+  source_url: string;
+  repository: string;
+  ref: string;
+  commit_sha: string | null;
+  entry_path: string;
+  language_id: string;
+  version: string;
+  files: { path: string; blob_uri: string; sha256: string; size_bytes: number }[];
+  flattened_blob_uri: string;
+  flattened_sha256: string;
+  asset_count: number;
+  association_count: number;
+  imported_at: string;
+}
+
+export interface BaseLanguagePreview {
+  repository: string;
+  ref: string;
+  commit_sha: string | null;
+  entry_path: string;
+  files: string[];
+  language_id: string;
+  version: string;
+  assets: string[];
+  association_count: number;
+}
+
 export interface AttachmentRef {
   filename: string;
   blob_uri: string;
@@ -182,7 +211,7 @@ export interface LCO {
   run_id: string;
   name: string | null;
   created_at: string;
-  user_intent: { text: string; attachments: AttachmentRef[]; created_at: string };
+  user_intent: { text: string; attachments: AttachmentRef[]; base_language?: BaseLanguageRef | null; created_at: string };
   stage_status: Record<StageId, StageStatus>;
   artifacts: StageArtifact[];
   decisions: DesignDecision[];

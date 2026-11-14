@@ -161,6 +161,7 @@ untouched (ADR D-041). Details: [protocol.md](protocol.md) §3.
 | Provider independence | one `LLMClient` interface; providers implement a single `_call` method ([llm_providers.md](llm_providers.md)) |
 | Reproducibility | content-addressed blobs, run export/import, fixture recording/replay, seeded simulation |
 | Cost transparency | token ledger per call (provider, model, purpose, attempt, tokens, latency) |
+| Existing languages as base | a GitHub link imports e.g. coreLang once (pinned, flattened, compiled); stage 1 generates only an extension that inherits from it (D-042) |
 | Images as input | described once as text by a vision model, reviewed and correctable by the supervisor; copilots see only the text (D-037) |
 | Auditability | append-only repository API, every artifact version with validation result, gate events |
 | Configurability | all limits, models and strategies are settings (no hard-coded model IDs) |

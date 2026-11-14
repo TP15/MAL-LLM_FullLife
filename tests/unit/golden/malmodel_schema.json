@@ -73,6 +73,10 @@
          "items": {
           "additionalProperties": false,
           "properties": {
+           "append_reaches": {
+            "description": "true only when the step re-declares a step inherited from the parent asset: its reaches are added to the inherited ones ('+>') instead of replacing them.",
+            "type": "boolean"
+           },
            "description": {
             "description": "One sentence explaining the step.",
             "type": "string"
@@ -154,7 +158,7 @@
          "type": "string"
         },
         "extends": {
-         "description": "Name of the parent asset, if any.",
+         "description": "Name of the parent asset (of this language or the base language), if any.",
          "type": [
           "string",
           "null"

@@ -5,6 +5,7 @@ Examples::
     mal-copilot e2e --case cases/demo --llm fake            # offline, reproducible case study
     mal-copilot e2e --case cases/demo --llm anthropic       # same pipeline with Claude
     mal-copilot dsl generate --prompt-file cti.md           # stage 1 only -> prints run id
+    mal-copilot dsl generate cti.md --base-language https://github.com/mal-lang/coreLang
     mal-copilot gate approve <run> --stage dsl
     mal-copilot runs show <run>
     mal-copilot context <run> --stage instance --task "..." # inspect the assembled context
@@ -158,9 +159,16 @@ def dsl_generate(
     attach: list[Path] = typer.Option([], "--attach"),
     run_id: str | None = None,
     llm: str | None = None,
+    base_language: str | None = typer.Option(
+        None, "--base-language", help="GitHub link of an existing MAL language to extend (D-042)"
+    ),
 ) -> None:
     files = [(p.name, p.read_bytes()) for p in attach]
-    _print(_copilots(llm).dsl.generate(prompt_file.read_text(encoding="utf-8"), files, run_id))
+    copilots = _copilots(llm)
+    prompt = prompt_file.read_text(encoding="utf-8")
+    if base_language and run_id is None:
+        run_id = copilots.dsl.create_run(prompt, files, base_language_url=base_language)
+    _print(copilots.dsl.generate(prompt, files, run_id))
 
 
 @dsl_app.command("refine")

@@ -86,6 +86,14 @@ function Overview({ lco }: { lco: LCO }) {
       <div className="space-y-1">
         <SectionTitle actions={<Pill><Lock className="h-3 w-3" /> immutable</Pill>}>User intent</SectionTitle>
         <p className="max-h-56 overflow-y-auto whitespace-pre-wrap rounded-md border border-border p-2 text-xs">{lco.user_intent.text}</p>
+        {lco.user_intent.base_language && (
+          <p className="text-xs text-muted-foreground">
+            Base language: {lco.user_intent.base_language.language_id} {lco.user_intent.base_language.version} ·{" "}
+            {lco.user_intent.base_language.repository}@
+            {lco.user_intent.base_language.commit_sha?.slice(0, 12) ?? lco.user_intent.base_language.ref} ·{" "}
+            {lco.user_intent.base_language.files.length} files · sha {shortSha(lco.user_intent.base_language.flattened_sha256)}
+          </p>
+        )}
         {lco.user_intent.attachments.map((a) => (
           <p key={a.sha256} className="text-xs text-muted-foreground">
             📎 {a.filename} · {formatNumber(a.size_bytes)} bytes · sha {shortSha(a.sha256)}

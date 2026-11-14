@@ -7,6 +7,10 @@ Workflow of :meth:`Stage1Service.generate` (cf. Fig. 4 of the MAL-LLM paper, ext
                           ─(pass)─▶ stage ready for gate
           ─▶ rationale extraction (decisions, open questions)   [cheap model]
 
+With a base language (D-042, :mod:`~mal_copilot.stages.stage1_dsl.base_language`) the run's
+``mal_json`` holds only the extension; every stored ``mal_source`` is the extension followed by the
+flattened base, so the validator and the later stages see one self-contained language.
+
 Every attempt is stored as a new version of ``mal_json`` and ``mal_source`` with its validation
 result, so the complete generation history is part of the LCO. The stage never approves itself:
 :meth:`approve` must be called by a human (API/CLI), after which the glossary and the digest are
@@ -17,6 +21,7 @@ from __future__ import annotations
 
 import json
 from pathlib import PurePath
+from typing import Any
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -44,6 +49,7 @@ from mal_copilot.stages.common.rationale import draft_rationale, extract_rationa
 from mal_copilot.stages.common.results import StageRunResult
 from mal_copilot.stages.common.retry import PatchOperation, RepairLoop, apply_patch
 from mal_copilot.stages.stage1_dsl import prompts, rag
+from mal_copilot.stages.stage1_dsl.base_language import BaseLanguage, HttpGet, import_base_language
 from mal_copilot.stages.stage1_dsl.elements import changed_elements, described_elements, model_elements
 from mal_copilot.stages.stage1_dsl.ingest import extract_text, media_type
 from mal_copilot.stages.stage1_dsl.mal_schema import MALModel
@@ -71,9 +77,44 @@ class RefineProposal(BaseModel):
 class Stage1Service(StageService):
     stage = StageId.DSL
 
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._base_cache: dict[str, BaseLanguage] = {}
+
     @property
     def validator(self) -> MalcValidator:
         return MalcValidator(self.settings.malc_path, self.settings.malc_timeout_s)
+
+    # ---- base language (D-042) -------------------------------------------------------------------
+
+    def base_language(self, run_id: str) -> BaseLanguage | None:
+        ref = self.repo.get_run(run_id).user_intent.base_language
+        if ref is None:
+            return None
+        if ref.flattened_sha256 not in self._base_cache:  # compiled once per service and base
+            self._base_cache[ref.flattened_sha256] = BaseLanguage.load(ref, self.blobs)
+        return self._base_cache[ref.flattened_sha256]
+
+    def render(self, run_id: str, model: MALModel) -> str:
+        """``.mal`` source of ``model`` - with the run's base language appended, if there is one."""
+        base = self.base_language(run_id)
+        return json_to_mal(model, (base.label, base.flattened) if base else None)
+
+    def system_prompt(self, run_id: str, refine: bool = False) -> str:
+        system = prompts.REFINE_SYSTEM_PROMPT if refine else prompts.SYSTEM_PROMPT
+        base = self.base_language(run_id)
+        if base is not None:
+            system += prompts.base_language_block(base.summary(self.settings.base_language_prompt_max_chars))
+        return system
+
+    def _base_note(self, run_id: str) -> str:
+        base = self.base_language(run_id)
+        return f" (extension of the base language {base.label})" if base else ""
+
+    def valid_elements(self, run_id: str, model: MALModel) -> set[str]:
+        """Elements a decision may reference: the generated ones and those of the base."""
+        base = self.base_language(run_id)
+        return model_elements(model) | (base.elements() if base else set())
 
     # ---- artifacts -----------------------------------------------------------------------------
 
@@ -89,7 +130,7 @@ class Stage1Service(StageService):
         self, run_id: str, model: MALModel, created_by: CreatedBy = "copilot"
     ) -> ValidationResult:
         """Store ``model`` as new ``mal_json`` + ``mal_source`` versions and validate the source."""
-        source = json_to_mal(model)
+        source = self.render(run_id, model)
         prev_json = self.latest(run_id, ArtifactKind.MAL_JSON)
         prev_src = self.latest(run_id, ArtifactKind.MAL_SOURCE)
         self.store(
@@ -163,10 +204,24 @@ class Stage1Service(StageService):
         return f"(image, described as text; check the description in the UI)\n{text}"
 
     def create_run(
-        self, prompt: str, files: list[tuple[str, bytes]] | None = None, name: str | None = None
+        self,
+        prompt: str,
+        files: list[tuple[str, bytes]] | None = None,
+        name: str | None = None,
+        base_language_url: str | None = None,
+        http_get: HttpGet | None = None,
     ) -> str:
-        """Create a run whose user intent is ``prompt`` verbatim plus the uploaded files."""
+        """Create a run whose user intent is ``prompt`` verbatim plus the uploaded files.
+
+        ``base_language_url`` (a GitHub link) imports an existing MAL language as the base (D-042);
+        an import failure raises ``BaseLanguageError`` and no run is created.
+        """
         run_id = new_uuid()
+        base = (
+            import_base_language(base_language_url, self.settings, self.blobs, run_id, http_get)
+            if base_language_url and base_language_url.strip()
+            else None
+        )
         attachments = []
         for filename, data in files or []:
             ref = self.blobs.put(
@@ -181,7 +236,7 @@ class Stage1Service(StageService):
                     media_type=ref.media_type,
                 )
             )
-        intent = UserIntent(text=prompt, attachments=attachments, created_at=utcnow())
+        intent = UserIntent(text=prompt, attachments=attachments, base_language=base, created_at=utcnow())
         return self.repo.create_run(intent, run_id=run_id, name=name)
 
     def generate(
@@ -200,12 +255,16 @@ class Stage1Service(StageService):
             f"--- {name} ---\n{self._document_text(run_id, name, data)}" for name, data in files
         )
         knowledge = "\n\n".join(rag.retrieve(self.settings.rag_index_path, prompt, self.settings.rag_top_k))
+        if self.base_language(run_id) is not None:
+            prompt_text = prompt + "\n\n(Build the language as an extension of the base language.)"
+        else:
+            prompt_text = prompt
         user_prompt = prompts.USER_PROMPT_TEMPLATE.format(
-            prompt=prompt,
+            prompt=prompt_text,
             documents=prompts.DOCUMENTS_BLOCK.format(text=documents) if documents else "",
             knowledge=prompts.KNOWLEDGE_BLOCK.format(text=knowledge) if knowledge else "",
         )
-        outcome = self._loop(run_id, prompts.SYSTEM_PROMPT).run(user_prompt)
+        outcome = self._loop(run_id, self.system_prompt(run_id)).run(user_prompt)
         decisions: list[DesignDecision] = []
         questions: list[OpenQuestion] = []
         if outcome.passed and outcome.value is not None:
@@ -216,8 +275,9 @@ class Stage1Service(StageService):
                 self.settings,
                 run_id=run_id,
                 stage=self.stage,
-                material=f"SCENARIO:\n{prompt}\n\nGENERATED LANGUAGE:\n{json_to_mal(outcome.value)}",
-                valid_elements=model_elements(outcome.value),
+                material=f"SCENARIO:\n{prompt}\n\nGENERATED LANGUAGE{self._base_note(run_id)}:\n"
+                f"{json_to_mal(outcome.value)}",
+                valid_elements=self.valid_elements(run_id, outcome.value),
                 source_artifact_id=primary.artifact_id,
             )
             decisions, questions = self.persist_rationale(run_id, drafts, qdrafts)
@@ -278,7 +338,7 @@ class Stage1Service(StageService):
         proposal, candidate, problem, model_name = None, None, "", ""
         for attempt in (1, 2):
             answer = self.llm.generate_structured(
-                system=prompts.REFINE_SYSTEM_PROMPT,
+                system=self.system_prompt(run_id, refine=True),
                 prompt=prompt + problem,
                 schema=RefineProposal,
                 ctx=CallContext(
@@ -297,7 +357,7 @@ class Stage1Service(StageService):
         if candidate is None or proposal is None:
             raise StageFailed(f"refinement patch could not be applied{problem}")
 
-        outcome = self._loop(run_id, prompts.SYSTEM_PROMPT).run(prompt, initial=candidate)
+        outcome = self._loop(run_id, self.system_prompt(run_id)).run(prompt, initial=candidate)
         decisions: list[DesignDecision] = []
         if outcome.passed and outcome.value is not None:
             affected = changed_elements(old, outcome.value)
@@ -367,12 +427,16 @@ class Stage1Service(StageService):
         primary = self.latest(run_id, ArtifactKind.MAL_SOURCE)
         if model is None or primary is None:
             return
+        elements = described_elements(model)
+        base = self.base_language(run_id)
+        if base is not None:  # base asset types with their own description; no LLM call (D-042)
+            elements = {**base.glossary_elements(), **elements}
         entries = build_glossary(
             self.llm,
             self.settings,
             run_id=run_id,
             stage=self.stage,
-            elements=described_elements(model),
+            elements=elements,
             context=json_to_mal(model),
             source_artifact_id=primary.artifact_id,
         )
