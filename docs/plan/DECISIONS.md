@@ -413,7 +413,8 @@ Experiments run in a worker thread of the API process. Cloud Run with request-ba
 between requests, and a restart or a new revision kills it; the stored status then stayed `running` forever and
 the UI polled forever ("endless loop"). Decision: (1) a running experiment records the worker (host, pid, random
 id) and a heartbeat that every step refreshes; reading an experiment whose worker is gone (same process but no
-`run()` executing, or another process with a heartbeat older than `MALC_EVAL_STALE_AFTER_S`, default 600 s)
+`run()` executing, or another process with a heartbeat older than `MALC_EVAL_STALE_AFTER_S`, default 600 s) or an earlier process on the same host (a restarted
+server)
 marks it `interrupted`, resets running units to `pending` and keeps finished ones, so Start resumes it
 (idempotent units, FR-17). (2) Units store their current step and start/end time; the experiment keeps a capped
 activity log (`MALC_EVAL_LOG_MAX`, default 1000 lines) with the steps of each unit, one line before and after
