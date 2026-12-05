@@ -10,14 +10,20 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import threading
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from mal_copilot.llm.base import CallContext, LLMClient, LLMUsage, StructuredResult, TextResult
 from mal_copilot.llm.fake import fixture_path
 from mal_copilot.llm.ledger import LedgerLLMClient
+from mal_copilot.storage.repository import LCORepository
+
+#: ``(level, message)`` - receives one line per model call (activity log of the progress view).
+CallObserver = Callable[[str, str], None]
 
 
 class CapturingLLMClient:
@@ -70,13 +76,47 @@ def restore_fixtures(recording: bytes, target: Path) -> Path:
 
 
 class EvalLedgerLLMClient(LedgerLLMClient):
-    """Ledger entries of evaluation generator calls carry the purpose ``eval_generate:<purpose>``."""
+    """Ledger entries of evaluation generator calls carry the purpose ``eval_generate:<purpose>``.
+
+    An optional ``observer`` gets one line before and one after every model call, so the progress view
+    shows which call a unit is waiting for (D-048). Prompts and answers never go to the observer.
+    """
+
+    def __init__(self, inner: LLMClient, repo: LCORepository, observer: CallObserver | None = None) -> None:
+        super().__init__(inner, repo)
+        self.observer = observer
+
+    def _notify(self, level: str, message: str) -> None:
+        if self.observer is not None:
+            with contextlib.suppress(Exception):  # the activity log must never break a run
+                self.observer(level, message)
+
+    @staticmethod
+    def _label(ctx: CallContext) -> str:
+        stage = getattr(ctx.stage, "value", ctx.stage)
+        return f"{stage}/{ctx.purpose}, attempt {ctx.attempt}"
 
     def _record(self, ctx: CallContext, usage: LLMUsage | None, model: str | None, ok: bool) -> None:
         purpose = ctx.purpose if ctx.purpose.startswith("eval_") else f"eval_generate:{ctx.purpose}"
         super()._record(
             CallContext(ctx.run_id, ctx.stage, purpose, ctx.attempt, ctx.max_output_tokens), usage, model, ok
         )
+        if usage is not None:
+            done = f"{usage.input_tokens + usage.output_tokens:,} tokens, {usage.latency_ms / 1000:.1f} s"
+        else:
+            done = "no usage reported"
+        if ok:
+            self._notify("info", f"model answered ({self._label(ctx)}): {done}")
+        else:
+            self._notify("warning", f"model call failed ({self._label(ctx)}): {done}")
+
+    def generate_structured(self, *, ctx: CallContext, **kwargs: Any) -> StructuredResult[Any]:
+        self._notify("info", f"calling {self.provider} {kwargs.get('model') or ''} ({self._label(ctx)})")
+        return super().generate_structured(ctx=ctx, **kwargs)
+
+    def generate_text(self, *, ctx: CallContext, **kwargs: Any) -> TextResult:
+        self._notify("info", f"calling {self.provider} {kwargs.get('model') or ''} ({self._label(ctx)})")
+        return super().generate_text(ctx=ctx, **kwargs)
 
 
 def stage_purpose(purpose: str) -> str:

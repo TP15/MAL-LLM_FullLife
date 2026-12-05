@@ -37,6 +37,10 @@ def keys_from_headers(headers: Any) -> dict[str, SecretStr]:
     return keys
 
 
+#: Activity-log lines returned with the status (the stored log keeps ``eval_log_max``).
+LOG_LINES = 300
+
+
 class EvaluationService:
     def __init__(
         self, settings: Settings, repo: LCORepository, blobs: BlobStore, store: EvalStore | None = None
@@ -148,6 +152,10 @@ class EvaluationService:
             "generation": spec.generation,
             "status": doc.status,
             "message": doc.message,
+            "phase": doc.phase,
+            "heartbeat_at": doc.heartbeat_at.isoformat() if doc.heartbeat_at else None,
+            "worker_alive": self.engine.is_active(doc.id),
+            "last_start_pilot": doc.last_start_pilot,
             "units": dict(sorted(counts.items())),
             "pilot_units": dict(sorted(pilot.items())),
             "tokens_used": doc.tokens_used,
@@ -163,6 +171,7 @@ class EvaluationService:
             out["manifest"] = doc.manifest.model_dump(mode="json", exclude={"spec", "conditions"})
             out["failures"] = doc.failures
             out["unit_list"] = [u.model_dump(mode="json") for u in doc.units]
+            out["log"] = [e.model_dump(mode="json") for e in doc.log[-LOG_LINES:]]
         return out
 
     # ---- results --------------------------------------------------------------------------------

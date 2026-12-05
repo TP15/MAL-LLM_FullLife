@@ -28,7 +28,10 @@ UnitStatus = Literal[
 Pipeline = Literal["copilot", "baseline"]
 Retrieval = Literal["default", "on", "off"]
 Mode = Literal["full", "artifact_only", "no_decisions"]
-ExperimentStatus = Literal["created", "running", "paused", "cancelled", "finished"]
+#: ``interrupted``: the worker that ran the experiment is gone (server restart, instance shutdown);
+#: finished units are kept and Start resumes the rest (D-048).
+ExperimentStatus = Literal["created", "running", "paused", "interrupted", "cancelled", "finished"]
+LogLevel = Literal["info", "warning", "error"]
 
 
 class _Model(BaseModel):
@@ -107,6 +110,9 @@ class Unit(_Model):
     tokens: int = 0
     cost: float | None = None
     pilot: bool = False
+    step: str | None = None  # what the unit is doing right now (progress view)
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
 
 
 class Manifest(_Model):
@@ -128,6 +134,15 @@ class Manifest(_Model):
     finished_at: datetime | None = None
 
 
+class LogEntry(_Model):
+    """One line of the activity log of an experiment (progress view, D-048)."""
+
+    at: datetime
+    level: LogLevel = "info"
+    unit_id: str | None = None
+    message: str
+
+
 class ExperimentDoc(_Model):
     """Stored document ``eval_experiments/<id>.json`` (FR-27)."""
 
@@ -140,6 +155,11 @@ class ExperimentDoc(_Model):
     judge_tokens_used: int = 0
     cost_used: float | None = None
     message: str = ""
+    phase: str | None = None  # generating | scoring | None
+    worker: str | None = None  # process that runs the experiment (liveness check, D-048)
+    heartbeat_at: datetime | None = None
+    last_start_pilot: bool = False  # what Start resumes after an interruption
+    log: list[LogEntry] = Field(default_factory=list)
 
     def unit(self, unit_id: str) -> Unit:
         return next(u for u in self.units if u.unit_id == unit_id)

@@ -230,12 +230,12 @@ frontend/src/routes/eval/…
   NFR-7; strict vs. lenient on REQ-15.
   *Status:* done (`evaluation/scorers/`, judge matrix and agreement in `judges.py`; `test_eval_scorers.py`).
   ExPerT 3c/3d per matched pair by default, `combined` as in ER 2025 selectable (D-043).
-- [ ] **M6 Lifecycle cases L1–L3, probes, reference scorer.** *Stop and ask* before freezing probes.
-  *Status:* in progress. L1 (the demo case) is complete and runs offline (Q6, Q7, Q8, Q9, Q10 with the fake
-  provider); lifecycle scorers and probe predicates (`eval/probes/predicates.py`) are done. L2 and L3 have inputs,
-  component lists with four seeded unrepresentable components each, draft probes and draft references (D-047,
-  built and checked by `eval/tools/build_lifecycle_references.py`); their fake-provider fixtures are missing.
-  References of L2/L3 and probes of L1–L3 wait for the owner's review before freezing.
+- [x] **M6 Lifecycle cases L1–L3, probes, reference scorer.** *Stop and ask* before freezing probes.
+  *Status:* done; probes of L1–L3 and the references of L2/L3 approved by the owner (December 2026) and frozen.
+  L1 is the demo case. L2 and L3 have references drafted by Claude (D-047), built and checked by
+  `eval/tools/build_lifecycle_references.py`, and fake-provider fixtures from
+  `eval/tools/build_lifecycle_fixtures.py`, so Q6, Q7 and Q9 run offline on all three cases. L2-P6 was corrected
+  before freezing (`Server` is a concrete type in the L2 reference, so only abstract parents are excluded).
 - [x] **M7 Aggregation and tables A–C, exports.** *Check:* golden CSV / tex from a fake experiment.
   *Status:* done (`aggregate.py`, `tables.py`, `export.py`; golden files in `tests/unit/golden/eval/`, regenerate
   with `MALC_UPDATE_GOLDEN=1`). Q2b also runs the compiler scorer, so table A shows the re-scored ER 2025 outputs.
@@ -248,12 +248,27 @@ frontend/src/routes/eval/…
   *Status:* done (`api/eval_routes.py`, `evaluation/service.py`, `eval_cli.py`; `tests/unit/test_eval_api.py`).
   `eval run Q1 --pilot --fake` runs offline (`--fake`: fake generators and judges). Keys per request:
   `X-Eval-Key-Gemini|Anthropic|Openai`. `eval/run_stage1_eval.py` removed.
-- [ ] **M10 Pilot with real providers** (integration): one technique, one repetition, three generators, three
-  judges; record cost; report the cost estimate for the full batch to the owner.
+- [x] ~~**M10 Pilot with real providers**~~ (integration): one technique, one repetition, three generators,
+  three judges; record cost; report the cost estimate for the full batch to the owner.
+  *Status:* dropped by the owner (December 2026); not needed.
+
+### Follow-up (owner feedback, December 2026)
+- [x] **M11 Live progress and interrupted experiments (D-048).** The evaluation looked like an endless loop: a
+  worker thread that was starved (Cloud Run request-based CPU) or killed (restart, new revision) left the
+  experiment `running` forever and the UI polled forever. Experiments now store the owning worker and a
+  heartbeat; a running experiment without a live worker becomes `interrupted` (finished units kept, Start
+  resumes). Units carry their current step and timing; the experiment keeps an activity log (steps, every model
+  call with tokens and latency, scoring progress). Deployment uses `--no-cpu-throttling`.
+  *Check:* unit tests for interruption, resume and the log; click-through of the progress view.
+- [ ] **M12 Projects (D-049).** A project groups runs and their branches; created first, runs are started in it.
+- [ ] **M13 Case descriptions and downloadable sources.** Every case explains its purpose, sources and
+  references; source documents and references can be downloaded (single files and a zip per case).
+- [ ] **M14 Process documentation.** `docs/evaluation.md` describes the evaluation as a process (from case to
+  table), with the states of an experiment and a unit.
 
 ## 8. Definition of done
 M1–M9 ticked; Q1–Q10 runnable from UI and CLI with the fake provider; tables A–C reproduce the ER 2025
-reference rows exactly; normal runs unchanged; M10 pilot reported.
+reference rows exactly; normal runs unchanged. (M10 dropped by the owner.)
 
 ## 9. Stop and ask the owner if
 - The legacy prompt or schema cannot be run unchanged with Claude or OpenAI (M4).

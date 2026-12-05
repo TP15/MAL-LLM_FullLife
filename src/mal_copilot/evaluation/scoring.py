@@ -138,7 +138,8 @@ def score_experiment(
         _account(engine, experiment_id, record)
         return record
 
-    for unit in scored_units(doc, pilot):
+    units = scored_units(doc, pilot)
+    for index, unit in enumerate(units, start=1):
         target = target_for(engine, doc, unit)
         if target is None:
             continue
@@ -150,6 +151,13 @@ def score_experiment(
                 continue
             if not scorer.applies(target):
                 continue
+            who = f"judges {', '.join(judge_ids)}" if scorer.judged and judge_ids else "deterministic"
+            engine.progress(
+                experiment_id,
+                f"scoring unit {index}/{len(units)}: {scorer.name} ({who})",
+                unit.unit_id,
+                keys=keys,
+            )
             if not scorer.judged:
                 records.append(one(target, scorer, None))
                 continue

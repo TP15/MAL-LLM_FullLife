@@ -488,6 +488,16 @@ export interface EvalUnit {
   tokens: number;
   cost: number | null;
   pilot: boolean;
+  step?: string | null;
+  started_at?: string | null;
+  finished_at?: string | null;
+}
+
+export interface EvalLogEntry {
+  at: string;
+  level: "info" | "warning" | "error";
+  unit_id: string | null;
+  message: string;
 }
 
 export interface EvalExperiment {
@@ -495,8 +505,13 @@ export interface EvalExperiment {
   title: string;
   question: string;
   generation: string;
-  status: "created" | "running" | "paused" | "cancelled" | "finished";
+  status: "created" | "running" | "paused" | "interrupted" | "cancelled" | "finished";
   message: string;
+  phase?: "generating" | "scoring" | null;
+  heartbeat_at?: string | null;
+  worker_alive?: boolean;
+  last_start_pilot?: boolean;
+  log?: EvalLogEntry[];
   units: Record<string, number>;
   pilot_units: Record<string, number>;
   tokens_used: number;
