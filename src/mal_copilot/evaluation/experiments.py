@@ -34,7 +34,12 @@ from mal_copilot.errors import MalCopilotError
 from mal_copilot.evaluation import baseline
 from mal_copilot.evaluation.cases import Case, CaseRegistry
 from mal_copilot.evaluation.clients import CapturingLLMClient, EvalLedgerLLMClient
-from mal_copilot.evaluation.conditions import expand_conditions, generator_models, settings_for_condition
+from mal_copilot.evaluation.conditions import (
+    expand_conditions,
+    generator_models,
+    redact,
+    settings_for_condition,
+)
 from mal_copilot.evaluation.models import (
     Budget,
     Condition,
@@ -79,6 +84,14 @@ class ExperimentError(MalCopilotError):
 
 class BudgetExceeded(ExperimentError):
     pass
+
+
+class ExperimentNotFound(ExperimentError):
+    """Unknown experiment, template or case (HTTP 404)."""
+
+
+class ExperimentConflict(ExperimentError):
+    """The experiment exists or is running (HTTP 409)."""
 
 
 def git_commit() -> str | None:
@@ -160,7 +173,7 @@ class ExperimentEngine:
     def template(self, template_id: str) -> ExperimentSpec:
         path = self.eval_dir / "experiments" / f"{template_id}.yaml"
         if not path.exists():
-            raise ExperimentError(f"unknown experiment template {template_id!r}", "UNKNOWN_TEMPLATE")
+            raise ExperimentNotFound(f"unknown experiment template {template_id!r}", "UNKNOWN_TEMPLATE")
         return ExperimentSpec.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
 
     def manifest(self, spec: ExperimentSpec, experiment_id: str) -> Manifest:
@@ -212,9 +225,10 @@ class ExperimentEngine:
         data["id"] = exp_id
         spec = ExperimentSpec.model_validate(data)
         for case_id in spec.cases:
-            self.cases.get(case_id)  # unknown cases fail early
+            if case_id not in self.cases.ids():  # unknown cases fail early
+                raise ExperimentNotFound(f"unknown case {case_id!r}", "UNKNOWN_CASE")
         if self.store.get(exp_id) is not None:
-            raise ExperimentError(f"experiment {exp_id} exists", "EXPERIMENT_EXISTS")
+            raise ExperimentConflict(f"experiment {exp_id} exists", "EXPERIMENT_EXISTS")
         manifest = self.manifest(spec, exp_id)
         doc = ExperimentDoc(id=exp_id, manifest=manifest, units=self.plan_units(spec, manifest.conditions))
         self.store.put(doc)
@@ -223,7 +237,7 @@ class ExperimentEngine:
     def get(self, experiment_id: str) -> ExperimentDoc:
         doc = self.store.get(experiment_id)
         if doc is None:
-            raise ExperimentError(f"unknown experiment {experiment_id!r}", "UNKNOWN_EXPERIMENT")
+            raise ExperimentNotFound(f"unknown experiment {experiment_id!r}", "UNKNOWN_EXPERIMENT")
         return doc
 
     def plan_units(self, spec: ExperimentSpec, conditions: list[Condition]) -> list[Unit]:
@@ -432,7 +446,7 @@ class ExperimentEngine:
             and experiment_id in self._workers
             and self._workers[experiment_id].is_alive()
         ):
-            raise ExperimentError(f"experiment {experiment_id} is already running", "EXPERIMENT_RUNNING")
+            raise ExperimentConflict(f"experiment {experiment_id} is already running", "EXPERIMENT_RUNNING")
         if background:
             worker = threading.Thread(
                 target=self._run_safely, args=(experiment_id, pilot, budget, keys, score), daemon=True
@@ -448,7 +462,8 @@ class ExperimentEngine:
             self.run(*args)
         except Exception as exc:  # the API shows the message; keys never appear in it
             log.exception("experiment failed")
-            self.set_status(args[0], "paused", f"stopped: {type(exc).__name__}: {str(exc)[:500]}")
+            message = redact(f"stopped: {type(exc).__name__}: {str(exc)[:500]}", args[3])
+            self.set_status(args[0], "paused", message)
 
     def run(
         self,
@@ -611,6 +626,7 @@ class ExperimentEngine:
         except Exception as exc:  # recorded as a failure with its reason (Progress tab)
             log.exception("unit %s failed", unit.unit_id)
             status, outcome = "error", f"{type(exc).__name__}: {str(exc)[:500]}"
+        outcome = redact(outcome, keys)
         ref = self.blobs.put(f"eval-{experiment_id}", None, capture.dump(), "application/json", "json")
         lco = self.repo.get_run(run_id) if run_id else None
         tokens = sum(e.input_tokens + e.output_tokens for e in lco.token_ledger) if lco else 0

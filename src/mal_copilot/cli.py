@@ -27,6 +27,7 @@ from mal_copilot.analysis.report import ToolboxReport, analyse_files
 from mal_copilot.analysis.semantics import StepGraph
 from mal_copilot.analysis.whatif import AssociationCut
 from mal_copilot.config import Settings, get_settings
+from mal_copilot.eval_cli import eval_app
 from mal_copilot.lco import protocol
 from mal_copilot.lco.assembler import assemble
 from mal_copilot.lco.export import export_run, import_run
@@ -62,6 +63,7 @@ for sub, name in (
     (sim_app, "sim"),
     (gate_app, "gate"),
     (toolbox_app, "toolbox"),
+    (eval_app, "eval"),
 ):
     app.add_typer(sub, name=name)
 

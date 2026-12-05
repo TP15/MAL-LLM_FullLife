@@ -108,3 +108,12 @@ def settings_for_condition(
         update["fake_fixtures_dir"] = fixtures_dir
     update |= key_update(condition.provider, (keys or {}).get(condition.provider))
     return base.model_copy(update=update)
+
+
+def redact(text: str, keys: dict[str, SecretStr] | None) -> str:
+    """Remove per-request keys from a message that is stored or returned (FR-35)."""
+    for key in (keys or {}).values():
+        secret = key.get_secret_value()
+        if secret:
+            text = text.replace(secret, "***")
+    return text

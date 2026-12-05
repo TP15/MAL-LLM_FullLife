@@ -119,4 +119,4 @@ unchanged; offline `e2e --case cases/demo --llm fake` reaches an approved stage 
 | M7 | done – `mal-copilot export-handoff --stage dsl`; demo fixtures serve as WP4 input | `cli.py`, `cases/demo/` |
 | M8 | done – `/v1/runs/...` endpoints | `api/app.py` |
 | M10 | done (D-042) – import, extension prompt, base-aware validation, glossary, Tier 0, export; offline tests with a two-file fixture, live test against coreLang and CadsLang | `stages/stage1_dsl/base_language.py`, `tests/unit/test_base_language.py`, `tests/integration/test_base_language_live.py` |
-| M9 | **blocked on owner input**: script ready (`eval/run_stage1_eval.py`), the five ER 2025 inputs and original outputs must be added to `eval/regression/` | `eval/` |
+| M9 | superseded by WP7: the ER 2025 inputs and outputs are the cases `eval/cases/R`, `T1`–`T5`; `eval/run_stage1_eval.py` is replaced by `mal-copilot eval run Q1|Q2|Q3` | `eval/` |

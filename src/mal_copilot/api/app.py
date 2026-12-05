@@ -63,7 +63,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from mal_copilot import __version__
 from mal_copilot.analysis.report import AnalysisOptions, analyse_files
-from mal_copilot.api import access
+from mal_copilot.api import access, eval_routes
 from mal_copilot.api.llm_access import (
     LLMSelection,
     LLMSelectionRejected,
@@ -82,6 +82,7 @@ from mal_copilot.errors import (
     RunNotFound,
     StageFailed,
 )
+from mal_copilot.evaluation.experiments import ExperimentConflict, ExperimentError, ExperimentNotFound
 from mal_copilot.lco import protocol
 from mal_copilot.lco.assembler import assemble
 from mal_copilot.lco.export import export_run, import_run
@@ -196,6 +197,9 @@ class AnswerBody(BaseModel):
 
 
 _STATUS = {
+    ExperimentNotFound: 404,
+    ExperimentConflict: 409,
+    ExperimentError: 422,
     InvalidTransition: 409,
     RunNotFound: 404,
     CapExceeded: 422,
@@ -284,6 +288,8 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
         return c if selection is None else with_settings(c, settings_for(c.settings, selection))
 
     L = Depends(llm_copilots)
+
+    eval_routes.install(app, copilots_dependency)  # WP7: /v1/eval/...
 
     @app.get("/health")
     def health() -> dict[str, str]:

@@ -239,7 +239,10 @@ frontend/src/routes/eval/…
   *Status:* done (`aggregate.py`, `tables.py`, `export.py`; golden files in `tests/unit/golden/eval/`, regenerate
   with `MALC_UPDATE_GOLDEN=1`). Q2b also runs the compiler scorer, so table A shows the re-scored ER 2025 outputs.
 - [ ] **M8 UI Evaluation section** (FR-32–FR-35). *Check:* click-through with the fake provider.
-- [ ] **M9 API and CLI** (FR-36, FR-37). *Check:* API tests; `eval run Q1 --pilot` with fake provider.
+- [x] **M9 API and CLI** (FR-36, FR-37). *Check:* API tests; `eval run Q1 --pilot` with fake provider.
+  *Status:* done (`api/eval_routes.py`, `evaluation/service.py`, `eval_cli.py`; `tests/unit/test_eval_api.py`).
+  `eval run Q1 --pilot --fake` runs offline (`--fake`: fake generators and judges). Keys per request:
+  `X-Eval-Key-Gemini|Anthropic|Openai`. `eval/run_stage1_eval.py` removed.
 - [ ] **M10 Pilot with real providers** (integration): one technique, one repetition, three generators, three
   judges; record cost; report the cost estimate for the full batch to the owner.
 

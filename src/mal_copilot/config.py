@@ -148,6 +148,8 @@ class Settings(BaseSettings):
     #: ExPerT 3c/3d: ``per_pair`` (one call per matched pair, spec FR-22) or ``combined`` (one call over all
     #: matched evidence, as the ER 2025 results were produced; far fewer judge calls).
     eval_expert_alignment: Literal["per_pair", "combined"] = "per_pair"
+    #: API: run experiments in the request instead of a worker thread (tests; small offline experiments).
+    eval_synchronous: bool = False
 
     # --- API -------------------------------------------------------------------------------------
     cors_origins: list[str] = Field(default_factory=lambda: ["*"])
