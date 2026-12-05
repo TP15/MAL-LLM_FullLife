@@ -7,11 +7,12 @@ from pathlib import Path
 
 import pytest
 
+from mal_copilot.evaluation import baseline
 from mal_copilot.evaluation.experiments import ACTOR, ExperimentEngine
 from mal_copilot.evaluation.models import Budget
 from mal_copilot.evaluation.scoring import current_records, score_experiment
 from mal_copilot.evaluation.store import EvalStore, MemoryKV
-from mal_copilot.lco.models import StageId, StageStatus
+from mal_copilot.lco.models import ArtifactKind, StageId, StageStatus
 
 ROOT = Path(__file__).resolve().parents[2]
 R = ROOT / "eval" / "cases" / "R"
@@ -103,6 +104,30 @@ def test_recording_replays_offline(engine, blobs, q1):
     unit = q1.units[0]
     recording = json.loads(blobs.get(unit.recording_uri, unit.recording_sha256))
     assert any(k.startswith("dsl/") for k in recording)
+
+
+# ---- M4: historical baseline (D-044) ---------------------------------------------------------------
+
+
+def test_baseline_transpiler_reproduces_er2025_output():
+    answer = (R / "references" / "mal_llm.json").read_text(encoding="utf-8")
+    _, source = baseline.transpile(answer)
+    assert source == (R / "references" / "mal_llm.mal").read_text(encoding="utf-8").rstrip("\n")
+
+
+def test_baseline_fixture_runs_through_the_legacy_schema(engine, repo, blobs, q1):
+    unit = next(u for u in q1.units if u.condition_id == "baseline")
+    lco = repo.get_run(unit.run_id)
+    assert [e.purpose for e in lco.token_ledger] == ["eval_baseline"]
+    art = lco.latest_artifact(StageId.DSL, ArtifactKind.MAL_SOURCE)
+    assert art is not None and art.validation is not None
+    # the fixture is the ER 2025 answer: the stored language is the ER 2025 MAL-LLM output byte for byte
+    expected = (R / "references" / "mal_llm.mal").read_text(encoding="utf-8").rstrip("\n")
+    assert blobs.get(art.blob_uri, art.sha256).decode() == expected
+    # ... and the independent validator rejects it (inverted association roles), as it would have in 2025
+    assert not art.validation.passed
+    assert [d.code for d in art.validation.diagnostics if d.severity == "error"] == ["MALC_SEMANTIC"]
+    assert lco.latest_artifact(StageId.DSL, ArtifactKind.MAL_JSON) is None
 
 
 def test_offline_rescoring_uses_stored_answers(engine, q1):

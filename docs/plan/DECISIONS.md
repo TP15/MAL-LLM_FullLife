@@ -348,6 +348,22 @@ with their own `user info` (no LLM call); the base's steps are not re-described.
 and the base as a one-line-per-asset summary (coreLang: ~12k instead of ~114k characters).
 Evaluation: runs with a base language are a separate condition (different prompt and artifact size).
 
+### D-044 Historical MAL-LLM baseline as prompt only — ACCEPTED (WP7)
+The baseline for new runs is the MAL-LLM process of ER 2025 reduced to what it was: one LLM call with the legacy
+system prompt and Pydantic schema (verbatim from the ER 2025 notebook, identical to
+`MAL-LLM Backend/deployment_folder/main.py`; `eval/baselines/mal_llm_2025/`), no retrieval, no compiler loop, no
+rationale. It replaces the Base-LLM of ER 2025 as baseline for new runs; the ER 2025 rows stay as published
+reference rows. The transpiler is the notebook's `json_to_mal` with one change: the association line of the
+backend (`end1_role` next to `end1`). Only this combination reproduces the stored ER 2025 MAL-LLM output byte for
+byte (the notebook alone swaps association roles; the backend alone breaks TTC and step types), checked by a unit
+test on the stored answer. The result is stored as `mal_source` only (the legacy JSON does not fit the copilot
+schema) and validated by the same independent validator; evaluation runs never pass a gate on the LLM's word.
+Finding: the ER 2025 MAL-LLM output fails the mal-toolbox check (`MALC_SEMANTIC`, inverted roles of one
+association) although ER 2025 reports 0 syntax errors; table A shows the published value as reference row and the
+recomputed one next to it. Open risk (M4 stop-and-ask item): the legacy schema has non-ASCII property names
+(`λ`, `μ`, `σ`, `σ²`); whether Claude and OpenAI structured outputs accept it unchanged can only be checked with
+real calls (M10).
+
 ### D-045 Context mode for ablation — ACCEPTED (WP7)
 `MALC_CONTEXT_MODE` / `LifecycleContext.context_mode`: `full` (default, all sections), `artifact_only` (Tier 0 +
 task only), `no_decisions` (drops only the design decisions). Selectable for evaluation runs only; normal runs stay

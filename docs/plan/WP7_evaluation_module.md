@@ -222,7 +222,10 @@ frontend/src/routes/eval/…
   *Check:* fake-provider experiment over R with 2 conditions × 2 repetitions.
   *Status:* done (`evaluation/experiments.py`, `scoring.py`, `store.py`; `tests/unit/test_eval_experiment.py`:
   Q1 with provider `fake`, pipeline copilot/baseline, 2 repetitions; idempotent re-run, pilot, dry run, budget).
-- [ ] **M4 Historical baseline (D-044).** *Check:* offline fixture reproduces the ER 2025 MAL-LLM output format.
+- [x] **M4 Historical baseline (D-044).** *Check:* offline fixture reproduces the ER 2025 MAL-LLM output format.
+  *Status:* done. Prompt and schema verbatim from the ER 2025 notebook; notebook transpiler with the backend's
+  association line reproduces the stored ER 2025 output byte for byte. That output fails the mal-toolbox check
+  (inverted association roles). Real-provider check of the non-ASCII schema keys is part of M10.
 - [ ] **M5 Scorers: compiler, cost, requirements, ExPerT, judge matrix, agreement.** *Check:* unit tests of
   NFR-7; strict vs. lenient on REQ-15.
 - [ ] **M6 Lifecycle cases L1–L3, probes, reference scorer.** *Stop and ask* before freezing probes.
