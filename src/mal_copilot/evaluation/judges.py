@@ -368,3 +368,70 @@ class FakeJudgeClient:
         images: Sequence[ImageInput] = (),
     ) -> TextResult:
         raise NotImplementedError("judges answer structured only")
+
+
+# ---- judge matrix and agreement (FR-23, FR-24) -------------------------------------------------------
+
+#: Decision types and their measurement level for Krippendorff's alpha.
+DECISION_LEVELS = {
+    "requirement_present": "nominal",
+    "requirement_present_strict": "nominal",
+    "aspect_matched": "nominal",
+    "content_level": "ordinal",
+    "style_level": "ordinal",
+}
+LEVEL_ORDER = ("LOW", "MEDIUM", "HIGH")
+
+
+@dataclass
+class MatrixValue:
+    """Headline = mean over the judges of other families; self = the generator's own family (FR-23)."""
+
+    headline: float | None
+    self_judged: float | None
+    homologous_bias: float | None
+    per_judge: dict[str, float | None]
+
+
+def matrix_value(per_judge: dict[str, float | None], generator_family: str | None) -> MatrixValue:
+    others = [v for j, v in per_judge.items() if judge_family(j) != generator_family and v is not None]
+    own = [v for j, v in per_judge.items() if judge_family(j) == generator_family and v is not None]
+    headline = sum(others) / len(others) if others else None
+    self_value = own[0] if own else None
+    bias = self_value - headline if self_value is not None and headline is not None else None
+    return MatrixValue(headline, self_value, bias, per_judge)
+
+
+def agreement(records: Sequence[Any]) -> dict[str, dict[str, Any]]:
+    """Krippendorff's alpha per decision type over the judges, plus ``uncertain`` counts (FR-24).
+
+    ``records`` are :class:`ScoreRecord`s of one experiment; the cross-judge records (``majority``) and
+    records without a judge are ignored.
+    """
+    from mal_copilot.evaluation.metrics import krippendorff_alpha, majority
+
+    table: dict[str, dict[tuple[str, str, str], dict[str, Any]]] = {}
+    judges: set[str] = set()
+    for r in records:
+        if r.judge in (None, "majority") or r.error:
+            continue
+        judges.add(r.judge)
+        for d in r.decisions:
+            if d.type in DECISION_LEVELS:
+                table.setdefault(d.type, {}).setdefault((r.unit_id, r.artefact, d.key), {})[r.judge] = d.value
+    ordered = sorted(judges)
+    result: dict[str, dict[str, Any]] = {}
+    for kind, units in sorted(table.items()):
+        rows = [[unit.get(j) for j in ordered] for unit in units.values()]
+        level = DECISION_LEVELS[kind]
+        alpha = krippendorff_alpha(rows, level, LEVEL_ORDER if level == "ordinal" else ())
+        uncertain = [key for key, unit in units.items() if majority([unit.get(j) for j in ordered]) is None]
+        result[kind] = {
+            "level": level,
+            "alpha": alpha,
+            "decisions": len(rows),
+            "uncertain": len(uncertain),
+            "uncertain_keys": [list(k) for k in sorted(uncertain)[:200]],
+            "judges": ordered,
+        }
+    return result

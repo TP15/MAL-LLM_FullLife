@@ -58,6 +58,7 @@ def test_q1_fake_two_conditions_two_repetitions(engine, repo, q1):
     records = current_records(engine, "q1-test")
     by_scorer = {(r.scorer, r.judge) for r in records}
     assert ("compiler", None) in by_scorer and ("cost", None) in by_scorer
+    assert {j for s, j in by_scorer if s == "requirements"} == {*JUDGES, "majority"}
     assert not [r for r in records if r.error]
 
 
@@ -85,6 +86,7 @@ def test_dry_run_and_budget(engine):
     dry = engine.dry_run("q1-budget")
     assert dry["units"] == 4 and dry["units_to_run"] == 4
     assert dry["per_provider"]["fake"]["runs"] == 4
+    assert dry["per_provider"]["judge:fake-a"]["llm_calls"] == 4  # one requirements call per language
     doc = engine.run("q1-budget", budget=Budget(tokens=1), score=False)
     statuses = [u.status for u in doc.units]
     assert statuses[0] == "done" and set(statuses[1:]) == {"not_run_budget"}

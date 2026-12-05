@@ -226,8 +226,10 @@ frontend/src/routes/eval/…
   *Status:* done. Prompt and schema verbatim from the ER 2025 notebook; notebook transpiler with the backend's
   association line reproduces the stored ER 2025 output byte for byte. That output fails the mal-toolbox check
   (inverted association roles). Real-provider check of the non-ASCII schema keys is part of M10.
-- [ ] **M5 Scorers: compiler, cost, requirements, ExPerT, judge matrix, agreement.** *Check:* unit tests of
+- [x] **M5 Scorers: compiler, cost, requirements, ExPerT, judge matrix, agreement.** *Check:* unit tests of
   NFR-7; strict vs. lenient on REQ-15.
+  *Status:* done (`evaluation/scorers/`, judge matrix and agreement in `judges.py`; `test_eval_scorers.py`).
+  ExPerT 3c/3d per matched pair by default, `combined` as in ER 2025 selectable (D-043).
 - [ ] **M6 Lifecycle cases L1–L3, probes, reference scorer.** *Stop and ask* before freezing probes.
 - [ ] **M7 Aggregation and tables A–C, exports.** *Check:* golden CSV / tex from a fake experiment.
 - [ ] **M8 UI Evaluation section** (FR-32–FR-35). *Check:* click-through with the fake provider.

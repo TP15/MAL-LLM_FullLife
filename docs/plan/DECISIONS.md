@@ -348,6 +348,26 @@ with their own `user info` (no LLM call); the base's steps are not re-described.
 and the base as a one-line-per-asset summary (coreLang: ~12k instead of ~114k characters).
 Evaluation: runs with a base language are a separate condition (different prompt and artifact size).
 
+### D-043 LLM judges for the evaluation — ACCEPTED (WP7)
+Judged scores (requirements of case R, ExPerT of the MITRE techniques) come from three LLM judges, one per
+provider family (Gemini, Claude, OpenAI), never from humans. Each judged scorer runs with every judge; records are
+stored per (generator, judge). The headline value is the mean of the judges of the *other* families; the
+self-judged value is stored separately and the difference is reported as homologous bias (named as a threat in
+ER 2025). Agreement: Krippendorff's alpha per decision type (nominal for present / matched, ordinal for the
+LOW/MEDIUM/HIGH levels); decisions without a strict majority are `uncertain` and counted. Judges run at
+temperature 0 (`MALC_EVAL_JUDGE_TEMPERATURE`, `None` for models that reject a temperature); every raw answer is a
+content-addressed blob indexed by sha256(model, temperature, system, prompt, schema), so scores can be recomputed
+offline without calls (NFR-2). Judge claims are checked: a requirement verdict needs an evidence quote that occurs
+in the language (otherwise the answer is invalid and counted); ExPerT counts and metrics are computed by code from
+the pair IDs (`matched` = valid pairs, `reference_only` / `generated_only` = aspects in no valid pair; the judge's
+own unmatched lists are kept as `*_reported`). The ExPerT prompts 3a–3d are used verbatim; only a structured-output
+schema is added (the 3a aspect list is wrapped as `{"aspects": [...]}` because providers need an object at the
+root) plus a one-line system prompt. 3c/3d run per matched pair (FR-22) or once over all matched evidence
+(`MALC_EVAL_EXPERT_ALIGNMENT=combined`, as the ER 2025 results were produced; 2 instead of 2 × pairs calls).
+Requirements: `lenient` = the judge's verdict; `strict` additionally needs a `strict_names` entry of the catalogue
+as identifier or in the quote (REQ-15: `AuthData`). Offline judges `fake-a/b/c` (three slightly different string
+rules) exist for tests and the offline demo only; their scores mean nothing.
+
 ### D-044 Historical MAL-LLM baseline as prompt only — ACCEPTED (WP7)
 The baseline for new runs is the MAL-LLM process of ER 2025 reduced to what it was: one LLM call with the legacy
 system prompt and Pydantic schema (verbatim from the ER 2025 notebook, identical to
