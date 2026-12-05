@@ -1,0 +1,6 @@
+{
+ "intent_summary": "The instance model represents the developer with laptop and personal access token, the source code platform with a protected main branch and unprotected feature branches, the shared build script, the CI runner with its service account and the signing key, the update server and the customer agents. The identity provider, ticketing service, CDN and badge system could not be represented.",
+ "key_decision_ids": [],
+ "open_question_ids": [],
+ "glossary_elements": []
+}

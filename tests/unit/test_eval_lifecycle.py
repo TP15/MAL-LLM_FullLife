@@ -1,4 +1,4 @@
-"""WP7 M6: lifecycle cases, probes and lifecycle scorers (offline, case L1 with the fake provider)."""
+"""WP7 M6: lifecycle cases, probes and lifecycle scorers (offline with the fake provider)."""
 
 from __future__ import annotations
 
@@ -23,8 +23,8 @@ def engine(settings, repo, blobs) -> ExperimentEngine:
     return ExperimentEngine(settings, repo, blobs, EvalStore(MemoryKV()))
 
 
-def _run(engine: ExperimentEngine, template: str) -> dict[tuple[str, str], dict]:
-    engine.create(template, {"cases": ["L1"], "repetitions": 1}, template)
+def _run(engine: ExperimentEngine, template: str, case: str = "L1") -> dict[tuple[str, str], dict]:
+    engine.create(template, {"cases": [case], "repetitions": 1}, template)
     doc = engine.run(template)
     assert doc.status == "finished" and not doc.failures
     records = current_records(engine, template)
@@ -40,7 +40,7 @@ def test_lifecycle_cases_and_probe_files(case_id):
     assert 6 <= len(probes) <= 10 and len({p.id for p in probes}) == len(probes)
     known = predicates(EVAL)
     assert all(p.predicate in known for p in probes)
-    assert not case.spec.probes_frozen  # frozen only after the owner's review (M6 stop-and-ask)
+    assert case.spec.probes_frozen  # frozen after the owner's review (M6)
     comps = json.loads(case.reference_text("components"))["components"]
     assert sum(1 for c in comps if c.get("seeded_gap")) >= 1
 
@@ -104,3 +104,26 @@ def test_lifecycle_references_valid_and_reproducible(case_id):
     spec.loader.exec_module(module)
     assert module.build(case_id, check_only=True) == []
     assert CASES.get(case_id).has_reference("reference_metrics")
+
+
+@pytest.mark.parametrize("case_id", ["L2", "L3"])
+def test_l2_l3_run_offline_with_perturbation(engine, case_id):
+    """Fixtures of L2/L3 (build_lifecycle_fixtures.py): all stages pass, every frozen probe holds against the
+    reference answers, and after the Q7 override the report cites only active decisions."""
+    values = _run(engine, "Q7", case_id)
+    unit = f"{case_id}|default|1"
+    probes = values[(unit, "probes")]
+    assert probes["probes"] == probes["holds"] and probes["frozen"] is True
+    cites = values[(unit, "report_citations")]
+    assert cites["inactive_cited"] == 0 and cites["unknown_cited"] == 0 and cites["replacement_cited"] is True
+    assert values[(unit, "context_membership")]["holds"] is True
+
+
+@pytest.mark.parametrize("case_id", ["L2", "L3"])
+def test_l2_l3_fixtures_reproduce_the_references(engine, case_id):
+    """Q9 (reference scorer): the fake answers are the references, so they agree completely."""
+    values = _run(engine, "Q9", case_id)
+    ref = next(v for (u, scorer), v in values.items() if scorer == "reference" and u.startswith(case_id))
+    assert ref["type_agreement"] == 1.0 and ref["components_modelled"] == ref["components_reference"]
+    assert ref["seeded_gaps_flagged"] == ref["seeded_gaps"] == 4 and ref["seeded_gaps_modelled"] == 0
+    assert ref["p_success_max_abs_deviation"] == 0.0

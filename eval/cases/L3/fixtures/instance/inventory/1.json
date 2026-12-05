@@ -1,0 +1,100 @@
+{
+ "components": [
+  {
+   "component_id": "c-dev-laptop",
+   "name": "Developer laptop",
+   "description": "Developer laptop",
+   "source_quote": "Developers work on company laptops"
+  },
+  {
+   "component_id": "c-developer",
+   "name": "Developer",
+   "description": "Developer",
+   "source_quote": "Developers work on company laptops"
+  },
+  {
+   "component_id": "c-pat",
+   "name": "Personal access token",
+   "description": "Personal access token",
+   "source_quote": "using personal access tokens"
+  },
+  {
+   "component_id": "c-scm",
+   "name": "Source code platform",
+   "description": "Source code platform",
+   "source_quote": "the hosted source code platform"
+  },
+  {
+   "component_id": "c-main-branch",
+   "name": "Main branch (protected)",
+   "description": "Main branch (protected)",
+   "source_quote": "a main branch (protected, two reviewers)"
+  },
+  {
+   "component_id": "c-feature-branch",
+   "name": "Feature branches",
+   "description": "Feature branches",
+   "source_quote": "feature branches (unprotected)"
+  },
+  {
+   "component_id": "c-build-script",
+   "name": "Build script",
+   "description": "Build script",
+   "source_quote": "A self-hosted CI runner builds every branch"
+  },
+  {
+   "component_id": "c-ci-runner",
+   "name": "CI runner",
+   "description": "CI runner",
+   "source_quote": "A self-hosted CI runner builds every branch with one service account"
+  },
+  {
+   "component_id": "c-service-account",
+   "name": "CI service account",
+   "description": "CI service account",
+   "source_quote": "with one service account"
+  },
+  {
+   "component_id": "c-signing-key",
+   "name": "Package-signing key",
+   "description": "Package-signing key",
+   "source_quote": "the runner holds the package-signing key as an environment variable"
+  },
+  {
+   "component_id": "c-update-server",
+   "name": "Public update server",
+   "description": "Public update server",
+   "source_quote": "the public update server"
+  },
+  {
+   "component_id": "c-customer-agent",
+   "name": "Customer agents",
+   "description": "Customer agents",
+   "source_quote": "customer agents fetch and install updates automatically"
+  },
+  {
+   "component_id": "c-idp",
+   "name": "External identity provider",
+   "description": "External identity provider",
+   "source_quote": "The company's single sign-on is provided by an external identity provider"
+  },
+  {
+   "component_id": "c-ticketing",
+   "name": "Hosted ticketing service",
+   "description": "Hosted ticketing service",
+   "source_quote": "Customer support uses a hosted ticketing service"
+  },
+  {
+   "component_id": "c-cdn",
+   "name": "Content delivery network",
+   "description": "Content delivery network",
+   "source_quote": "the update server sits behind a commercial content delivery network"
+  },
+  {
+   "component_id": "c-badge",
+   "name": "Badge access system",
+   "description": "Badge access system",
+   "source_quote": "The office building's badge access system is managed by the landlord"
+  }
+ ]
+}

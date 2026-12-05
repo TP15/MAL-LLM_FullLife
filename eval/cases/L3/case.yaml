@@ -4,9 +4,9 @@ kind: lifecycle
 description: >
   Lifecycle case (fictitious): incident report (stage 1), system description (stage 2) and analyst
   question with two defense variants (stage 3). Four external services are seeded unrepresentable (gap
-  report, never assets). References are DRAFTS written by Claude and await the owner's review (D-047);
+  report, never assets). References were written by Claude and reviewed by the owner (D-047);
   instance model and metrics are built and checked by eval/tools/build_lifecycle_references.py.
-  No fake-provider fixtures yet.
+  Fake-provider fixtures: eval/tools/build_lifecycle_fixtures.py.
 inputs:
   cti: inputs/cti.md
   system: inputs/system.md
@@ -19,5 +19,5 @@ references:
   components: references/components.json
 analysis_variants: [hsm_signing_key, branch_protection_all]
 probes: probes.yaml
-probes_frozen: false
+probes_frozen: true
 scorers: [validity, reference, probes, cost, context_membership, report_citations, context_size]

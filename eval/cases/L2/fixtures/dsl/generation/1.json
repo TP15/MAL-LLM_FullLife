@@ -1,0 +1,360 @@
+{
+ "language_id": "org.mal-lang.hospitallang",
+ "version": "1.0.0",
+ "categories": [
+  {
+   "name": "Network",
+   "description": "Network",
+   "assets": [
+    {
+     "name": "Network",
+     "description": "A network segment through which machines can be reached.",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "access",
+       "step_type": "or",
+       "description": "The attacker can send traffic inside the network.",
+       "ttc": null,
+       "reaches": [
+        "machines.connect",
+        "routedTo.receiveRoutedTraffic"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "receiveRoutedTraffic",
+       "step_type": "and",
+       "description": "Traffic from a routed network enters this network.",
+       "ttc": null,
+       "reaches": [
+        "access"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "segmented",
+       "step_type": "defense",
+       "description": "Traffic from routed networks is filtered (network segmentation).",
+       "ttc": {
+        "distribution": "Disabled",
+        "parameters": []
+       },
+       "reaches": [
+        "receiveRoutedTraffic"
+       ],
+       "append_reaches": false
+      }
+     ]
+    },
+    {
+     "name": "VpnGateway",
+     "description": "Remote-access gateway that places authenticated users into an address pool.",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "authenticate",
+       "step_type": "or",
+       "description": "Valid VPN credentials are presented to the gateway.",
+       "ttc": null,
+       "reaches": [
+        "login"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "login",
+       "step_type": "and",
+       "description": "The attacker establishes a VPN session.",
+       "ttc": {
+        "distribution": "EasyAndCertain",
+        "parameters": []
+       },
+       "reaches": [
+        "assignedNetwork.access"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "mfa",
+       "step_type": "defense",
+       "description": "Multi-factor authentication is required for VPN logins.",
+       "ttc": {
+        "distribution": "Disabled",
+        "parameters": []
+       },
+       "reaches": [
+        "login"
+       ],
+       "append_reaches": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Hosts",
+   "description": "Hosts",
+   "assets": [
+    {
+     "name": "Machine",
+     "description": "Any computer that runs software and stores data.",
+     "is_abstract": true,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "connect",
+       "step_type": "or",
+       "description": "Network connection to the machine's services.",
+       "ttc": null,
+       "reaches": [
+        "login",
+        "exploitVulnerability"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "authenticate",
+       "step_type": "or",
+       "description": "Valid credentials for the machine are available to the attacker.",
+       "ttc": null,
+       "reaches": [
+        "login"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "login",
+       "step_type": "and",
+       "description": "Log in over the network; needs a connection and valid credentials.",
+       "ttc": null,
+       "reaches": [
+        "compromise"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "exploitVulnerability",
+       "step_type": "and",
+       "description": "Exploit an unpatched remote vulnerability, e.g. in SMB.",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.2
+        ]
+       },
+       "reaches": [
+        "compromise"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "patched",
+       "step_type": "defense",
+       "description": "Security updates are applied promptly.",
+       "ttc": {
+        "distribution": "Disabled",
+        "parameters": []
+       },
+       "reaches": [
+        "exploitVulnerability"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "compromise",
+       "step_type": "or",
+       "description": "Full control over the machine.",
+       "ttc": null,
+       "reaches": [
+        "storedData.read"
+       ],
+       "append_reaches": false
+      }
+     ]
+    },
+    {
+     "name": "Server",
+     "description": "A server hosting shares or a business application.",
+     "is_abstract": false,
+     "extends": "Machine",
+     "attack_steps": []
+    },
+    {
+     "name": "DomainController",
+     "description": "A server running the directory service.",
+     "is_abstract": false,
+     "extends": "Machine",
+     "attack_steps": []
+    },
+    {
+     "name": "Workstation",
+     "description": "A domain-joined client computer.",
+     "is_abstract": false,
+     "extends": "Machine",
+     "attack_steps": []
+    }
+   ]
+  },
+  {
+   "name": "Identity",
+   "description": "Identity",
+   "assets": [
+    {
+     "name": "Credentials",
+     "description": "A username/password pair of an account.",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "steal",
+       "step_type": "or",
+       "description": "The attacker obtains the credentials.",
+       "ttc": null,
+       "reaches": [
+        "use"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "use",
+       "step_type": "or",
+       "description": "The attacker presents the credentials.",
+       "ttc": null,
+       "reaches": [
+        "machines.authenticate",
+        "gateways.authenticate"
+       ],
+       "append_reaches": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "DataResources",
+   "description": "DataResources",
+   "assets": [
+    {
+     "name": "Data",
+     "description": "Files or database content stored on a machine.",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "read",
+       "step_type": "and",
+       "description": "The attacker can read the data.",
+       "ttc": null,
+       "reaches": [
+        "exfiltrate",
+        "containedCredentials.steal"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "exfiltrate",
+       "step_type": "or",
+       "description": "The data is copied to attacker infrastructure.",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.5
+        ]
+       },
+       "reaches": [],
+       "append_reaches": false
+      },
+      {
+       "name": "encrypted",
+       "step_type": "defense",
+       "description": "Data at rest is encrypted with keys outside the host.",
+       "ttc": {
+        "distribution": "Disabled",
+        "parameters": []
+       },
+       "reaches": [
+        "read"
+       ],
+       "append_reaches": false
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "associations": [
+  {
+   "name": "Routing",
+   "description": "Routing",
+   "left_asset": "Network",
+   "left_field": "routedFrom",
+   "left_multiplicity": "*",
+   "right_asset": "Network",
+   "right_field": "routedTo",
+   "right_multiplicity": "*"
+  },
+  {
+   "name": "NetworkAccess",
+   "description": "NetworkAccess",
+   "left_asset": "Network",
+   "left_field": "networks",
+   "left_multiplicity": "*",
+   "right_asset": "Machine",
+   "right_field": "machines",
+   "right_multiplicity": "*"
+  },
+  {
+   "name": "VpnPool",
+   "description": "VpnPool",
+   "left_asset": "VpnGateway",
+   "left_field": "gateways",
+   "left_multiplicity": "*",
+   "right_asset": "Network",
+   "right_field": "assignedNetwork",
+   "right_multiplicity": "1"
+  },
+  {
+   "name": "VpnAccount",
+   "description": "VpnAccount",
+   "left_asset": "VpnGateway",
+   "left_field": "gateways",
+   "left_multiplicity": "*",
+   "right_asset": "Credentials",
+   "right_field": "vpnCredentials",
+   "right_multiplicity": "*"
+  },
+  {
+   "name": "CredentialAccess",
+   "description": "CredentialAccess",
+   "left_asset": "Machine",
+   "left_field": "machines",
+   "left_multiplicity": "*",
+   "right_asset": "Credentials",
+   "right_field": "credentials",
+   "right_multiplicity": "*"
+  },
+  {
+   "name": "DataStorage",
+   "description": "DataStorage",
+   "left_asset": "Machine",
+   "left_field": "host",
+   "left_multiplicity": "1",
+   "right_asset": "Data",
+   "right_field": "storedData",
+   "right_multiplicity": "*"
+  },
+  {
+   "name": "EmbeddedCredentials",
+   "description": "EmbeddedCredentials",
+   "left_asset": "Data",
+   "left_field": "containingData",
+   "left_multiplicity": "*",
+   "right_asset": "Credentials",
+   "right_field": "containedCredentials",
+   "right_multiplicity": "*"
+  }
+ ]
+}

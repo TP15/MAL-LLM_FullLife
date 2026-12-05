@@ -7,5 +7,4 @@
 | L1 | no_decisions | 1.00 | 1.00 | – | 10747 | 2 |
 
 _Experiment Q6; manifest <hash>; commit 0000000000000000000000000000000000000000._  
-_Probes held: share of applicable probes that hold; stages passed: share of units whose three stages and report passed their validators; median [range] over repetitions._  
-_Probes are drafts (not frozen); values are preliminary._
+_Probes held: share of applicable probes that hold; stages passed: share of units whose three stages and report passed their validators; median [range] over repetitions._

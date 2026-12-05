@@ -1,4 +1,5 @@
-# Probes of L3 (FR-20). DRAFT - not frozen; names are alternatives until the pilot fixes them.
+# Probes of L3 (FR-20). Frozen after the owner's review (December 2026); names are alternatives because the
+# stage-1 language is generated.
 probes:
   - id: L3-P1
     description: The signing key in environment variables is readable by any build on the runner; the HSM

@@ -4,10 +4,10 @@ kind: lifecycle
 description: >
   Lifecycle case (fictitious): incident report (stage 1), system description (stage 2) and analyst
   question with two defense variants (stage 3). Four vendor-operated or external components are seeded
-  unrepresentable (gap report, never assets). References are DRAFTS written by Claude and await the
-  owner's review (D-047); instance model and metrics are built and checked by
+  unrepresentable (gap report, never assets). References were written by Claude and reviewed by the
+  owner (D-047); instance model and metrics are built and checked by
   eval/tools/build_lifecycle_references.py. Assumption: only the file server is unpatched (the system
-  description names only its quarterly updates). No fake-provider fixtures yet.
+  description names only its quarterly updates). Fake-provider fixtures: eval/tools/build_lifecycle_fixtures.py.
 inputs:
   cti: inputs/cti.md
   system: inputs/system.md
@@ -20,5 +20,5 @@ references:
   components: references/components.json
 analysis_variants: [mfa_vpn, segmented_server_net]
 probes: probes.yaml
-probes_frozen: false
+probes_frozen: true
 scorers: [validity, reference, probes, cost, context_membership, report_citations, context_size]

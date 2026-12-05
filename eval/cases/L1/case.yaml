@@ -18,5 +18,5 @@ references:
   components: references/components.json
 analysis_variants: [mfa_everywhere, patched_db_server]
 probes: probes.yaml
-probes_frozen: false
+probes_frozen: true
 scorers: [validity, reference, probes, cost, context_membership, report_citations, context_size]

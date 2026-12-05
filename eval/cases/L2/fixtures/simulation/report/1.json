@@ -1,0 +1,57 @@
+{
+ "title": "Attack simulation: from bought VPN credentials to patient-record exfiltration",
+ "sections": [
+  {
+   "title": "Summary",
+   "paragraphs": [
+    {
+     "text": "In the baseline the attacker exfiltrates patient records within the time horizon with a probability of {{metric:baseline.inst:patient-db.exfiltrate.p_success}}; the mean time to compromise is {{metric:baseline.inst:patient-db.exfiltrate.ttc_mean}} (median {{metric:baseline.inst:patient-db.exfiltrate.ttc_median}}).",
+     "about_target": "inst:patient-db.exfiltrate",
+     "cited_decisions": []
+    }
+   ]
+  },
+  {
+   "title": "Findings",
+   "paragraphs": [
+    {
+     "text": "Every successful iteration follows the path of the incident: VPN login with the contractor's password, unfiltered routing into the server network, exploitation of the file server, the domain administrator password read from the deployment script, login to the HIS server and exfiltration of the patient database.",
+     "about_target": "inst:patient-db.exfiltrate",
+     "cited_decisions": [
+      "D-001",
+      "D-003",
+      "D-005"
+     ]
+    },
+    {
+     "text": "The file server is the only unpatched host on the path; its quarterly patching is what makes the first lateral step possible.",
+     "about_target": "inst:patient-db.exfiltrate",
+     "cited_decisions": [
+      "D-007"
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Defense variants",
+   "paragraphs": [
+    {
+     "text": "With multi-factor authentication on the VPN gateway the probability drops to {{metric:mfa_vpn.inst:patient-db.exfiltrate.p_success}}, because the bought password alone no longer opens a VPN session.",
+     "about_target": "inst:patient-db.exfiltrate",
+     "cited_decisions": [
+      "D-001",
+      "D-011"
+     ]
+    },
+    {
+     "text": "With segmentation between the VPN pool and the server network the probability drops to {{metric:segmented_server_net.inst:patient-db.exfiltrate.p_success}}; the route that the attacker used is filtered.",
+     "about_target": "inst:patient-db.exfiltrate",
+     "cited_decisions": [
+      "D-005",
+      "D-012"
+     ]
+    }
+   ]
+  }
+ ]
+}
