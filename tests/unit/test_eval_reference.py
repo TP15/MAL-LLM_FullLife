@@ -12,6 +12,8 @@ from mal_copilot.evaluation.metrics import prf
 
 REG = CaseRegistry()
 REF = REG.er2025()
+#: Published table-2 values that differ by 0.01 from the stored counts (reported to the owner).
+KNOWN_DEVIATIONS = {"T3", "T4", "T5"}
 
 
 def test_t1_metrics_match_er2025_table2() -> None:
@@ -29,11 +31,14 @@ def test_stored_counts_reproduce_table2(row: dict) -> None:
         row["generated_only"],
     )
     # ... and the published values (where known) to two decimals
-    if row["published"]:
-        m = prf(row["matched"], row["reference_only"], row["generated_only"])
-        assert round(m.precision, 2) == row["published"]["precision"]
-        assert round(m.recall, 2) == row["published"]["recall"]
-        assert round(m.f1, 2) == row["published"]["f1"]
+    m = prf(row["matched"], row["reference_only"], row["generated_only"])
+    recomputed = (round(m.precision, 2), round(m.recall, 2), round(m.f1, 2))
+    published = (row["published"]["precision"], row["published"]["recall"], row["published"]["f1"])
+    if row["case_id"] in KNOWN_DEVIATIONS:  # documented in er2025_reference.json (table2.note)
+        assert recomputed != published
+        assert all(abs(x - y) <= 0.0101 for x, y in zip(recomputed, published, strict=True))
+    else:
+        assert recomputed == published
     assert row["content"] in ("LOW", "MEDIUM", "HIGH") and row["style"] in ("LOW", "MEDIUM", "HIGH")
 
 
@@ -43,9 +48,11 @@ def test_requirement_scores_consistent() -> None:
     assert [c["id"] for c in catalogue if c["strict_name"]] == ["REQ-15"]
     by_id = {m["id"]: m for m in REF["table1"]["methods"]}
     assert by_id["mal_llm"]["requirements_present"] == 19 and by_id["base_llm"]["requirements_present"] == 14
+    assert REF["pseudonymisation"]["mapping_confirmed"]
     for m in by_id.values():
         assert sum(m["items"].values()) == m["requirements_present"] == 20 - m["semantic_errors"]
         assert REG.get("R").has_reference(m["id"])
+        assert m["published"]["semantic_errors"] == m["semantic_errors"]  # table 1 of ER 2025
 
 
 def test_cases_registered() -> None:
