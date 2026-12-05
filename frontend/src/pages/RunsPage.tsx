@@ -182,7 +182,7 @@ export default function RunsPage() {
         open={newRunOpen}
         onOpenChange={(v) => setParams({ ...(selected ? { project: selected } : {}), ...(v ? { new: "1" } : {}) })}
         projects={userProjects}
-        defaultProject={current?.kind === "user" ? current.project_id : selected === NONE ? "" : userProjects[0]?.project_id ?? NEW_PROJECT}
+        defaultProject={current?.kind === "user" ? current.project_id : selected === NONE ? "" : userProjects[0]?.project_id ?? ""}
       />
       <ProjectDialog
         open={projectDialog !== null}
@@ -268,13 +268,11 @@ function RunTree({ runs, projects, showProject, onMoved }: { runs: RunSummary[];
                 </span>
                 {r.forked_from && (
                   <span className="block text-xs text-muted-foreground">
-                    {depth > 0 ? "reworks" : "branch of "}
-                    {depth === 0 && (
-                      <Link to={`/runs/${r.forked_from.run_id}/dsl`} className="hover:text-primary">
-                        {r.forked_from.run_name || r.forked_from.run_id.slice(0, 8)}
-                      </Link>
-                    )}{" "}
-                    {depth > 0 ? `stage ${STAGE_NUMBER[r.forked_from.stage]} (${STAGE_LABEL[r.forked_from.stage]})` : `(stage ${r.forked_from.stage})`}
+                    branch of{" "}
+                    <Link to={`/runs/${r.forked_from.run_id}/dsl`} className="hover:text-primary">
+                      {r.forked_from.run_name || r.forked_from.run_id.slice(0, 8)}
+                    </Link>
+                    , reworks stage {STAGE_NUMBER[r.forked_from.stage]} ({STAGE_LABEL[r.forked_from.stage]})
                   </span>
                 )}
                 {r.eval_tag && (
