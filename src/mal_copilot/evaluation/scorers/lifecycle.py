@@ -201,10 +201,14 @@ class ReferenceScorer(_Lifecycle):
                 )
             if case.has_reference("reference_metrics"):
                 metrics_text = _metrics(lco, env)
-                gen_p = _p_success(json.loads(metrics_text) if metrics_text else None, inp.sim_config,
-                                   _components(inp.instance_model))  # fmt: skip
-                ref_p = _p_success(json.loads(case.reference_text("reference_metrics")), ref_config,
-                                   _components(ref_model))  # fmt: skip
+                gen_p = _p_success(
+                    json.loads(metrics_text) if metrics_text else None,
+                    inp.sim_config,
+                    _components(inp.instance_model),
+                )
+                ref_p = _p_success(
+                    json.loads(case.reference_text("reference_metrics")), ref_config, _components(ref_model)
+                )
                 common = sorted(set(gen_p) & set(ref_p))
                 values["p_success_targets_compared"] = len(common)
                 values["p_success_max_abs_deviation"] = (

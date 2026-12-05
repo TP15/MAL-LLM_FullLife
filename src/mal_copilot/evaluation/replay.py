@@ -91,8 +91,13 @@ def replay_unit(engine: ExperimentEngine, experiment_id: str, unit: Unit) -> dic
         )
         settings = settings_for_condition(engine.settings, replay_cond, None, str(fixtures))
         copilots, _ = engine.copilots(settings)
-        tag = EvalTag(experiment_id=experiment_id, case_id=case.id, condition_id=unit.condition_id,
-                      repetition=unit.repetition, unit_id=unit.unit_id)  # fmt: skip
+        tag = EvalTag(
+            experiment_id=experiment_id,
+            case_id=case.id,
+            condition_id=unit.condition_id,
+            repetition=unit.repetition,
+            unit_id=unit.unit_id,
+        )
         if spec.generation == "stage1":
             run_id, outcome = engine._stage1(copilots, case, replay_cond, tag)
         else:

@@ -235,7 +235,9 @@ frontend/src/routes/eval/…
   provider); lifecycle scorers and probe predicates (`eval/probes/predicates.py`) are done. L2 and L3 have inputs,
   component lists with four seeded unrepresentable components each and draft probes; their reference artefacts
   and fixtures are missing. Probes of L1–L3 are drafts and wait for the owner's review before freezing.
-- [ ] **M7 Aggregation and tables A–C, exports.** *Check:* golden CSV / tex from a fake experiment.
+- [x] **M7 Aggregation and tables A–C, exports.** *Check:* golden CSV / tex from a fake experiment.
+  *Status:* done (`aggregate.py`, `tables.py`, `export.py`; golden files in `tests/unit/golden/eval/`, regenerate
+  with `MALC_UPDATE_GOLDEN=1`). Q2b also runs the compiler scorer, so table A shows the re-scored ER 2025 outputs.
 - [ ] **M8 UI Evaluation section** (FR-32–FR-35). *Check:* click-through with the fake provider.
 - [ ] **M9 API and CLI** (FR-36, FR-37). *Check:* API tests; `eval run Q1 --pilot` with fake provider.
 - [ ] **M10 Pilot with real providers** (integration): one technique, one repetition, three generators, three

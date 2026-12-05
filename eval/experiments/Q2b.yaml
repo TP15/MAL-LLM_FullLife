@@ -11,5 +11,5 @@ artefacts:
   T4: [mal_llm_er2025]
   T5: [mal_llm_er2025]
 repetitions: 1
-scorers: [requirements, expert]
+scorers: [compiler, requirements, expert]
 judges: [gemini, anthropic, openai]
