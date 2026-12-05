@@ -222,12 +222,25 @@ export interface LCO {
   token_ledger: TokenLedgerEntry[];
   image_descriptions?: ImageDescription[];
   forked_from?: ForkOrigin | null;
+  /** D-045: context mode (evaluation runs only differ from "full"). */
+  context_mode?: string;
+  /** WP7: set on runs created by the evaluation (shown read-only). */
+  eval_tag?: EvalTag | null;
+}
+
+export interface EvalTag {
+  experiment_id: string;
+  case_id: string;
+  condition_id: string;
+  repetition: number;
+  unit_id: string;
 }
 
 export interface RunSummary {
   run_id: string;
   name: string | null;
   forked_from?: ForkOrigin | null;
+  eval_tag?: EvalTag | null;
   created_at: string;
   stage_status: Record<StageId, StageStatus>;
   intent_preview: string;
@@ -435,4 +448,90 @@ export interface GoBackResult {
   branched: boolean;
   event: GateEvent;
   change_request_artifact_id: string | null;
+}
+
+// ---- evaluation (WP7) ------------------------------------------------------------------------------
+
+export interface EvalCase {
+  id: string;
+  title: string;
+  kind: "stage1_requirements" | "stage1_reference" | "lifecycle";
+  description: string;
+  scorers: string[];
+  inputs: string[];
+  references: string[];
+  probes_frozen: boolean | null;
+  used_by: string[];
+  files?: { name: string; role: "input" | "reference"; path: string; size_bytes: number | null; dir: boolean }[];
+}
+
+export interface EvalTemplate {
+  id: string;
+  title: string;
+  question: string;
+  generation: string;
+  cases: string[];
+  repetitions: number;
+  scorers: string[];
+  judges: string[];
+  factors: Record<string, string[]>;
+}
+
+export interface EvalUnit {
+  unit_id: string;
+  case_id: string;
+  condition_id: string;
+  repetition: number;
+  status: string;
+  run_id: string | null;
+  outcome: string | null;
+  tokens: number;
+  cost: number | null;
+  pilot: boolean;
+}
+
+export interface EvalExperiment {
+  id: string;
+  title: string;
+  question: string;
+  generation: string;
+  status: "created" | "running" | "paused" | "cancelled" | "finished";
+  message: string;
+  units: Record<string, number>;
+  pilot_units: Record<string, number>;
+  tokens_used: number;
+  judge_tokens_used: number;
+  cost_used: number | null;
+  budget: { tokens: number | null; currency: number | null };
+  conditions: { id: string; provider: string; pipeline: string; context_mode: string }[];
+  cases: string[];
+  judges: string[];
+  scorers: string[];
+  failures?: { unit_id: string; reason: string }[];
+  unit_list?: EvalUnit[];
+  manifest?: { hash: string; commit: string | null; generator_models: Record<string, Record<string, string>>; judge_models: Record<string, string> };
+}
+
+export interface EvalDryRun {
+  units: number;
+  units_to_run: number;
+  estimate_source: string;
+  per_provider: Record<string, { runs: number; llm_calls: number; input_tokens: number; output_tokens: number; cost: number | null }>;
+  total_tokens: number;
+  total_cost: number | null;
+  prices_configured: string[];
+}
+
+export interface EvalTable {
+  id: string;
+  title: string;
+  columns: string[];
+  rows: string[][];
+  footer: string[];
+}
+
+export interface EvalJudges {
+  agreement: Record<string, { level: string; alpha: number | null; decisions: number; uncertain: number; judges: string[] }>;
+  uncertain: { unit_id: string; artefact: string; type: string; key: string; answers: Record<string, unknown> }[];
+  matrix: { unit_id: string; scorer: string; judge: string; judge_family: string | null; generator_family: string | null; self: boolean; f1: number | null; semantic_errors_lenient: number | null }[];
 }

@@ -10,6 +10,10 @@ is organised in tiers:
   the glossary.
 * **Task** (tier 9) - the concrete instruction of the current call.
 
+The run's context mode (D-045, evaluation only) selects sections: ``full`` (all of the above),
+``artifact_only`` (Tier 0 + task) and ``no_decisions`` (Tier 0, intent, digests, open and answered
+questions, glossary + task - only the design decisions are left out). Normal runs are ``full``.
+
 Sections appear in a fixed, stable-first order so that prompt prefixes are cache friendly. The
 output is deterministic (all lists sorted, no timestamps), and invalidated decisions never appear.
 """
@@ -22,7 +26,7 @@ from pydantic import BaseModel
 
 from mal_copilot.lco.adapters import PRIMARY_KIND, get_adapter
 from mal_copilot.lco.ids import matches_any
-from mal_copilot.lco.models import DesignDecision, LifecycleContext, OpenQuestion, StageId
+from mal_copilot.lco.models import ContextMode, DesignDecision, LifecycleContext, OpenQuestion, StageId
 from mal_copilot.storage.base import BlobStore
 
 
@@ -70,10 +74,19 @@ def assemble(
     focus_elements: set[str] | None = None,
     include_current_stage_decisions: bool = True,
     tokens_per_char: float = 0.25,
+    context_mode: ContextMode | None = None,
 ) -> AssembledContext:
     sections: list[ContextSection] = []
+    mode = context_mode or lco.context_mode
+    excluded: set[str] = set()
+    if mode == "artifact_only":
+        excluded = {"user_intent", "digest", "decisions", "open_questions", "answered_questions", "glossary"}
+    elif mode == "no_decisions":
+        excluded = {"decisions"}
 
     def add(name: str, tier: Literal[0, 1, 9], content: str) -> None:
+        if name.split(":")[0] in excluded:
+            return
         if content.strip():
             sections.append(
                 ContextSection(

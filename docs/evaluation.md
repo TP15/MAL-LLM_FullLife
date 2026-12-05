@@ -13,20 +13,36 @@ the bridge between the code and the evaluation section of the paper.
 | Token ledger | LCO `token_ledger`, `mal-copilot ledger <run> --csv` | cost and latency per stage, purpose and attempt |
 | Complete run export | `mal-copilot runs export <run> --out run.json` | archival, re-analysis, replay |
 
-## 2. Stage-1 regression against MAL-LLM and provider comparison
+## 2. Evaluation module (WP7)
 
-Script: [eval/run_stage1_eval.py](../eval/run_stage1_eval.py), inputs in `eval/regression/`
-(see its README). Per input, provider and repetition it records first-attempt compilation, final
-compilation after repair, attempts, element counts, Jaccard similarity of the element sets with the
-original MAL-LLM output, tokens and latency.
+The quantitative evaluation of the paper runs in the evaluation module (`src/mal_copilot/evaluation/`,
+spec `docs/plan/WP7_evaluation_module.md`). It compares the historical MAL-LLM process of ER 2025 (D-044) with the
+new copilots; the reference cases are the gold standard (D-046). Cases live in `eval/cases/` (R: incident report
+with the 20-requirement catalogue; T1–T5: MITRE techniques with enterpriseLang references; L1–L3: lifecycle
+cases), experiments Q1–Q10 in `eval/experiments/`, the ExPerT prompts in `eval/prompts/expert/` and the probe
+predicates in `eval/probes/`.
 
 ```bash
-uv run python eval/run_stage1_eval.py --providers gemini anthropic openai --repeats 3
+uv run mal-copilot eval list                                   # templates, cases, experiments
+uv run mal-copilot eval dry-run Q1                             # runs, calls, tokens, cost per provider
+uv run mal-copilot eval run Q1 --pilot                         # one case, one repetition (real providers: cost!)
+uv run mal-copilot eval run Q1 --budget-tokens 2000000         # full batch with a cap
+uv run mal-copilot eval run Q2b                                # re-score the stored ER 2025 outputs
+uv run mal-copilot eval table Q1 --table A --format tex --rescored Q2b
+uv run mal-copilot eval export Q1                              # zip archive for the paper
+uv run mal-copilot eval run Q3 --fake                          # offline: fake generators and judges
 ```
 
-Suggested reporting: table per provider (first-attempt and final compile rate, mean attempts,
-tokens, latency) – this extends Table 1 of the ER 2025 paper with the repair loop and with
-model-family comparison.
+Units are ordinary runs tagged with `eval_tag`; gates are approved automatically (actor `eval-auto`) only after a
+passing validator result. Judged scores (requirements, ExPerT) come from three judges, one per provider family;
+the headline is the mean of the other-family judges, agreement is Krippendorff's alpha (D-043). Every model
+answer is recorded per unit (offline replay, Q10) and every judge answer is a blob (recompute with
+`eval score <exp> --offline --force`). Keys: server settings or, in the UI/API, the per-request headers
+`X-Eval-Key-Gemini|Anthropic|Openai` (never stored). Prices for cost estimates: `MALC_EVAL_PRICES`
+(`{"<model>": [input, output]}` per million tokens).
+
+The former script `eval/run_stage1_eval.py` is replaced by `mal-copilot eval run Q3` (repair ablation) and Q1/Q2
+(provider comparison).
 
 ## 3. Ablations
 
@@ -35,7 +51,7 @@ model-family comparison.
 | Repair strategy | `MALC_RETRY_STRATEGY=patch|full` | do JSON-Patch repairs save tokens without reducing success? (D-008) |
 | Repair budget | `MALC_MAX_RETRIES=0..n` | value of validator feedback |
 | Provider / model | `MALC_LLM_PROVIDER`, `MALC_MODEL_MAIN` | model-family effect |
-| Context | `assemble(..., focus_elements=…, include_current_stage_decisions=False)` | E2: effect of Tier 1 context on downstream quality |
+| Context | `MALC_CONTEXT_MODE=full|artifact_only|no_decisions` (D-045, evaluation runs only; Q6, Q9) | effect of the LCO context on downstream quality |
 | Retrieval | `MALC_RAG_INDEX_PATH` set / unset | RAG contribution |
 
 ## 4. End-to-end case studies

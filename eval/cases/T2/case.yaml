@@ -1,0 +1,17 @@
+id: T2
+title: "Exploit Public-Facing Application (T1190; T0819 in ER 2025)"
+kind: stage1_reference
+description: >
+  MITRE ATT&CK technique page as input; the enterpriseLang model of the technique is the reference
+  language for the ExPerT scorer. ER 2025 used the ID T0819; the actual ATT&CK ID is T1190.
+technique:
+  er_id: T0819
+  attack_id: T1190
+  name: "Exploit Public-Facing Application"
+inputs:
+  prompt: inputs/mitre_page.txt
+references:
+  reference_language: references/enterpriselang.mal
+  mal_llm_er2025: references/mal_llm_er2025.mal
+  expert_er2025: references/expert_er2025
+scorers: [compiler, expert, jaccard, cost]

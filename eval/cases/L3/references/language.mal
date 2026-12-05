@@ -1,0 +1,150 @@
+#id: "org.mal-lang.cicdlang"
+#version: "1.0.0"
+
+category Development
+  user info: "Developers, their laptops and access tokens."
+{
+  asset Developer
+    user info: "A developer of the vendor."
+  {
+    | targeted
+      user info: "The developer is lured into installing a malicious IDE extension."
+      -> laptops.installExtension
+  }
+
+  asset Workstation
+    user info: "A developer laptop."
+  {
+    | installExtension [Exponential(1.0)]
+      user info: "A malicious IDE extension runs with the developer's rights."
+      -> compromise
+    | compromise
+      user info: "The attacker controls the developer session on the laptop."
+      -> storedTokens.steal
+  }
+
+  asset AccessToken
+    user info: "A personal access token for the source code platform."
+  {
+    | steal
+      user info: "The attacker obtains the token."
+      -> use
+    | use [EasyAndCertain]
+      user info: "The attacker authenticates to the platform with the token."
+      -> platforms.authenticate
+  }
+}
+
+category SourceAndBuild
+  user info: "Source code platform, branches, build scripts and CI runner."
+{
+  asset SourceCodePlatform
+    user info: "Hosted platform with the vendor's repositories."
+  {
+    | authenticate
+      user info: "The attacker acts as an authenticated developer."
+      -> branches.push
+  }
+
+  asset Branch
+    user info: "A branch of the agent software repository."
+  {
+    | push
+      user info: "The attacker can push commits to the branch."
+      -> pushBuildScript
+    & pushBuildScript [Exponential(1.0)]
+      user info: "A commit that modifies the build script reaches the branch."
+      -> buildScripts.modify
+    # branchProtection [Disabled]
+      user info: "Changes need review before they reach the branch."
+      -> pushBuildScript
+  }
+
+  asset BuildScript
+    user info: "The build script of a branch, executed by the CI runner."
+  {
+    | modify
+      user info: "The build script contains attacker code."
+      -> runners.executeCode
+  }
+
+  asset CiRunner
+    user info: "Self-hosted runner that executes build scripts."
+  {
+    | executeCode
+      user info: "Attacker code runs in a build job."
+      -> serviceAccount.abuse,
+         environmentSecrets.read
+  }
+
+  asset ServiceAccount
+    user info: "The account under which the runner builds and uploads releases."
+  {
+    | abuse
+      user info: "The attacker acts with the rights of the service account."
+      -> updateServers.uploadRelease
+  }
+
+  asset SigningKey
+    user info: "The private key that signs release packages."
+  {
+    & read [Exponential(2.0)]
+      user info: "The key is read from the runner environment."
+      -> updateServers.signMaliciousRelease
+    # hsm [Disabled]
+      user info: "The key is held in a hardware security module and cannot be read."
+      -> read
+  }
+}
+
+category Distribution
+  user info: "Update server and customer agents."
+{
+  asset UpdateServer
+    user info: "Public server from which customer agents fetch updates."
+  {
+    | uploadRelease
+      user info: "A release package is uploaded to the server."
+      -> publishMaliciousUpdate
+    | signMaliciousRelease [Exponential(1.0)]
+      user info: "A backdoored release is built and signed with the stolen key."
+      -> publishMaliciousUpdate
+    & publishMaliciousUpdate
+      user info: "A signed backdoored release is offered to the agents."
+      -> agents.installUpdate
+  }
+
+  asset CustomerAgent
+    user info: "Vendor software at customers that installs updates automatically."
+  {
+    | installUpdate
+      user info: "The agent installs the backdoored release after a valid signature check."
+  }
+}
+
+associations {
+  Developer [developers] * <-- Usage --> * [laptops] Workstation
+    user info: "Laptops a developer works on."
+  Developer [owners] * <-- TokenOwnership --> * [ownedTokens] AccessToken
+    user info: "Tokens issued to a developer."
+  Workstation [laptops] * <-- TokenStorage --> * [storedTokens] AccessToken
+    user info: "Tokens stored on a laptop, e.g. in the IDE."
+  AccessToken [tokens] * <-- TokenAccess --> * [platforms] SourceCodePlatform
+    user info: "Platforms that accept a token."
+  SourceCodePlatform [platform] 1 <-- Hosting --> * [branches] Branch
+    user info: "Branches hosted on the platform."
+  Branch [branches] * <-- BranchContent --> * [buildScripts] BuildScript
+    user info: "Build scripts on a branch."
+  BuildScript [buildScripts] * <-- Execution --> * [runners] CiRunner
+    user info: "Runners that execute a build script."
+  CiRunner [runners] * <-- RunsAs --> 1 [serviceAccount] ServiceAccount
+    user info: "The account a runner builds with."
+  CiRunner [runners] * <-- EnvironmentSecret --> * [environmentSecrets] SigningKey
+    user info: "Secrets in the runner's environment variables."
+  ServiceAccount [uploaders] * <-- UploadPermission --> * [updateServers] UpdateServer
+    user info: "Servers to which the account can upload releases."
+  SigningKey [signingKeys] * <-- ReleaseSigning --> * [updateServers] UpdateServer
+    user info: "Keys whose signatures the agents of a server accept."
+  UpdateServer [updateServers] * <-- UpdateChannel --> * [agents] CustomerAgent
+    user info: "Agents that fetch updates from a server."
+}

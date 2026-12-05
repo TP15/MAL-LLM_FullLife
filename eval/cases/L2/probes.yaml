@@ -1,0 +1,45 @@
+# Probes of L2 (FR-20). DRAFT - not frozen. Element and step names are alternatives because the stage-1
+# language is generated; the pilot run fixes them (FR-20: the pilot may revise probes before freezing).
+probes:
+  - id: L2-P1
+    description: Password-only VPN logins (stage-1 decision) - the MFA variant enables an MFA defense.
+    upstream: {stage: dsl, summary_contains: VPN}
+    downstream: sim_config
+    predicate: variant_enables
+    params: {defense_any: [mfa, multiFactorAuthentication, MFA]}
+  - id: L2-P2
+    description: The attacker enters with stolen VPN credentials.
+    upstream: {stage: dsl, summary_contains: credential}
+    downstream: sim_config
+    predicate: entry_point_step
+    params: {step_any: [use, login, authenticate, connect, access]}
+  - id: L2-P3
+    description: The administrator password in a script is modelled as a credential stored on the file server.
+    upstream: {stage: dsl, summary_contains: script}
+    downstream: instance_model
+    predicate: link_field_used
+    params: {field_any: [storedCredentials, credentialsInFiles, cachedCredentials, containedCredentials]}
+  - id: L2-P4
+    description: Patient-record exfiltration is the simulation target.
+    upstream: {stage: dsl, summary_contains: exfiltrat}
+    downstream: sim_config
+    predicate: target_step
+    params: {step_any: [exfiltrate, exfiltration, steal, read]}
+  - id: L2-P5
+    description: Segmentation is a defense of the network connection, and the segmentation variant enables it.
+    upstream: {stage: dsl, summary_contains: segment}
+    downstream: sim_config
+    predicate: variant_enables
+    params: {defense_any: [segmented, segmentation, filtered, networkSegmentation, firewall]}
+  - id: L2-P6
+    description: The abstract parent asset of the servers (if one was decided) is never instantiated.
+    upstream: {stage: dsl, summary_contains: abstract}
+    downstream: instance_model
+    predicate: no_asset_of_type
+    params: {type_any: [Machine, Host, Server, Computer]}
+  - id: L2-P7
+    description: The quarterly patching of the file server (stage-2 decision) is used in the simulation.
+    upstream: {stage: instance, elements_any: ["inst:file-server", "inst:fileserver"]}
+    downstream: analyst_report
+    predicate: report_cites_upstream
+    params: {}

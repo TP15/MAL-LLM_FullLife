@@ -1,0 +1,191 @@
+"""WP7 M5: scorers, judge matrix and agreement (NFR-7), offline."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from mal_copilot.evaluation.cases import CaseRegistry
+from mal_copilot.evaluation.experiments import ExperimentEngine
+from mal_copilot.evaluation.judges import (
+    JudgeCaller,
+    RequirementsAnswer,
+    RequirementVerdict,
+    agreement,
+    matrix_value,
+)
+from mal_copilot.evaluation.metrics import krippendorff_alpha, prf
+from mal_copilot.evaluation.models import Unit
+from mal_copilot.evaluation.scorers import SCORERS, JudgeSession, ScoreOutput, ScoringEnv, Target
+from mal_copilot.evaluation.scorers.requirements import quote_occurs, strict_ok
+from mal_copilot.evaluation.scoring import current_records
+from mal_copilot.evaluation.store import EvalStore, MemoryKV
+from mal_copilot.llm.base import LLMUsage, StructuredResult
+
+ROOT = Path(__file__).resolve().parents[2]
+CASES = CaseRegistry(ROOT / "eval" / "cases")
+JUDGES = ["fake-a", "fake-b", "fake-c"]
+
+
+@pytest.fixture
+def engine(settings, repo, blobs) -> ExperimentEngine:
+    return ExperimentEngine(settings, repo, blobs, EvalStore(MemoryKV()))
+
+
+def test_expert_formula_t1():
+    m = prf(60, 4, 43)
+    assert (round(m.precision, 2), round(m.recall, 2), round(m.f1, 2)) == (0.58, 0.94, 0.72)
+
+
+# ---- requirements: strict vs. lenient, quote check (FR-21) -----------------------------------------
+
+
+class AnswerClient:
+    provider = "stub"
+
+    def __init__(self, verdicts: list[RequirementVerdict]) -> None:
+        self.answer = RequirementsAnswer(verdicts=verdicts)
+
+    def generate_structured(self, **kwargs):
+        raw = self.answer.model_dump_json()
+        return StructuredResult(self.answer, raw, LLMUsage("stub", "stub-model", 10, 5, 0, 1))
+
+
+def _score_requirements(settings, blobs, source: str, verdicts: list[RequirementVerdict]) -> ScoreOutput:
+    case = CASES.get("R")
+    caller = JudgeCaller(
+        settings, "anthropic", EvalStore(MemoryKV()), blobs, "t", client=AnswerClient(verdicts)
+    )
+    out = ScoreOutput()
+    target = Target("t", Unit(unit_id="u", case_id="R", condition_id="c"), case, "language", source)
+    env = ScoringEnv(settings, blobs, ROOT / "eval")
+    return SCORERS["requirements"].score(target, env, JudgeSession(caller, "requirements", out))
+
+
+SOURCE = """category System {
+  asset Machine {
+    | compromise
+  }
+  asset Credentials {
+    | use
+  }
+}
+associations {
+  Machine [machines] * <-- MachineCredentialAuth --> * [credentials] Credentials
+}
+"""
+
+
+def _verdict(req: str, present: bool, quote: str = "", ident: str = "") -> RequirementVerdict:
+    return RequirementVerdict(requirement_id=req, present=present, evidence_quote=quote, identifier=ident)
+
+
+def test_req15_strict_vs_lenient(settings, blobs):
+    line = "Machine [machines] * <-- MachineCredentialAuth --> * [credentials] Credentials"
+    verdicts = [_verdict("REQ-15", True, line, "MachineCredentialAuth")]
+    out = _score_requirements(settings, blobs, SOURCE, verdicts)
+    decisions = {(d.type, d.key): d.value for d in out.decisions}
+    assert decisions[("requirement_present", "REQ-15")] is True
+    assert decisions[("requirement_present_strict", "REQ-15")] is False  # the catalogue name is AuthData
+    assert out.values["present_lenient"] == 1 and out.values["present_strict"] == 0
+    assert out.values["semantic_errors_lenient"] == 19 and out.values["semantic_errors_strict"] == 20
+    assert out.values["missing_answers"] == 19
+
+    named = SOURCE.replace("MachineCredentialAuth", "AuthData")
+    out = _score_requirements(settings, blobs, named, [_verdict("REQ-15", True, line.replace(
+        "MachineCredentialAuth", "AuthData"), "AuthData")])  # fmt: skip
+    assert out.values["present_lenient"] == 1 and out.values["present_strict"] == 1
+
+
+def test_quote_not_in_language_invalidates_the_answer(settings, blobs):
+    verdicts = [_verdict("REQ-2", True, "asset Operator {", "Operator"), _verdict("REQ-3", False)]
+    out = _score_requirements(settings, blobs, SOURCE, verdicts)
+    decisions = {(d.type, d.key): d.value for d in out.decisions}
+    assert decisions[("requirement_present", "REQ-2")] is None
+    assert decisions[("requirement_present", "REQ-3")] is False
+    assert out.values["invalid_answers"] == 1 and out.values["present_lenient"] == 0
+
+
+def test_quote_and_strict_helpers():
+    assert quote_occurs("asset   Machine {\n | compromise", SOURCE)
+    assert not quote_occurs("", SOURCE)
+    req = {"strict_name": True, "strict_names": ["AuthData"]}
+    assert strict_ok(req, "AuthData", "") and strict_ok(req, "", "A <-- AuthData --> B")
+    assert not strict_ok(req, "AuthDataLink", "A <-- AuthDataLink --> B")
+    assert strict_ok({"strict_name": False}, "x", "")
+
+
+# ---- judge matrix and agreement (FR-23, FR-24) -----------------------------------------------------
+
+
+def test_matrix_value_headline_and_bias():
+    m = matrix_value({"gemini": 0.6, "anthropic": 0.8, "openai": 0.7}, "gemini")
+    assert m.headline == pytest.approx(0.75) and m.self_judged == 0.6
+    assert m.homologous_bias == pytest.approx(-0.15)
+    m = matrix_value({"fake-a": 0.5, "fake-b": 0.7}, "fake")
+    assert m.headline == pytest.approx(0.6) and m.self_judged is None and m.homologous_bias is None
+
+
+def test_krippendorff_canonical_example():
+    # Krippendorff (2011), 4 coders x 12 units, values 1-5 (missing = None)
+    rows = [
+        [1, 1, None, 1], [2, 2, 3, 2], [3, 3, 3, 3], [3, 3, 3, 3], [2, 2, 2, 2], [1, 2, 3, 4],
+        [4, 4, 4, 4], [1, 1, 2, 1], [2, 2, 2, 2], [None, 5, 5, 5], [None, None, 1, 1], [None, None, 3, None],
+    ]  # fmt: skip
+    assert krippendorff_alpha(rows, "nominal") == pytest.approx(0.743, abs=1e-3)
+    assert krippendorff_alpha(rows, "ordinal", (1, 2, 3, 4, 5)) == pytest.approx(0.815, abs=1e-3)
+
+
+def test_q2b_rescoring_with_three_judges(engine):
+    overrides = {"cases": ["R", "T1"], "artefacts": {"R": ["mal_llm", "base_llm"], "T1": ["mal_llm_er2025"]},
+                 "judges": JUDGES}  # fmt: skip
+    engine.create("Q2b", overrides, "q2b")
+    doc = engine.run("q2b")
+    assert doc.status == "finished" and {u.status for u in doc.units} == {"done"}
+    records = current_records(engine, "q2b")
+    assert not [r for r in records if r.error]
+    expert = [r for r in records if r.scorer == "expert"]
+    assert {r.judge for r in expert} == set(JUDGES)
+    for r in expert:
+        v = r.values
+        assert v["matched"] + v["reference_only"] == v["aspects_reference"] or v["matched"] > 0
+        p = prf(int(v["matched"]), int(v["reference_only"]), int(v["generated_only"]))
+        assert v["f1"] == pytest.approx(p.f1, abs=1e-6)
+        assert v["content"] in ("LOW", "MEDIUM", "HIGH")
+    req = [r for r in records if r.scorer == "requirements"]
+    assert {(r.artefact, r.judge) for r in req} == {
+        (a, j) for a in ("mal_llm", "base_llm") for j in (*JUDGES, "majority")
+    }
+    majority = next(r for r in req if r.judge == "majority" and r.artefact == "mal_llm")
+    assert majority.values["requirements"] == 20
+    alpha = agreement(records)
+    assert set(alpha) >= {"requirement_present", "aspect_matched", "content_level", "style_level"}
+    assert alpha["requirement_present"]["decisions"] == 40
+    assert alpha["requirement_present"]["judges"] == JUDGES
+    # three slightly different offline judges: agreement is high but not trivially perfect everywhere
+    values = [a["alpha"] for a in alpha.values() if a["alpha"] is not None]
+    assert values and all(-1.0 <= v <= 1.0 for v in values)
+
+
+def test_dry_run_counts_expert_calls(engine, settings):
+    engine.create(
+        "Q2b", {"cases": ["T1"], "artefacts": {"T1": ["mal_llm_er2025"]}, "judges": JUDGES}, "q2b-dry"
+    )
+    per_pair = engine.dry_run("q2b-dry")["per_provider"]["judge:fake-a"]["llm_calls"]
+    assert per_pair == 3 + 2 * 60  # 60 matched pairs in ER 2025 for T1
+    engine.settings = settings.model_copy(update={"eval_expert_alignment": "combined"})
+    assert engine.dry_run("q2b-dry")["per_provider"]["judge:fake-a"]["llm_calls"] == 5
+
+
+def test_er2025_compiler_rows(engine):
+    case = CASES.get("R")
+    env = ScoringEnv(engine.settings, engine.blobs, ROOT / "eval")
+    unit = Unit(unit_id="u", case_id="R", condition_id="er2025", artefact="base_llm")
+    out = SCORERS["compiler"].score(
+        Target("t", unit, case, "base_llm", case.reference_text("base_llm")), env, None
+    )
+    assert out.values["passed"] is False and int(out.values["errors"] or 0) >= 1
+    assert out.values["size_from_compiler"] is False and int(out.values["assets"] or 0) > 0
+    json.dumps(out.values)  # plain values only

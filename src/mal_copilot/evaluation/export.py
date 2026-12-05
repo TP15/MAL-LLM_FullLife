@@ -1,0 +1,71 @@
+"""Export of an experiment as a zip archive (FR-28): the archive for the paper."""
+
+from __future__ import annotations
+
+import csv
+import io
+import json
+import zipfile
+from typing import TYPE_CHECKING
+
+from mal_copilot.evaluation.judges import agreement
+from mal_copilot.evaluation.scoring import current_records
+from mal_copilot.lco.export import export_run
+
+if TYPE_CHECKING:
+    from mal_copilot.evaluation.experiments import ExperimentEngine
+
+FIXED_DATE = (2026, 1, 1, 0, 0, 0)  # zip entries get a fixed timestamp: same content -> same bytes
+
+
+def scorer_csv(records: list, scorer: str) -> str:
+    rows = [r for r in records if r.scorer == scorer]
+    keys = sorted({k for r in rows for k in r.values})
+    buf = io.StringIO()
+    writer = csv.writer(buf, lineterminator="\n")
+    writer.writerow(["unit_id", "case_id", "condition_id", "repetition", "artefact", "judge", "error", *keys])
+    for r in sorted(rows, key=lambda r: (r.unit_id, r.judge or "")):
+        writer.writerow(
+            [
+                r.unit_id,
+                r.case_id,
+                r.condition_id,
+                r.repetition,
+                r.artefact,
+                r.judge or "",
+                r.error or "",
+                *(("" if r.values.get(k) is None else r.values.get(k)) for k in keys),
+            ]
+        )
+    return buf.getvalue()
+
+
+def export_experiment(engine: ExperimentEngine, experiment_id: str) -> bytes:
+    doc = engine.get(experiment_id)
+    records = current_records(engine, experiment_id)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+
+        def put(name: str, data: str | bytes) -> None:
+            z.writestr(zipfile.ZipInfo(f"{experiment_id}/{name}", FIXED_DATE), data)
+
+        put("experiment.json", doc.model_dump_json(indent=1))
+        put("manifest.json", doc.manifest.model_dump_json(indent=1))
+        for r in records:
+            put(f"scores/{r.record_id}.json", r.model_dump_json(indent=1))
+        for scorer in sorted({r.scorer for r in records}):
+            put(f"csv/{scorer}.csv", scorer_csv(records, scorer))
+        put("agreement.json", json.dumps(agreement(records), indent=1, sort_keys=True))
+        for u in doc.units:
+            safe = u.unit_id.replace("|", "__").replace("/", "_").replace(":", "_")
+            if u.run_id and not u.source_run_id:
+                put(
+                    f"runs/{safe}.json",
+                    json.dumps(export_run(engine.repo, engine.blobs, u.run_id), sort_keys=True),
+                )
+            if u.recording_uri and u.recording_sha256:
+                put(f"recordings/{safe}.json", engine.blobs.get(u.recording_uri, u.recording_sha256))
+        answers = {a["sha256"]: a["uri"] for r in records for a in r.raw_answers}
+        for sha, uri in sorted(answers.items()):
+            put(f"judge_answers/{sha}.json", engine.blobs.get(uri, sha))
+    return buf.getvalue()

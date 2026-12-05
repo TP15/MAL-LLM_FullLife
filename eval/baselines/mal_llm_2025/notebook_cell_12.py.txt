@@ -1,0 +1,812 @@
+#MAL + RAG
+import google.generativeai as genai
+from google.colab import userdata
+from enum import Enum
+from pydantic import BaseModel, Field, model_validator
+from typing import Optional, List, Dict, Any
+import os
+import json
+import sys
+import traceback
+from collections import defaultdict
+from langchain_core.documents import Document
+from langchain_community.embeddings import HuggingFaceEmbeddings
+from langchain_community.vectorstores import FAISS
+
+
+INITIAL_PROMPT_TEMPLATE = """
+You are a structured language model expert tasked with generating a valid and complete MALModel JSON object. This JSON structure defines a domain-specific threat modeling language built with the Meta Attack Language (MAL). Your job is to take a scenario (e.g., a system, threat, or attack path) and output a JSON object adhering to the following schema.
+
+Each field must be filled with accurate, semantically meaningful data. Below is your generation guide, field by field:
+
+meta
+Purpose: High-level metadata for the MAL DSL.
+
+language_version:
+A string representing the version of the DSL, e.g., "1.0.0".
+Best practice: Use semantic versioning (MAJOR.MINOR.PATCH).
+
+language_name:
+A short, unique identifier for this MAL-based DSL.
+Example: "industrial.control.language" or "com.example.webapp".
+
+description:
+A human-readable summary of the language's domain and purpose.
+Example: "A DSL to model and simulate attacks on industrial control systems".
+
+asset_definitions
+Purpose: Defines all asset types used in the domain model. Each asset may contain attack steps and defenses.
+
+Each AssetDefinition object includes:
+asset_name:
+The asset's type (e.g., "Machine", "UserAccount", "Database"). Must be unique.
+
+is_abstract:
+true if this is an abstract base type not directly instantiable. Otherwise false.
+
+extends:
+Optional name of a parent asset this one inherits from (must match another asset_name). Inherits attack steps and associations.
+
+attack_steps:
+List of AttackStep objects (optional, but encouraged). Define what an attacker can do on this asset.
+
+defenses:
+List of Defense objects (optional). Represent security controls that can block propagation.
+
+attack_steps (inside each AssetDefinition)
+Purpose: Describe what attack actions can be taken on an asset and how they propagate.
+
+Each AttackStep includes:
+attackstep_name:
+Unique name of the step (e.g., "connect", "compromise", "crack").
+
+attackstep_type:
+One of:
+
+"|": OR step (only one parent needed)
+
+"&": AND step (all parents needed)
+
+ttc_distribution:
+Optional probabilistic model of time/effort. Use when meaningful.
+
+Example: {"type": "Exponential", "value": 0.01}
+
+Can also use Gamma, Deterministic, Bernoulli, etc.
+
+reaches:
+Optional list of ReachesTarget objects. Each defines a propagation to a step on the same or another asset.
+
+defenses (inside each AssetDefinition)
+Purpose: Define security mechanisms that, if active, block or alter attack propagation.
+
+Each Defense includes:
+defense_name:
+Name of the defense (e.g., "patched", "encrypted", "MFA").
+
+reaches_if_false:
+Optional list of ReachesTarget objects.
+Meaning: if this defense is not present, then these steps become reachable.
+
+ReachesTarget
+Purpose: Links an attack step or defense to another step (possibly on another asset).
+
+target_attack_step_name:
+The name of the attack step that becomes enabled if this one is successful. Check that you are using the correct attack step name!
+
+target_asset_role:
+Optional. Required if the target attack step is on another asset, accessed via a role from an association.
+
+association_definitions
+Purpose: Define navigable, bidirectional relationships between assets.
+
+Each AssociationDefinition includes:
+association_name:
+Unique name for the association (e.g., "Execution", "Storage", "Communication").
+
+end1_asset_type:
+Name of the asset type on one side of the association.
+
+end1_role_name:
+Role name used from end1_asset_type to access end2_asset_type.
+(e.g., "executor" → "executees")
+
+end1_multiplicity:
+E.g., "1", "*" (zero or more), "0..1" — matches UML multiplicities.
+
+end2_asset_type:
+Asset type on the other end.
+
+end2_role_name:
+Role used from end2_asset_type to access end1_asset_type.
+
+end2_multiplicity:
+Multiplicity for end2_asset_type.
+
+Structure Dependency Notes
+All assets referenced in associations must be defined in asset_definitions.
+
+Do not create Empty Assets!
+
+Do not create an Attacker Asset! All attacks should be in the asset on that the attack are being performed.
+
+Role names in target_asset_role (within reaches) must match the roles defined in associations. Make sure you choose the correct role name out of the Association (not the Role name of the origin Asset) Double Check that!
+
+Inheritance via extends must only refer to existing asset names.
+
+Attack steps referred to in reaches must exist and be uniquely named in their asset context.
+
+Your Task
+Given a scenario, generate a valid, complete MALModel JSON object structured exactly as described above.
+
+Your output must contain:
+
+Properly nested JSON structure.
+
+Semantically accurate content based on the scenario.
+
+No missing dependencies or undefined references.
+
+Realistic TTCs and common-sense associations.
+
+You will not include comments or explanations in the output.
+You only output the final JSON object.
+"""
+
+# --- Schema Helper Functions ---
+def _inline_refs_recursive(current_obj: Any, root_definitions: Dict[str, Any]) -> Any:
+    if isinstance(current_obj, dict):
+        if '$ref' in current_obj:
+            ref_key = current_obj['$ref']
+            if ref_key.startswith('#/$defs/'):
+                def_name = ref_key.split('/')[-1]
+                if def_name in root_definitions:
+                    definition_copy = root_definitions[def_name].copy()
+                    return _inline_refs_recursive(definition_copy, root_definitions)
+                else:
+                    raise ValueError(f"Unresolved reference: {ref_key}. Definition '{def_name}' not found in $defs.")
+            else:
+                raise ValueError(f"Unsupported $ref format: {ref_key}. Expected format like '#/$defs/ModelName'.")
+        new_dict = {}
+        for key, value in current_obj.items():
+            new_dict[key] = _inline_refs_recursive(value, root_definitions)
+        return new_dict
+    elif isinstance(current_obj, list):
+        return [_inline_refs_recursive(item, root_definitions) for item in current_obj]
+    else:
+        return current_obj
+
+def get_inlined_schema(pydantic_model_class: type[BaseModel]) -> Dict[str, Any]:
+    schema = pydantic_model_class.model_json_schema()
+    if '$defs' not in schema or not schema['$defs']:
+        if '$defs' in schema: del schema['$defs']
+        return schema
+    root_definitions = schema['$defs']
+    schema_main_part = {k: v for k, v in schema.items() if k != '$defs'}
+    return _inline_refs_recursive(schema_main_part, root_definitions)
+
+def remove_key_recursive(obj: Any, key_to_remove: str) -> Any:
+    if isinstance(obj, dict):
+        new_dict = {}
+        for k, v in obj.items():
+            if k == key_to_remove: continue
+            new_dict[k] = remove_key_recursive(v, key_to_remove)
+        return new_dict
+    elif isinstance(obj, list):
+        return [remove_key_recursive(item, key_to_remove) for item in obj]
+    else:
+        return obj
+
+def simplify_optional_anyof_recursive(schema_node: Any) -> Any:
+    if isinstance(schema_node, dict):
+        if "anyOf" in schema_node and isinstance(schema_node["anyOf"], list):
+            parts = schema_node["anyOf"]
+            if len(parts) == 2:
+                null_part_found = False
+                non_null_part_schema = None
+                for part in parts:
+                    if isinstance(part, dict) and part.get("type") == "null":
+                        null_part_found = True
+                    elif isinstance(part, dict):
+                        if non_null_part_schema is None:
+                           non_null_part_schema = part
+                        else:
+                           non_null_part_schema = None
+                           break
+                if null_part_found and non_null_part_schema is not None:
+                    new_node = non_null_part_schema.copy()
+                    new_node["nullable"] = True
+                    for key, value in schema_node.items():
+                        if key != "anyOf" and key not in new_node:
+                            new_node[key] = value
+                    return simplify_optional_anyof_recursive(new_node)
+        return {key: simplify_optional_anyof_recursive(value) for key, value in schema_node.items()}
+    elif isinstance(schema_node, list):
+        return [simplify_optional_anyof_recursive(item) for item in schema_node]
+    return schema_node
+
+# --- Pydantic Models ---
+class Meta(BaseModel):
+    language_version: str = Field(
+        description="The version identifier of the MAL DSL, useful for validating compatibility of instance models and tools."
+    )
+    language_name: str = Field(
+        description="The unique name assigned to the specific MAL-based DSL being defined."
+    )
+    description: Optional[str] = Field(
+        description="A brief human-readable summary describing the purpose and domain of the language."
+    )
+
+class TTCType(str, Enum):
+    BERNOULLI = "Bernoulli"
+    BINOMIAL = "Binomial"
+    EXPONENTIAL = "Exponential"
+    GAMMA = "Gamma"
+    LOGNORMAL = "LogNormal"
+    PARETO = "Pareto"
+    TRUNCATED_NORMAL = "TruncatedNormal"
+    UNIFORM = "Uniform"
+
+
+class TTCDistribution(BaseModel):
+    type: TTCType = Field(
+        description="The type of Time-to-Compromise (TTC) distribution used. Allowed: Bernoulli(p), Binomial(n, p), Exponential(λ), Gamma(k, θ), LogNormal(μ, σ), Pareto(x, α), TruncatedNormal(μ, σ²), Uniform(a, b)."
+    )
+
+    # Generic parameters
+    p: Optional[float] = Field(description="Probability (p) for Bernoulli and Binomial.")
+    n: Optional[int] = Field(description="Number of trials (n) for Binomial.")
+    lambda_: Optional[float] = Field(alias="λ", description="Rate (λ) for Exponential.")
+    k: Optional[float] = Field(description="Shape parameter (k) for Gamma.")
+    theta: Optional[float] = Field(description="Scale parameter (θ) for Gamma.")
+    mu: Optional[float] = Field(alias="μ", description="Mean (μ) for LogNormal and TruncatedNormal.")
+    sigma: Optional[float] = Field(alias="σ", description="Standard deviation (σ) for LogNormal and TruncatedNormal.")
+    x: Optional[float] = Field(description="Minimum value (x) for Pareto.")
+    alpha: Optional[float] = Field(description="Shape parameter (α) for Pareto.")
+    variance: Optional[float] = Field(alias="σ²", description="Variance (σ²) for TruncatedNormal.")
+    a: Optional[float] = Field(description="Lower bound (a) for Uniform.")
+    b: Optional[float] = Field(description="Upper bound (b) for Uniform.")
+
+    @model_validator(mode="after")
+    def check_required_fields(self) -> "TTCDistribution":
+        dist_type = self.type
+
+        required_fields = {
+            TTCType.BERNOULLI: ["p"],
+            TTCType.BINOMIAL: ["n", "p"],
+            TTCType.EXPONENTIAL: ["lambda_"],
+            TTCType.GAMMA: ["k", "theta"],
+            TTCType.LOGNORMAL: ["mu", "sigma"],
+            TTCType.PARETO: ["x", "alpha"],
+            TTCType.TRUNCATED_NORMAL: ["mu", "variance"],
+            TTCType.UNIFORM: ["a", "b"],
+        }
+
+        missing = []
+        for field in required_fields.get(dist_type, []):
+            if getattr(self, field) is None:
+                missing.append(field)
+
+        if missing:
+            raise ValueError(f"Missing required fields for {dist_type.value} distribution: {', '.join(missing)}")
+
+        return self
+
+class ReachesTarget(BaseModel):
+    target_attack_step_name: str = Field(
+        description="The name of the attack step on the target asset that becomes reachable from this step."
+    )
+    target_asset_role: Optional[str] = Field(
+        description="The role name of the target asset through which the target asset is connected (the rolename is defined in the association, Check that you are using the correct role name!); required if the target asset is not local to the same asset. If within the same asset, leave this empty."
+    )
+
+class AttackStep(BaseModel):
+    attackstep_name: str = Field(
+        description="The unique identifier of the attack step (e.g., 'compromise', 'connect')."
+    )
+    attackstep_type: str = Field(
+        description="Logical type of the step: 'AND' if all parent steps must be fulfilled, 'OR' if any one suffices."
+    )
+    ttc_distribution: Optional[TTCDistribution] = Field(
+        description="Optional Time-to-Compromise distribution indicating how long it takes (probabilistically) for the attacker to perform this step."
+    )
+    reaches: Optional[List[ReachesTarget]] = Field(
+        description="A list of steps that this attack step can enable or lead to, either on the same or a related asset."
+    )
+
+class Defense(BaseModel):
+    defense_name: str = Field(
+        description="Name of the defense mechanism (e.g., 'patched', 'encrypted'). It represents a conditional guard for an attack step."
+    )
+    reaches_if_false: Optional[List[ReachesTarget]] = Field(
+        description="Attack steps that become reachable if this defense is *not* implemented (i.e., has value 'false' in the model instance)."
+    )
+
+class CategoryDefinition(BaseModel):
+    category_name: str = Field(description="The unique name of the category grouping related assets (e.g., 'Hardware', 'Software').")
+    description: Optional[str] = Field(description="Optional human-readable description of what kinds of assets belong to this category.")
+
+class AssetDefinition(BaseModel):
+    asset_name: str = Field(description="The name of the asset type being defined (e.g., 'Machine', 'Software'). Assets correspond to classifiers in MAL.")
+    is_abstract: bool = Field(description="Boolean indicating whether the asset is abstract (cannot be instantiated directly).")
+    extends: Optional[str] = Field(description="The name of a parent asset this asset inherits from, if any. Inherits all attack steps and associations of the parent.")
+    category: str = Field(description="The name of the category this asset belongs to (must match a CategoryDefinition).")
+    attack_steps: Optional[List[AttackStep]] = Field(description="List of attack steps that can be initiated from this asset, forming the nodes of the attack graph.")
+    defenses: Optional[List[Defense]] = Field(description="List of defense mechanisms defined on this asset that can mitigate attack steps.")
+
+class AssociationDefinition(BaseModel):
+    association_name: str = Field(
+        description="The name identifying the type of relationship (e.g., 'Execution', 'Communication'). It can not be the same as an already used Name."
+    )
+    end1_asset_type: str = Field(
+        description="The name of the asset type at the first end of the association."
+    )
+    end1_role_name: str = Field(
+        description="The role name used to navigate from the first asset to the second (e.g., 'executor'). It can not be the same as an already used Name."
+    )
+    end1_multiplicity: str = Field(
+        description="The multiplicity constraint (e.g., '1', '*', '0..1') for the first asset's side of the association."
+    )
+    end2_asset_type: str = Field(
+        description="The name of the asset type at the second end of the association."
+    )
+    end2_role_name: str = Field(
+        description="The role name used to navigate from the second asset to the first (e.g., 'executees'). It can not be the same as an already used Name."
+    )
+    end2_multiplicity: str = Field(
+        description="The multiplicity constraint for the second asset's side of the association."
+    )
+
+class MALModel(BaseModel):
+    meta: Meta = Field(description="Metadata about the language, including version, name, and description.")
+    category_definitions: List[CategoryDefinition] = Field(description="List of all defined asset categories that group asset types.")
+    asset_definitions: List[AssetDefinition] = Field(description="The list of all asset types defined in the DSL, including their attack steps, defenses, and inheritance.")
+    association_definitions: List[AssociationDefinition] = Field(description="The set of associations that define navigable relationships between assets, using roles and multiplicities.")
+
+# --- RAG Configuration ---
+INPUT_JSONL_FILE = "MAThesis-MALLM/LLM-Code/RAG/RAG-DataPrep/capec_rag_input_data/capec_combined_rag_data.jsonl"
+FAISS_INDEX_PATH = "MAThesis-MALLM/LLM-Code/RAG/RAG-DataPrep/capec_faiss_index"
+EMBEDDING_MODEL_NAME = "all-mpnet-base-v2"
+_rag_retriever = None
+_rag_embeddings = None
+
+# --- RAG Helper Functions ---
+
+def load_docs_from_jsonl(jsonl_file_path: str) -> List[Document]:
+    """
+    Loads data from a JSONL file, where each line follows the predefined RAG structure,
+    and creates LangChain Documents.
+    """
+    all_docs: List[Document] = []
+    print(f"Starting data load from JSONL file: {jsonl_file_path}")
+    if not os.path.exists(jsonl_file_path):
+        print(f"Error: Input file not found: {jsonl_file_path}")
+        return []
+    try:
+        with open(jsonl_file_path, 'r', encoding='utf-8') as f:
+            for line_num, line in enumerate(f, 1):
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    entry = json.loads(line)
+                    page_content = entry.get("embedding_input")
+                    metadata = entry.get("metadata", {})
+                    source_type = entry.get("source_type")
+                    if not page_content:
+                        print(f"Warning: Skipping line {line_num} due to missing 'embedding_input'.")
+                        continue
+                    if source_type:
+                        metadata['source_type'] = source_type
+                    else:
+                        print(f"Warning: Line {line_num} has missing 'source_type'. Not added to metadata.")
+                    doc = Document(page_content=page_content, metadata=metadata)
+                    all_docs.append(doc)
+                except json.JSONDecodeError:
+                    print(f"Warning: Skipping invalid JSON in line {line_num}: {line[:100]}...")
+                except Exception as e:
+                    print(f"Warning: Error processing line {line_num}: {e}. Data: {line[:100]}...")
+    except IOError as e:
+        print(f"Error reading file {jsonl_file_path}: {e}")
+        return []
+    except Exception as e:
+        print(f"An unexpected error occurred during file processing: {e}")
+        return []
+    print(f"Loading completed. Total number of prepared documents: {len(all_docs)}")
+    return all_docs
+
+
+def initialize_embeddings(model_name: str = EMBEDDING_MODEL_NAME):
+    """Initializes the embedding model."""
+    global _rag_embeddings
+    if _rag_embeddings is None:
+        print(f"\nInitializing embedding model '{model_name}'...")
+        encode_kwargs = {'normalize_embeddings': False}
+        try:
+            _rag_embeddings = HuggingFaceEmbeddings(
+                model_name=model_name,
+                encode_kwargs=encode_kwargs
+            )
+            print("Embedding model initialized successfully.")
+        except Exception as e:
+            print(f"Error during embedding model initialization: {e}")
+            _rag_embeddings = None  # Ensure it remains None on failure
+            raise  # Re-raise the error to halt the main program if necessary
+    return _rag_embeddings
+
+
+def get_rag_retriever(faiss_index_path: str = FAISS_INDEX_PATH, force_reload: bool = False) -> Optional[FAISS]:
+    """
+    Loads the FAISS vector index and returns a retriever.
+    Initializes the embedding model if it hasn't been initialized yet.
+    """
+    global _rag_retriever
+    global _rag_embeddings
+
+    if _rag_retriever is not None and not force_reload:
+        return _rag_retriever
+
+    try:
+        embeddings = initialize_embeddings()
+        if embeddings is None:
+            print("Could not initialize embedding model. RAG retriever will not be created.")
+            return None
+    except Exception as e:
+        print(f"Error initializing embedding model for RAG: {e}")
+        return None
+
+    if not os.path.exists(faiss_index_path):
+        print(f"FAISS index not found at: {faiss_index_path}")
+        print("Please create the index first using `create_rag_index()`.")
+        return None
+
+    print(f"Loading FAISS index from: {faiss_index_path}")
+    try:
+        _rag_retriever = FAISS.load_local(
+            faiss_index_path,
+            embeddings,
+            allow_dangerous_deserialization=True
+        )
+        print("FAISS index loaded successfully.")
+        return _rag_retriever
+    except Exception as e:
+        print(f"Error loading FAISS index: {e}")
+        traceback.print_exc()
+        _rag_retriever = None
+        return None
+
+
+def retrieve_relevant_documents(query: str, k: int = 3) -> List[Document]:
+    """
+    Retrieves relevant documents from the FAISS index.
+    Initializes the retriever if it hasn't been initialized yet.
+    """
+    retriever = get_rag_retriever()
+    if not retriever:
+        print("RAG retriever not available. Skipping document retrieval.")
+        return []
+    try:
+        print(f"Searching for relevant documents for query: \"{query[:100]}...\"")
+        results = retriever.similarity_search(query, k=k)
+        print(f"{len(results)} documents found.")
+        return results
+    except Exception as e:
+        print(f"Error retrieving documents: {e}")
+        return []
+
+def format_retrieved_documents_for_prompt(documents: List[Document]) -> str:
+    """
+    Formats the retrieved documents as context for the LLM prompt.
+    """
+    if not documents:
+        return ""
+
+    context_str = "\n\n--- Relevant context from knowledge base ---\n"
+    for i, doc in enumerate(documents):
+        context_str += f"\nDocument {i+1}:\n"
+        context_str += f"Source: {doc.metadata.get('source_type', 'Unknown')}\n"
+        if 'name' in doc.metadata:  # For CAPEC
+            context_str += f"Name: {doc.metadata.get('name')}\n"
+        if 'capec_id' in doc.metadata:  # For CAPEC
+            context_str += f"CAPEC ID: {doc.metadata.get('capec_id')}\n"
+        if 'mal_type' in doc.metadata:  # For MAL
+            context_str += f"MAL Type: {doc.metadata.get('mal_type')}\n"
+        if 'attack_step_name' in doc.metadata:  # For MAL Attack Steps
+            context_str += f"Attack Step: {doc.metadata.get('attack_step_name')}\n"
+
+        context_str += f"Content: {doc.page_content}\n"
+    context_str += "\n--- End of relevant context ---\n"
+    return context_str
+
+
+
+def generate_mal_model_from_text(prompt_text: str,
+                                 system_prompt: Optional[str] = None,  # NEW PARAMETER
+                                 api_key: Optional[str] = None,
+                                 use_rag: bool = False,
+                                 rag_k: int = 3
+                                 ):
+    if api_key:
+        genai.configure(api_key=api_key)
+    elif not os.getenv("GOOGLE_API_KEY"):
+        print("API key not configured. Please set GOOGLE_API_KEY or pass api_key argument.")
+        return None
+
+    # Model instantiation with optional system_instruction
+    model_kwargs = {'model_name': 'gemini-2.5-pro-preview-05-06'}
+    if system_prompt:
+        model_kwargs['system_instruction'] = system_prompt
+        print(f"Using system prompt: \"{system_prompt[:100]}...\"")
+
+    model = genai.GenerativeModel(**model_kwargs)
+
+    final_prompt = prompt_text
+    if use_rag:
+        print("\nRAG is enabled. Attempting to retrieve relevant documents...")
+        relevant_docs = retrieve_relevant_documents(prompt_text, k=rag_k)
+        if relevant_docs:
+            rag_context = format_retrieved_documents_for_prompt(relevant_docs)
+            final_prompt = f"{rag_context}\n\nBased on the above context and your general knowledge base, process the following request:\n\n{prompt_text}"
+            print("Prompt has been extended with RAG context.")
+        else:
+            print("No relevant documents found for RAG or retriever not available. Using original prompt.")
+
+    print(f"Sending prompt to Gemini: \"{final_prompt[:300]}...\"")  # Truncated for readability
+
+    print("Generating, inlining, and cleaning schema for MALModel...")
+    try:
+        processed_schema = get_inlined_schema(MALModel)
+
+        processed_schema = remove_key_recursive(processed_schema, "title")
+        # Simplification should occur after removing 'title',
+        # or remove_key_recursive must handle 'title' in anyOf structures intelligently.
+        final_schema_for_api = simplify_optional_anyof_recursive(processed_schema)
+
+    except Exception as e:
+        print(f"Error while preparing schema: {e}")
+        return None
+
+    print("Expecting a response structured according to MALModel...")
+
+    try:
+        contents_for_api = [final_prompt]
+
+        response = model.generate_content(
+            contents=contents_for_api,  # Uses the possibly extended prompt
+            generation_config=genai.types.GenerationConfig(
+                response_mime_type="application/json",
+                response_schema=final_schema_for_api,
+            )
+        )
+
+        if response.text:
+            print("\nSuccessfully received JSON string from Gemini.")
+            try:
+                parsed_model = MALModel.model_validate_json(response.text)
+                print("\nParsed MALModel object (from response.text):")
+                print(parsed_model.model_dump_json(indent=2))
+                return parsed_model
+            except Exception as e:
+                print(f"\nError parsing Gemini response with Pydantic: {e}")
+                print("Raw response text was:")
+                print(response.text)
+                return None
+        else:
+            print("\nGemini returned an empty response text.")
+            if hasattr(response, 'prompt_feedback') and response.prompt_feedback:
+                print(f"Prompt Feedback: {response.prompt_feedback}")
+            if hasattr(response, 'candidates') and response.candidates and len(response.candidates) > 0:
+                candidate = response.candidates[0]
+                if hasattr(candidate, 'finish_reason') and candidate.finish_reason:
+                    print(f"Finish Reason: {candidate.finish_reason}")
+                if hasattr(candidate, 'safety_ratings') and candidate.safety_ratings:
+                    print(f"Safety Ratings: {candidate.safety_ratings}")
+            else:
+                print("No candidates in response.")
+            return None
+
+    except Exception as e:
+        print(f"\nAn error occurred during the Gemini API call: {e}")
+        if hasattr(e, 'response') and e.response:
+            try:
+                print(f"API error details (if available): {e.response.text}")
+            except:
+                print(f"API error details (if available, non-text): {e.response}")
+        return None
+
+
+def json_to_mal(json_data):
+    lines = []
+
+    meta = json_data.get("meta", {})
+    lines.append(f'#id: "{meta.get("language_name", "example.lang")}"')
+    lines.append(f'#version: "{meta.get("language_version", "1.0.0")}"\n')
+
+    # Group assets by category
+    category_map = defaultdict(list)
+    for asset in json_data.get("asset_definitions", []):
+        category = asset.get("category", "Uncategorized")
+        category_map[category].append(asset)
+
+    # Write each category block
+    for category_name, assets in category_map.items():
+        lines.append(f"category {category_name} {{")
+        for asset in assets:
+            abstract_kw = "abstract " if asset.get("is_abstract") else ""
+            extends_kw  = f" extends {asset['extends']}" if asset.get("extends") else ""
+
+            lines.append(f"  {abstract_kw}asset {asset['asset_name']}{extends_kw} {{")
+
+            # Attack steps
+            for step in asset.get("attack_steps", []):
+                prefix = {"OR": "|", "|": "|", "AND": "&", "&": "&"}.get(step["attackstep_type"], "|")
+                ttc = ""
+                dist = step.get("ttc_distribution")
+                if dist:
+                    t_type = dist["type"]
+                    if t_type == "Gamma":
+                        ttc = f" [Gamma({dist.get('k')},{dist.get('theta')})]"
+                    elif t_type == "Exponential":
+                        ttc = f" [Exponential({dist.get('lambda_')})]"
+                    elif t_type == "Bernoulli":
+                        ttc = f" [Bernoulli({dist.get('p')})]"
+                    elif t_type == "Binomial":
+                        ttc = f" [Binomial({dist.get('n')},{dist.get('p')})]"
+                    elif t_type == "LogNormal":
+                        ttc = f" [LogNormal({dist.get('mu')},{dist.get('sigma')})]"
+                    elif t_type == "Pareto":
+                        ttc = f" [Pareto({dist.get('x')},{dist.get('alpha')})]"
+                    elif t_type == "TruncatedNormal":
+                        ttc = f" [TruncatedNormal({dist.get('mu')},{dist.get('variance')})]"
+                    elif t_type == "Uniform":
+                        ttc = f" [Uniform({dist.get('a')},{dist.get('b')})]"
+                    else:
+                        ttc = f" [{t_type}]"
+
+                target_line = ""
+                if step.get("reaches"):
+                    targets = []
+                    for target in step["reaches"]:
+                        if target.get("target_asset_role"):
+                            targets.append(f"{target['target_asset_role']}.{target['target_attack_step_name']}")
+                        else:
+                            targets.append(f"{target['target_attack_step_name']}")
+                    target_line = f" -> {', '.join(targets)}"
+
+                lines.append(f"    {prefix} {step['attackstep_name']}{ttc}{target_line}")
+
+            # Defense steps
+            for defense in asset.get("defenses") or []:
+                line = f"    # {defense['defense_name']}"
+                if defense.get("reaches_if_false"):
+                    targets = []
+                    for target in defense["reaches_if_false"]:
+                        if target.get("target_asset_role"):
+                            targets.append(f"{target['target_asset_role']}.{target['target_attack_step_name']}")
+                        else:
+                            targets.append(target["target_attack_step_name"])
+                    line += f" -> {', '.join(targets)}"
+                lines.append(line)
+
+            lines.append("  }")
+        lines.append("}\n")
+
+    # Associations block
+    lines.append("associations {")
+    for assoc in json_data.get("association_definitions", []):
+        lines.append(
+            f"  {assoc['end1_asset_type']} [{assoc['end2_role_name']}] {assoc['end1_multiplicity']} <-- {assoc['association_name']} --> {assoc['end2_multiplicity']} [{assoc['end1_role_name']}] {assoc['end2_asset_type']}"
+        )
+    lines.append("}")
+
+    return "\n".join(lines)
+
+
+
+if __name__ == "__main__":
+    my_api_key = userdata.get('GEM_TOKEN2')
+
+    if not my_api_key:
+        print("Error: GOOGLE_API_KEY not found in Colab secrets or environment variables.")
+    else:
+        genai.configure(api_key=my_api_key)
+
+        example_prompt = ( r'''Generate a MAL (Meta Attack Language) model definition for the following Website.
+
+
+# Cybersecurity Incident Report
+
+**Incident ID:** IR-2025-0427
+**Generated on:** 2025-05-15
+**Reported by:** Security Operations Center (SOC)
+**Category:** Infrastructure Threat Modeling
+
+## System Overview
+
+The affected infrastructure consists of interconnected components modeled in the Infrastructure category:
+
+* **Gateways:** External-facing components that regulate entry to internal machines.
+* **Machines:** Compute units capable of authentication and connection activities.
+* **Operators:** Human users capable of launching social engineering attacks.
+* **Credentials:** Authentication secrets shared between operators and machines.
+
+## Threat Scenario Summary
+
+An external Operator executed a successful phishing campaign against internal personnel, resulting in the extraction of Credentials. The stolen credentials were then used to gain unauthorized login access to several Machines. From there, lateral movement was observed via internal linking mechanisms.
+
+## Attack Path Breakdown
+
+### Phishing Launch
+
+The attacker (Operator) initiated `launchPhishing`, resulting in `phishingHit`.
+
+Based on simulation parameters:
+
+* `phishingHit` has a 10% exponential probability per attempt.
+
+### Credential Compromise
+
+The `phishingHit` led to successful extract of Credentials.
+
+### Machine Access
+
+The attacker used the compromised Credentials to trigger `login` on a Machine.
+
+* Each Machine uses `login` to allow entry.
+
+### Lateral Movement
+
+With entry established, the attacker used `link` capability to move between Machines through the internal network (Gateway → Machine).
+
+## Associations Observed
+
+* Gateways connected to multiple Machines via `LinkAccess`.
+* Machines and Operators shared Credentials via `AuthData` relationships.
+* No anomalies were detected in the Gateway itself, suggesting direct compromise was avoided.
+
+## Risk Assessment
+
+| Asset      | Risk Level | Exploited Technique            | Observed Impact                |
+| :--------- | :--------- | :----------------------------- | :----------------------------- |
+| Operator   | Medium     | Phishing (Social Engineering)  | Credential theft               |
+| Credentials| High       | Unauthorized extraction        | Privilege escalation           |
+| Machine    | High       | Login with stolen credentials  | Data access & persistence      |
+| Gateway    | Low        | No direct access observed      | Used for lateral movement      |
+
+## Mitigation Recommendations
+
+* Enforce MFA for all Machine login attempts.
+* Conduct phishing awareness training for all Operators.
+* Rotate credentials and monitor for abnormal `link` behavior.
+* Segment internal networks to restrict Gateway-based lateral movement.
+''')
+
+        if os.path.exists(FAISS_INDEX_PATH) and os.path.isdir(FAISS_INDEX_PATH):
+            print("\nAttempting to generate MAL model with Gemini (WITH RAG)...")
+            generated_model_with_rag = generate_mal_model_from_text(
+                example_prompt,
+                INITIAL_PROMPT_TEMPLATE,
+                api_key=my_api_key,
+                use_rag=True,
+                rag_k=3
+            )
+
+            if generated_model_with_rag:
+                print("\n--- Successfully generated and parsed MALModel (with RAG) ---")
+                #json.loads(generated_model_with_rag)
+                mal_output = json_to_mal(generated_model_with_rag.model_dump())
+                print("\n--- Converted MAL syntax ---\n")
+                print(mal_output)
+                output_file_path = "generated_model.mal"
+                with open(output_file_path, "w", encoding="utf-8") as f:
+                    f.write(mal_output)
+
+                print(f"\n MAL code saved to: {output_file_path}")
+                MALC_EXECUTABLE_PATH = "./malc_extracted/malc-0.2.0.linux.amd64/malc"
+                MAL_SOURCE_FILE = "/content/generated_model.mal"
+
+                !{MALC_EXECUTABLE_PATH} {MAL_SOURCE_FILE}
+            else:
+                print("\n--- Error during generation or parsing of MALModel (with RAG) ---")
+        else:
+            print("\nSkipping RAG-based generation since the index is not available.")

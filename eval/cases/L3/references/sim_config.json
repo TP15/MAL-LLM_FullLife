@@ -1,0 +1,65 @@
+{
+  "scenario_name": "Malicious IDE extension to backdoored release",
+  "attackers": [
+    {
+      "name": "supply-chain-attacker",
+      "entry_points": [
+        {
+          "asset_id": "dev-laptop",
+          "attack_step": "installExtension"
+        }
+      ]
+    }
+  ],
+  "targets": [
+    {
+      "asset_id": "customer-agents",
+      "attack_step": "installUpdate"
+    }
+  ],
+  "defense_states": [],
+  "ttc_overrides": [],
+  "variants": [
+    {
+      "name": "hsm_signing_key",
+      "description": "The signing key is held in a hardware security module.",
+      "defense_states": [
+        {
+          "asset_id": "signing-key",
+          "defense": "hsm",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "name": "branch_protection_all",
+      "description": "Branch protection for build scripts on all branches.",
+      "defense_states": [
+        {
+          "asset_id": "feature-branches",
+          "defense": "branchProtection",
+          "enabled": true
+        }
+      ]
+    }
+  ],
+  "monte_carlo": {
+    "iterations": 2000,
+    "seed": 7,
+    "time_horizon": 15.0
+  },
+  "rationale_notes": [
+    {
+      "about": "dev-laptop",
+      "note": "The analyst question starts with the malicious IDE extension on the developer laptop."
+    },
+    {
+      "about": "hsm_signing_key",
+      "note": "Answers question (a): a key in an HSM cannot be read from the runner environment."
+    },
+    {
+      "about": "branch_protection_all",
+      "note": "Answers question (b): the main branch is already protected, so the variant enables protection on the feature branches."
+    }
+  ]
+}

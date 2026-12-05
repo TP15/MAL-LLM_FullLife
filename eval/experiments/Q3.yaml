@@ -1,0 +1,11 @@
+id: Q3
+title: Value of the validator-driven repair loop
+question: How do repair budget and strategy affect compile success, attempts, tokens and latency?
+generation: stage1
+cases: [R, T1, T2, T3, T4, T5]
+factors:
+  provider: [main]
+  repair: ["0", "3-patch", "3-full"]
+repetitions: 5
+scorers: [compiler, cost]
+judges: []

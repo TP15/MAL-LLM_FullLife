@@ -108,6 +108,11 @@ export default function WorkspacePage() {
         </div>
         <div className="mx-auto flex max-w-workspace gap-6 px-4 py-6">
           <main className="min-w-0 flex-1 space-y-4">
+            {lco.eval_tag && (
+              <Banner tone="info" title={`Evaluation run (experiment ${lco.eval_tag.experiment_id}, unit ${lco.eval_tag.unit_id})`}>
+                This run was created by the evaluation module. Any gate it passed was approved by eval-auto only after a passing validator result. Treat it as read-only so the experiment stays reproducible.
+              </Banner>
+            )}
             {switched && (
               <Banner tone="info" title={`The active model (${current}) differs from the one that produced this run's artifacts (${used.join(", ")}).`}>
                 Switching models mid-run is allowed; the token ledger records which model produced each artifact. Keep it in mind for reproducibility and the evaluation.

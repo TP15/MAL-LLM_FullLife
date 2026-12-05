@@ -1,0 +1,15 @@
+id: Q2b
+title: Re-scoring the ER 2025 outputs with the LLM judges
+question: Do the three judges reproduce the ER 2025 scores of the stored outputs (judge calibration)?
+generation: none
+cases: [R, T1, T2, T3, T4, T5]
+artefacts:
+  R: [mal_llm, base_llm]
+  T1: [mal_llm_er2025]
+  T2: [mal_llm_er2025]
+  T3: [mal_llm_er2025]
+  T4: [mal_llm_er2025]
+  T5: [mal_llm_er2025]
+repetitions: 1
+scorers: [compiler, requirements, expert]
+judges: [gemini, anthropic, openai]

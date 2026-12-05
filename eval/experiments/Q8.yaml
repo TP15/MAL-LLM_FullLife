@@ -1,0 +1,8 @@
+id: Q8
+title: Context size vs. number of LCO records
+question: How do the tokens per context tier grow with the number of decisions, questions and glossary entries?
+generation: derived
+source_experiments: [Q6, Q9]
+repetitions: 1
+scorers: [context_size]
+judges: []

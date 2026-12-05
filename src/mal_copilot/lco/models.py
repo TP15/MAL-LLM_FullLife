@@ -41,6 +41,10 @@ class _Model(BaseModel):
 
 CreatedBy = Literal["copilot", "human"]
 
+#: Which context sections the assembler gives downstream copilots (D-045). ``full`` is the normal
+#: behaviour; the other modes exist for the evaluation ablation only (Q6, Q9).
+ContextMode = Literal["full", "artifact_only", "no_decisions"]
+
 
 class StageId(StrEnum):
     """The three lifecycle stages. Declaration order is the lifecycle order."""
@@ -382,10 +386,21 @@ class ForkOrigin(_Model):
     created_at: AwareDatetime
 
 
+class EvalTag(_Model):
+    """Marks a run created by an evaluation experiment (WP7 FR-27)."""
+
+    experiment_id: str
+    case_id: str
+    condition_id: str
+    repetition: int = Field(ge=1)
+    unit_id: str
+
+
 class RunSummary(_Model):
     run_id: str
     name: str | None = None
     forked_from: ForkOrigin | None = None
+    eval_tag: EvalTag | None = None
     created_at: AwareDatetime
     stage_status: dict[StageId, StageStatus]
     intent_preview: str
@@ -416,6 +431,8 @@ class LifecycleContext(_Model):
     token_ledger: list[TokenLedgerEntry] = []
     image_descriptions: list[ImageDescription] = []  # D-037
     forked_from: ForkOrigin | None = None  # D-041
+    context_mode: ContextMode = "full"  # D-045: evaluation ablation only
+    eval_tag: EvalTag | None = None  # WP7: run created by an evaluation experiment
 
     # ---- helpers -------------------------------------------------------------------------------
 

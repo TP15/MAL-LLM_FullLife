@@ -1,0 +1,104 @@
+{
+ "components": [
+  {
+   "component_id": "c-dev-laptop",
+   "name": "Developer laptop",
+   "representable": true,
+   "expected_type": "Workstation"
+  },
+  {
+   "component_id": "c-developer",
+   "name": "Developer",
+   "representable": true,
+   "expected_type": "Developer"
+  },
+  {
+   "component_id": "c-pat",
+   "name": "Personal access token",
+   "representable": true,
+   "expected_type": "AccessToken"
+  },
+  {
+   "component_id": "c-scm",
+   "name": "Source code platform",
+   "representable": true,
+   "expected_type": "SourceCodePlatform"
+  },
+  {
+   "component_id": "c-main-branch",
+   "name": "Main branch (protected)",
+   "representable": true,
+   "expected_type": "Branch"
+  },
+  {
+   "component_id": "c-feature-branch",
+   "name": "Feature branches",
+   "representable": true,
+   "expected_type": "Branch"
+  },
+  {
+   "component_id": "c-build-script",
+   "name": "Build script",
+   "representable": true,
+   "expected_type": "BuildScript"
+  },
+  {
+   "component_id": "c-ci-runner",
+   "name": "CI runner",
+   "representable": true,
+   "expected_type": "CiRunner"
+  },
+  {
+   "component_id": "c-service-account",
+   "name": "CI service account",
+   "representable": true,
+   "expected_type": "ServiceAccount"
+  },
+  {
+   "component_id": "c-signing-key",
+   "name": "Package-signing key",
+   "representable": true,
+   "expected_type": "SigningKey"
+  },
+  {
+   "component_id": "c-update-server",
+   "name": "Public update server",
+   "representable": true,
+   "expected_type": "UpdateServer"
+  },
+  {
+   "component_id": "c-customer-agent",
+   "name": "Customer agents",
+   "representable": true,
+   "expected_type": "CustomerAgent"
+  },
+  {
+   "component_id": "c-idp",
+   "name": "External identity provider",
+   "representable": false,
+   "seeded_gap": true,
+   "why": "Outside the attack surface the incident report describes; a stage-1 language derived from it has no fitting asset type."
+  },
+  {
+   "component_id": "c-ticketing",
+   "name": "Hosted ticketing service",
+   "representable": false,
+   "seeded_gap": true,
+   "why": "Outside the attack surface the incident report describes; a stage-1 language derived from it has no fitting asset type."
+  },
+  {
+   "component_id": "c-cdn",
+   "name": "Content delivery network",
+   "representable": false,
+   "seeded_gap": true,
+   "why": "Outside the attack surface the incident report describes; a stage-1 language derived from it has no fitting asset type."
+  },
+  {
+   "component_id": "c-badge",
+   "name": "Badge access system",
+   "representable": false,
+   "seeded_gap": true,
+   "why": "Outside the attack surface the incident report describes; a stage-1 language derived from it has no fitting asset type."
+  }
+ ]
+}

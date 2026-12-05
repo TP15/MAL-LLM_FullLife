@@ -51,6 +51,8 @@ RUN chmod +x /app/malc
 # case for the offline "fake" provider.
 COPY --from=ui /ui/dist /app/ui
 COPY cases/demo/fixtures /app/demo-fixtures
+# Evaluation cases, legacy baseline prompt, probe predicates and templates (WP7, UI section "Evaluation").
+COPY eval /app/eval
 
 # Gemini without a user key does NOT fall back to Vertex AI unless enabled explicitly (D-036):
 # deploy/deploy.sh sets MALC_GEMINI_USE_VERTEX=true, a console deployment leaves it off.
@@ -61,6 +63,7 @@ ENV PATH="/app/.venv/bin:$PATH" \
     MALC_MALC_PATH=/app/malc \
     MALC_RAG_INDEX_PATH=/app/faiss_index \
     MALC_FRONTEND_DIST=/app/ui \
+    MALC_EVAL_DIR=/app/eval \
     SENTENCE_TRANSFORMERS_HOME=/app/model_cache
 
 # Bake the embedding model into the image (avoids HuggingFace rate limits on cold starts).

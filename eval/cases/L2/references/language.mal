@@ -1,0 +1,129 @@
+#id: "org.mal-lang.hospitallang"
+#version: "1.0.0"
+
+category Network
+  user info: "Network segments, routes between them and the remote-access gateway."
+{
+  asset Network
+    user info: "A network segment through which machines can be reached."
+  {
+    | access
+      user info: "The attacker can send traffic inside the network."
+      -> machines.connect,
+         routedTo.receiveRoutedTraffic
+    & receiveRoutedTraffic
+      user info: "Traffic from a routed network enters this network."
+      -> access
+    # segmented [Disabled]
+      user info: "Traffic from routed networks is filtered (network segmentation)."
+      -> receiveRoutedTraffic
+  }
+
+  asset VpnGateway
+    user info: "Remote-access gateway that places authenticated users into an address pool."
+  {
+    | authenticate
+      user info: "Valid VPN credentials are presented to the gateway."
+      -> login
+    & login [EasyAndCertain]
+      user info: "The attacker establishes a VPN session."
+      -> assignedNetwork.access
+    # mfa [Disabled]
+      user info: "Multi-factor authentication is required for VPN logins."
+      -> login
+  }
+}
+
+category Hosts
+  user info: "Machines of the hospital."
+{
+  abstract asset Machine
+    user info: "Any computer that runs software and stores data."
+  {
+    | connect
+      user info: "Network connection to the machine's services."
+      -> login,
+         exploitVulnerability
+    | authenticate
+      user info: "Valid credentials for the machine are available to the attacker."
+      -> login
+    & login
+      user info: "Log in over the network; needs a connection and valid credentials."
+      -> compromise
+    & exploitVulnerability [Exponential(0.2)]
+      user info: "Exploit an unpatched remote vulnerability, e.g. in SMB."
+      -> compromise
+    # patched [Disabled]
+      user info: "Security updates are applied promptly."
+      -> exploitVulnerability
+    | compromise
+      user info: "Full control over the machine."
+      -> storedData.read
+  }
+
+  asset Server extends Machine
+    user info: "A server hosting shares or a business application."
+  {
+  }
+
+  asset DomainController extends Machine
+    user info: "A server running the directory service."
+  {
+  }
+
+  asset Workstation extends Machine
+    user info: "A domain-joined client computer."
+  {
+  }
+}
+
+category Identity
+  user info: "Accounts and their credentials."
+{
+  asset Credentials
+    user info: "A username/password pair of an account."
+  {
+    | steal
+      user info: "The attacker obtains the credentials."
+      -> use
+    | use
+      user info: "The attacker presents the credentials."
+      -> machines.authenticate,
+         gateways.authenticate
+  }
+}
+
+category DataResources
+  user info: "Information assets."
+{
+  asset Data
+    user info: "Files or database content stored on a machine."
+  {
+    & read
+      user info: "The attacker can read the data."
+      -> exfiltrate,
+         containedCredentials.steal
+    | exfiltrate [Exponential(0.5)]
+      user info: "The data is copied to attacker infrastructure."
+    # encrypted [Disabled]
+      user info: "Data at rest is encrypted with keys outside the host."
+      -> read
+  }
+}
+
+associations {
+  Network [routedFrom] * <-- Routing --> * [routedTo] Network
+    user info: "Traffic of the first network is routed into the second."
+  Network [networks] * <-- NetworkAccess --> * [machines] Machine
+    user info: "Machines connected to a network."
+  VpnGateway [gateways] * <-- VpnPool --> 1 [assignedNetwork] Network
+    user info: "The address pool a gateway places its users into."
+  VpnGateway [gateways] * <-- VpnAccount --> * [vpnCredentials] Credentials
+    user info: "Credentials accepted by a VPN gateway."
+  Machine [machines] * <-- CredentialAccess --> * [credentials] Credentials
+    user info: "Credentials that are valid on a machine."
+  Machine [host] 1 <-- DataStorage --> * [storedData] Data
+    user info: "Data stored on exactly one machine."
+  Data [containingData] * <-- EmbeddedCredentials --> * [containedCredentials] Credentials
+    user info: "Credentials written in plain text into a file, e.g. a script."
+}

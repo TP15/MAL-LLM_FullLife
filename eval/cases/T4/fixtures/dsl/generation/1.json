@@ -1,0 +1,332 @@
+{
+ "language_id": "com.example.spearphishing.attachment",
+ "version": "1.0.1",
+ "categories": [
+  {
+   "name": "Identities",
+   "description": "Identities",
+   "assets": [
+    {
+     "name": "UserAccount",
+     "description": "UserAccount",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "receivesSpearphishingEmail",
+       "step_type": "or",
+       "description": "receivesSpearphishingEmail",
+       "ttc": {
+        "distribution": "Bernoulli",
+        "parameters": [
+         0.95
+        ]
+       },
+       "reaches": [
+        "isDeceivedByEmailContent"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "isDeceivedByEmailContent",
+       "step_type": "or",
+       "description": "isDeceivedByEmailContent",
+       "ttc": {
+        "distribution": "Bernoulli",
+        "parameters": [
+         0.4
+        ]
+       },
+       "reaches": [
+        "associatedWorkstation.userInteractsWithAttachment"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "securityAwarenessTraining",
+       "step_type": "defense",
+       "description": "securityAwarenessTraining",
+       "ttc": null,
+       "reaches": [
+        "isDeceivedByEmailContent"
+       ],
+       "append_reaches": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Data",
+   "description": "Data",
+   "assets": [
+    {
+     "name": "Email",
+     "description": "Email",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "isMaliciouslyCrafted",
+       "step_type": "or",
+       "description": "isMaliciouslyCrafted",
+       "ttc": null,
+       "reaches": [],
+       "append_reaches": false
+      },
+      {
+       "name": "attachmentPassesToServerScanning",
+       "step_type": "or",
+       "description": "attachmentPassesToServerScanning",
+       "ttc": null,
+       "reaches": [],
+       "append_reaches": false
+      },
+      {
+       "name": "contentPassesToServerSpoofingChecks",
+       "step_type": "or",
+       "description": "contentPassesToServerSpoofingChecks",
+       "ttc": null,
+       "reaches": [],
+       "append_reaches": false
+      },
+      {
+       "name": "deliveredToUserMailbox",
+       "step_type": "and",
+       "description": "deliveredToUserMailbox",
+       "ttc": null,
+       "reaches": [
+        "recipient.receivesSpearphishingEmail"
+       ],
+       "append_reaches": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Software",
+   "description": "Software",
+   "assets": [
+    {
+     "name": "MaliciousAttachment",
+     "description": "MaliciousAttachment",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "containsViablePayload",
+       "step_type": "or",
+       "description": "containsViablePayload",
+       "ttc": null,
+       "reaches": [],
+       "append_reaches": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Systems",
+   "description": "Systems",
+   "assets": [
+    {
+     "name": "Workstation",
+     "description": "Workstation",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "userInteractsWithAttachment",
+       "step_type": "or",
+       "description": "userInteractsWithAttachment",
+       "ttc": null,
+       "reaches": [],
+       "append_reaches": false
+      },
+      {
+       "name": "executePayloadFromAttachment",
+       "step_type": "or",
+       "description": "executePayloadFromAttachment",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         1.0
+        ]
+       },
+       "reaches": [
+        "gainExecutionPrivileges"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "gainExecutionPrivileges",
+       "step_type": "or",
+       "description": "gainExecutionPrivileges",
+       "ttc": {
+        "distribution": "LogNormal",
+        "parameters": [
+         2.0,
+         1.0
+        ]
+       },
+       "reaches": [
+        "establishOutboundC2"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "establishOutboundC2",
+       "step_type": "or",
+       "description": "establishOutboundC2",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.5
+        ]
+       },
+       "reaches": [
+        "c2ServerConnection.acceptInboundC2"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "endpointAntivirusActive",
+       "step_type": "defense",
+       "description": "endpointAntivirusActive",
+       "ttc": null,
+       "reaches": [
+        "executePayloadFromAttachment"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "applicationHardeningEnabled",
+       "step_type": "defense",
+       "description": "applicationHardeningEnabled",
+       "ttc": null,
+       "reaches": [
+        "gainExecutionPrivileges"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "egressTrafficFilteringActive",
+       "step_type": "defense",
+       "description": "egressTrafficFilteringActive",
+       "ttc": null,
+       "reaches": [
+        "establishOutboundC2"
+       ],
+       "append_reaches": false
+      }
+     ]
+    },
+    {
+     "name": "EmailServer",
+     "description": "EmailServer",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "receiveInboundEmail",
+       "step_type": "or",
+       "description": "receiveInboundEmail",
+       "ttc": null,
+       "reaches": [],
+       "append_reaches": false
+      },
+      {
+       "name": "attachmentScanningActive",
+       "step_type": "defense",
+       "description": "attachmentScanningActive",
+       "ttc": null,
+       "reaches": [
+        "processedEmails.attachmentPassesToServerScanning"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "antiSpoofingActive",
+       "step_type": "defense",
+       "description": "antiSpoofingActive",
+       "ttc": null,
+       "reaches": [
+        "processedEmails.contentPassesToServerSpoofingChecks"
+       ],
+       "append_reaches": false
+      }
+     ]
+    },
+    {
+     "name": "RemoteSystem",
+     "description": "RemoteSystem",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "acceptInboundC2",
+       "step_type": "or",
+       "description": "acceptInboundC2",
+       "ttc": null,
+       "reaches": [],
+       "append_reaches": false
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "associations": [
+  {
+   "name": "UserWorkstationLink",
+   "description": "UserWorkstationLink",
+   "left_asset": "UserAccount",
+   "left_field": "accountOwner",
+   "left_multiplicity": "1",
+   "right_asset": "Workstation",
+   "right_field": "associatedWorkstation",
+   "right_multiplicity": "1"
+  },
+  {
+   "name": "EmailRecipients",
+   "description": "EmailRecipients",
+   "left_asset": "Email",
+   "left_field": "receivedEmails",
+   "left_multiplicity": "1..*",
+   "right_asset": "UserAccount",
+   "right_field": "recipient",
+   "right_multiplicity": "*"
+  },
+  {
+   "name": "EmailAttachmentContainment",
+   "description": "EmailAttachmentContainment",
+   "left_asset": "Email",
+   "left_field": "emailContainer",
+   "left_multiplicity": "0..1",
+   "right_asset": "MaliciousAttachment",
+   "right_field": "embeddedAttachment",
+   "right_multiplicity": "1"
+  },
+  {
+   "name": "EmailServerHandling",
+   "description": "EmailServerHandling",
+   "left_asset": "EmailServer",
+   "left_field": "handlingServer",
+   "left_multiplicity": "*",
+   "right_asset": "Email",
+   "right_field": "processedEmails",
+   "right_multiplicity": "1"
+  },
+  {
+   "name": "WorkstationC2Link",
+   "description": "WorkstationC2Link",
+   "left_asset": "Workstation",
+   "left_field": "c2ClientOrigin",
+   "left_multiplicity": "*",
+   "right_asset": "RemoteSystem",
+   "right_field": "c2ServerConnection",
+   "right_multiplicity": "*"
+  }
+ ]
+}

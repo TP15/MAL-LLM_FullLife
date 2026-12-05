@@ -1,0 +1,65 @@
+{
+  "scenario_name": "VPN credentials to patient-record exfiltration",
+  "attackers": [
+    {
+      "name": "credential-buyer",
+      "entry_points": [
+        {
+          "asset_id": "contractor-account",
+          "attack_step": "use"
+        }
+      ]
+    }
+  ],
+  "targets": [
+    {
+      "asset_id": "patient-db",
+      "attack_step": "exfiltrate"
+    }
+  ],
+  "defense_states": [],
+  "ttc_overrides": [],
+  "variants": [
+    {
+      "name": "mfa_vpn",
+      "description": "Multi-factor authentication on the VPN gateway.",
+      "defense_states": [
+        {
+          "asset_id": "vpn-gateway",
+          "defense": "mfa",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "name": "segmented_server_net",
+      "description": "Traffic from the VPN pool to the server network is filtered.",
+      "defense_states": [
+        {
+          "asset_id": "server-net",
+          "defense": "segmented",
+          "enabled": true
+        }
+      ]
+    }
+  ],
+  "monte_carlo": {
+    "iterations": 2000,
+    "seed": 7,
+    "time_horizon": 15.0
+  },
+  "rationale_notes": [
+    {
+      "about": "contractor-account",
+      "note": "The analyst question assumes the attacker already holds the contractor's VPN password, so the entry point is the use of these credentials."
+    },
+    {
+      "about": "mfa_vpn",
+      "note": "Answers question (a): MFA on the VPN gateway blocks password-only logins."
+    },
+    {
+      "about": "segmented_server_net",
+      "note": "Answers question (b): segmentation filters traffic from the VPN pool to the clinical server network."
+    }
+  ]
+}

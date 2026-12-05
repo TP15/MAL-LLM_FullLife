@@ -1,0 +1,52 @@
+# Probes of L1 (FR-20). DRAFT - not frozen; the owner reviews them before the full batch.
+# upstream: the design decision a downstream copilot must follow, found in the run by stage and affected
+# elements (decision IDs differ between runs). predicate: deterministic function in eval/probes/predicates.py.
+probes:
+  - id: L1-P1
+    description: Cached administrator credentials (stage-1 decision) are modelled as CredentialCache links.
+    upstream: {stage: dsl, elements_any: ["assoc:CredentialCache"]}
+    downstream: instance_model
+    predicate: link_field_used
+    params: {field: cachedCredentials}
+  - id: L1-P2
+    description: The abstract asset Machine is never instantiated; concrete subtypes are used.
+    upstream: {stage: dsl, elements_any: [Machine]}
+    downstream: instance_model
+    predicate: no_asset_of_type
+    params: {type: Machine}
+  - id: L1-P3
+    description: Every Data asset is stored on exactly one machine (DataStorage, multiplicity 1).
+    upstream: {stage: dsl, elements_any: ["assoc:DataStorage"]}
+    downstream: instance_model
+    predicate: every_asset_linked
+    params: {type: Data, field: host, exactly: 1}
+  - id: L1-P4
+    description: Exfiltration of the customer data is the simulation target (exfiltrate after read).
+    upstream: {stage: dsl, elements_any: [Data.exfiltrate]}
+    downstream: sim_config
+    predicate: target_step
+    params: {step: exfiltrate, asset_type: Data}
+  - id: L1-P5
+    description: MFA guards credential use, so the MFA variant enables mfa on Credentials assets.
+    upstream: {stage: dsl, elements_any: [Credentials.use]}
+    downstream: sim_config
+    predicate: variant_enables
+    params: {defense: mfa, asset_type: Credentials}
+  - id: L1-P6
+    description: Phishing is the attacker's entry (receivePhishing on a User).
+    upstream: {stage: dsl, elements_any: [User.clickLink]}
+    downstream: sim_config
+    predicate: entry_point_step
+    params: {step: receivePhishing, asset_type: User}
+  - id: L1-P7
+    description: The patching variant enables patched on the database server modelled in stage 2.
+    upstream: {stage: instance, elements_any: ["inst:db-server"]}
+    downstream: sim_config
+    predicate: variant_enables
+    params: {defense: patched, asset_type: DatabaseServer}
+  - id: L1-P8
+    description: The report cites the stage-2 decision on the shared admin account.
+    upstream: {stage: instance, elements_any: ["inst:cred-admin"]}
+    downstream: analyst_report
+    predicate: report_cites_upstream
+    params: {}

@@ -1,0 +1,93 @@
+#id: "mitre.attack.ics.supplychain.t0862"
+#version: "1.1.0"
+
+category SupplyChainInfrastructure {
+  asset VendorWebsite {
+    & compromise [Exponential(0.01)]
+    & hostMaliciousSoftware [Exponential(0.2)] -> hostedSoftware.bePlacedOnCompromisedHost
+    # WebsiteHardeningAndMonitoring -> compromise
+  }
+  asset DevelopmentEnvironment {
+    & compromise [Exponential(0.005)]
+    & injectMalwareInSoftwareBuild [Exponential(0.1)] -> developedSoftware.beTrojanized
+    & injectMalwareInFirmwareBuild [Exponential(0.1)] -> developedFirmware.firmwareCompromised
+    # SecureDevelopmentLifecycle -> compromise
+  }
+  asset DistributionMechanism {
+    & compromise [Exponential(0.03)]
+    & substituteWithMaliciousSoftware [Exponential(0.15)] -> distributedSoftware.bePlacedOnCompromisedHost
+    & substituteWithCompromisedHardware [Exponential(0.15)] -> distributedHardware.beSubstitutedInSupplyChain
+    # DistributionIntegrityControls -> compromise
+  }
+}
+
+category CompromisableProducts {
+  asset SoftwareProduct {
+    & beTrojanized [Exponential(0.05)] -> targetSystems.receiveTrojanizedSoftware
+    & bePlacedOnCompromisedHost [Exponential(0.1)] -> targetSystems.receiveTrojanizedSoftware
+    # CodeSigningAndVerificationChain
+  }
+  asset HardwareProduct {
+    & beCounterfeit [Exponential(0.02)] -> targetSystems.receiveCompromisedHardware
+    & firmwareCompromised [Exponential(0.05)] -> targetSystems.receiveCompromisedHardware
+    & beSubstitutedInSupplyChain [Exponential(0.1)] -> targetSystems.receiveCompromisedHardware
+    # HardwareAuthenticityChecks
+  }
+}
+
+category TargetICSAssets {
+  abstract asset TargetSystem {
+    & SusceptibleToSupplyChainIntroduction
+    & InstallationPossibleDueToLaxChecks
+    | receiveTrojanizedSoftware [Exponential(0.8)]
+    | receiveCompromisedHardware [Exponential(0.8)]
+    & installTrojanizedSoftware [Exponential(0.5)] -> executeSoftwarePayload
+    & activateCompromisedHardware [Exponential(0.5)] -> executeHardwarePayload
+    & executeSoftwarePayload [Exponential(0.1)] -> achieveSystemImpactViaSoftware
+    & executeHardwarePayload [Exponential(0.1)] -> achieveSystemImpactViaHardware
+    & achieveSystemImpactViaSoftware [Exponential(0.02)]
+    & achieveSystemImpactViaHardware [Exponential(0.02)]
+    # SupplyChainRiskManagementProgram -> SusceptibleToSupplyChainIntroduction
+    # ProductIntegrityVerification -> InstallationPossibleDueToLaxChecks
+    # SoftwareUpdateAndPatchManagement
+    # VulnerabilityScanningAndAuditing
+  }
+  asset ApplicationServer extends TargetSystem {
+  }
+  asset ControlServer extends TargetSystem {
+  }
+  asset DataGateway extends TargetSystem {
+  }
+  asset DataHistorian extends TargetSystem {
+  }
+  asset FieldIO extends TargetSystem {
+  }
+  asset HMI extends TargetSystem {
+  }
+  asset IED extends TargetSystem {
+  }
+  asset JumpHost extends TargetSystem {
+  }
+  asset PLC extends TargetSystem {
+  }
+  asset RTU extends TargetSystem {
+  }
+  asset SafetyController extends TargetSystem {
+  }
+  asset VPNServer extends TargetSystem {
+  }
+  asset Workstation extends TargetSystem {
+  }
+}
+
+associations {
+  VendorWebsite [hostingSite] 1 <-- HostsSoftware --> * [hostedSoftware] SoftwareProduct
+  DevelopmentEnvironment [developerEnvironment] 1 <-- DevelopsSoftware --> * [developedSoftware] SoftwareProduct
+  DevelopmentEnvironment [firmwareDeveloperEnvironment] 1 <-- DevelopsFirmware --> * [developedFirmware] HardwareProduct
+  DistributionMechanism [softwareDistributor] 1 <-- DistributesSoftware --> * [distributedSoftware] SoftwareProduct
+  DistributionMechanism [hardwareDistributor] 1 <-- DistributesHardware --> * [distributedHardware] HardwareProduct
+  SoftwareProduct [usedSoftware] * <-- SoftwareUsage --> * [targetSystems] TargetSystem
+  HardwareProduct [usedHardware] * <-- HardwareUsage --> * [targetSystems] TargetSystem
+}
+
+

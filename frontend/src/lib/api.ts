@@ -3,6 +3,12 @@
 
 import type {
   AssembledContext,
+  EvalCase,
+  EvalDryRun,
+  EvalExperiment,
+  EvalJudges,
+  EvalTable,
+  EvalTemplate,
   BaseLanguagePreview,
   Findings,
   GateEvent,
@@ -24,6 +30,10 @@ import type {
 
 /** Plain-language messages for the protocol's error codes (UI spec §9). */
 export const ERROR_MESSAGES: Record<string, string> = {
+  PROVIDER_NOT_CONFIGURED: "A provider of this experiment has no key: enter one in the settings (gear icon).",
+  EXPERIMENT_EXISTS: "An experiment with this ID exists already.",
+  EXPERIMENT_RUNNING: "The experiment is already running.",
+  NO_PRICES: "A currency budget needs prices on the server (MALC_EVAL_PRICES).",
   PREV_STAGE_NOT_APPROVED: "Approve the previous gate first.",
   DIGEST_MISSING: "The previous stage has no digest yet. Regenerate it at its gate.",
   DIGEST_OUTDATED: "The previous stage's digest is outdated. Regenerate it at its gate.",
@@ -127,6 +137,43 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 }
 
 const run = (id: string) => `/v1/runs/${encodeURIComponent(id)}`;
+const exp = (id: string) => `/v1/eval/experiments/${encodeURIComponent(id)}`;
+
+/** Per-request keys of all providers for evaluation starts and scoring (WP7 FR-35); never stored server-side. */
+export function evalKeyHeaders(providers: Record<string, { apiKey: string }>): Record<string, string> {
+  const headers: Record<string, string> = {};
+  for (const name of ["gemini", "anthropic", "openai"]) {
+    const key = providers[name]?.apiKey;
+    if (key) headers[`X-Eval-Key-${name[0].toUpperCase()}${name.slice(1)}`] = key;
+  }
+  return headers;
+}
+
+/** Evaluation endpoints (WP7 FR-36). */
+export const evalApi = {
+  cases: () => request<EvalCase[]>("/v1/eval/cases"),
+  case: (id: string) => request<EvalCase>(`/v1/eval/cases/${encodeURIComponent(id)}`),
+  caseFile: (id: string, name: string) => request<string>(`/v1/eval/cases/${encodeURIComponent(id)}/files/${encodeURIComponent(name)}`),
+  templates: () => request<EvalTemplate[]>("/v1/eval/templates"),
+  providers: (headers: Record<string, string>) => request<Record<string, boolean>>("/v1/eval/providers", { headers }),
+  experiments: () => request<EvalExperiment[]>("/v1/eval/experiments"),
+  create: (template: string, experimentId: string | null, overrides: Record<string, unknown>) =>
+    request<EvalExperiment>("/v1/eval/experiments", { json: { template, experiment_id: experimentId, overrides } }),
+  dryRun: (id: string, pilot: boolean) => request<EvalDryRun>(`${exp(id)}/dry-run`, { json: { pilot } }),
+  start: (id: string, pilot: boolean, budget: { tokens: number | null; currency: number | null } | null, headers: Record<string, string>) =>
+    request<EvalExperiment>(`${exp(id)}/start`, { json: { pilot, budget }, headers }),
+  pause: (id: string) => request<EvalExperiment>(`${exp(id)}/pause`, { method: "POST" }),
+  cancel: (id: string) => request<EvalExperiment>(`${exp(id)}/cancel`, { method: "POST" }),
+  status: (id: string) => request<EvalExperiment>(`${exp(id)}/status`),
+  score: (id: string, headers: Record<string, string>, offline = false) =>
+    request<{ records: number; errors: number; first_errors: string[] }>(`${exp(id)}/score`, { json: { offline, force: offline }, headers }),
+  table: (id: string, table: "A" | "B" | "C", rescored: string | null) =>
+    request<EvalTable>(`${exp(id)}/results?table=${table}${rescored ? `&rescored=${encodeURIComponent(rescored)}` : ""}`),
+  tableUrl: (id: string, table: "A" | "B" | "C", format: "csv" | "md" | "tex", rescored: string | null) =>
+    `${exp(id)}/results?table=${table}&format=${format}${rescored ? `&rescored=${encodeURIComponent(rescored)}` : ""}`,
+  judges: (id: string) => request<EvalJudges>(`${exp(id)}/judges`),
+  exportUrl: (id: string) => `${exp(id)}/export`,
+};
 
 export const api = {
   session: () => request<{ required: boolean; authenticated: boolean }>("/v1/session"),

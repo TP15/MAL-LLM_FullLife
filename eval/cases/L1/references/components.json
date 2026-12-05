@@ -1,0 +1,53 @@
+{
+ "components": [
+  {
+   "component_id": "c-office-lan",
+   "name": "Office LAN",
+   "representable": true,
+   "expected_type": "Network"
+  },
+  {
+   "component_id": "c-alice",
+   "name": "Alice",
+   "representable": true,
+   "expected_type": "User"
+  },
+  {
+   "component_id": "c-laptop",
+   "name": "Alice's laptop",
+   "representable": true,
+   "expected_type": "Workstation"
+  },
+  {
+   "component_id": "c-db-server",
+   "name": "Database server",
+   "representable": true,
+   "expected_type": "DatabaseServer"
+  },
+  {
+   "component_id": "c-alice-account",
+   "name": "Account alice",
+   "representable": true,
+   "expected_type": "Credentials"
+  },
+  {
+   "component_id": "c-admin-account",
+   "name": "Account admin",
+   "representable": true,
+   "expected_type": "Credentials"
+  },
+  {
+   "component_id": "c-customer-db",
+   "name": "Customer database",
+   "representable": true,
+   "expected_type": "Data"
+  },
+  {
+   "component_id": "c-payment-provider",
+   "name": "External payment provider",
+   "representable": false,
+   "seeded_gap": true,
+   "why": "No asset type for externally hosted third-party services."
+  }
+ ]
+}

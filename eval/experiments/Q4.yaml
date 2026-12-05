@@ -1,0 +1,11 @@
+id: Q4
+title: Contribution of retrieval (CAPEC RAG)
+question: Does retrieval change compile success, requirement coverage or ExPerT scores?
+generation: stage1
+cases: [R, T1, T2, T3, T4, T5]
+factors:
+  provider: [main]
+  retrieval: ["on", "off"]
+repetitions: 5
+scorers: [compiler, requirements, expert, jaccard, cost]
+judges: [gemini, anthropic, openai]

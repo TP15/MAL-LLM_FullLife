@@ -170,9 +170,11 @@ def ledger_csv(repo: LCORepository, run_id: str) -> str:
             "cached_tokens",
             "latency_ms",
             "timestamp",
+            "context_mode",
         ]
     )
-    for e in repo.get_run(run_id).token_ledger:
+    lco = repo.get_run(run_id)
+    for e in lco.token_ledger:
         writer.writerow(
             [
                 e.stage.value if e.stage else "",
@@ -186,6 +188,7 @@ def ledger_csv(repo: LCORepository, run_id: str) -> str:
                 e.cached_tokens,
                 e.latency_ms,
                 e.timestamp.isoformat(),
+                lco.context_mode,
             ]
         )
     return out.getvalue()

@@ -1,0 +1,8 @@
+id: Q10
+title: Reproducibility (offline replay)
+question: Do recorded runs replay byte-identically, and how much do simulation results vary over seeds?
+generation: replay
+repetitions: 1
+seeds: 20
+scorers: [replay]
+judges: []

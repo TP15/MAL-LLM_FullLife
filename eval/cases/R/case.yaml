@@ -1,0 +1,16 @@
+id: R
+title: Incident report IR-2025-0427 (20-requirement catalogue, ER 2025)
+kind: stage1_requirements
+description: >
+  Quantitative case of ER 2025. The input is the incident report exactly as given to MAL-LLM in ER 2025
+  (stored with its output); generated languages are scored against the 20-requirement catalogue. The ER 2025
+  outputs of MAL-LLM and the Base-LLM are the reference rows; human participants are not part of the
+  evaluation (D-046).
+inputs:
+  prompt: inputs/incident_report.md
+references:
+  catalogue: catalogue.json
+  mal_llm: references/mal_llm.mal
+  mal_llm_json: references/mal_llm.json
+  base_llm: references/base_llm.mal
+scorers: [compiler, requirements, cost]

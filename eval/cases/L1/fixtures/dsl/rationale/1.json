@@ -1,0 +1,67 @@
+{
+  "decisions": [
+    {
+      "summary": "Machine is an abstract parent of Workstation, Server and DatabaseServer.",
+      "rationale": "All machines share the same attack steps (connect, login, exploitation, compromise); the subtypes only distinguish roles so that instance models stay readable.",
+      "assumptions": [
+        "Workstations and servers are attacked in the same way in this scenario."
+      ],
+      "elements": [
+        "Machine",
+        "Workstation",
+        "Server",
+        "DatabaseServer"
+      ]
+    },
+    {
+      "summary": "A login requires a network connection and usable credentials; defenses guard AND steps.",
+      "rationale": "Logins over the office network need both a connection and valid credentials, so login is an AND step over the connection and an OR step 'authenticate' that any credential satisfies. Because MAL defenses only block AND steps, exploitation, phishing success, credential use and data read are AND steps guarded by their defense.",
+      "assumptions": [],
+      "elements": [
+        "Machine.login",
+        "Machine.authenticate",
+        "Credentials.use",
+        "Machine.exploitVulnerability",
+        "User.clickLink",
+        "Data.read"
+      ]
+    },
+    {
+      "summary": "Credentials cached on a machine are a separate association.",
+      "rationale": "Lateral movement in the report happens by extracting cached administrator credentials; a dedicated CredentialCache association makes this explicit and allows removing the cache as a mitigation.",
+      "assumptions": [
+        "Compromising a machine always exposes the credentials cached in its memory."
+      ],
+      "elements": [
+        "assoc:CredentialCache",
+        "Machine.compromise"
+      ]
+    },
+    {
+      "summary": "Phishing success is modelled with Exponential(0.5).",
+      "rationale": "The report gives no timing information; a mean of two time units expresses that a targeted phishing mail usually succeeds quickly.",
+      "assumptions": [
+        "The time unit is days."
+      ],
+      "elements": [
+        "User.clickLink"
+      ]
+    },
+    {
+      "summary": "Data can only be exfiltrated after it has been read on its host.",
+      "rationale": "Every Data asset is stored on exactly one machine (DataStorage, multiplicity 1); reading requires compromising that machine unless the data is encrypted.",
+      "assumptions": [],
+      "elements": [
+        "Data.read",
+        "Data.exfiltrate",
+        "assoc:DataStorage"
+      ]
+    }
+  ],
+  "open_questions": [
+    {
+      "text": "The time-to-compromise values are rough estimates derived from the incident report; they should be reviewed before interpreting simulation results.",
+      "target_stage": "simulation"
+    }
+  ]
+}

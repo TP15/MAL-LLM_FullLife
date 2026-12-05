@@ -1,0 +1,308 @@
+{
+  "meta": {
+    "language_version": "1.0.0",
+    "language_name": "org.mal-lang.customlang",
+    "description": "A MAL language for modeling infrastructure threats based on IR-2025-0427, including phishing, credential theft, and lateral movement."
+  },
+  "category_definitions": [
+    {
+      "category_name": "Infrastructure",
+      "description": "Models interconnected infrastructure components and related threats as described in IR-2025-0427."
+    }
+  ],
+  "asset_definitions": [
+    {
+      "asset_name": "Operator",
+      "is_abstract": false,
+      "extends": null,
+      "category": "Infrastructure",
+      "attack_steps": [
+        {
+          "attackstep_name": "launchPhishing",
+          "attackstep_type": "|",
+          "ttc_distribution": null,
+          "reaches": [
+            {
+              "target_attack_step_name": "phishingHit",
+              "target_asset_role": null
+            }
+          ]
+        },
+        {
+          "attackstep_name": "IsVulnerableToPhishing",
+          "attackstep_type": "E",
+          "ttc_distribution": null,
+          "reaches": [
+            {
+              "target_attack_step_name": "phishingHit",
+              "target_asset_role": null
+            }
+          ]
+        },
+        {
+          "attackstep_name": "phishingHit",
+          "attackstep_type": "&",
+          "ttc_distribution": {
+            "type": "Exponential",
+            "p": null,
+            "n": null,
+            "lambda_": 0.1,
+            "k": null,
+            "theta": null,
+            "mu": null,
+            "sigma": null,
+            "x": null,
+            "alpha": null,
+            "variance": null,
+            "a": null,
+            "b": null
+          },
+          "reaches": [
+            {
+              "target_attack_step_name": "extract",
+              "target_asset_role": "usesCredentials"
+            }
+          ]
+        }
+      ],
+      "defenses": [
+        {
+          "defense_name": "PhishingAwarenessTrainingProvided",
+          "reaches_if_false": [
+            {
+              "target_attack_step_name": "IsVulnerableToPhishing",
+              "target_asset_role": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "asset_name": "Credentials",
+      "is_abstract": false,
+      "extends": null,
+      "category": "Infrastructure",
+      "attack_steps": [
+        {
+          "attackstep_name": "extract",
+          "attackstep_type": "|",
+          "ttc_distribution": null,
+          "reaches": [
+            {
+              "target_attack_step_name": "compromiseAndUse",
+              "target_asset_role": null
+            }
+          ]
+        },
+        {
+          "attackstep_name": "AreStaleCredentialsUsable",
+          "attackstep_type": "E",
+          "ttc_distribution": null,
+          "reaches": [
+            {
+              "target_attack_step_name": "compromiseAndUse",
+              "target_asset_role": null
+            }
+          ]
+        },
+        {
+          "attackstep_name": "compromiseAndUse",
+          "attackstep_type": "&",
+          "ttc_distribution": null,
+          "reaches": [
+            {
+              "target_attack_step_name": "login",
+              "target_asset_role": "authenticatorsForMachines"
+            }
+          ]
+        }
+      ],
+      "defenses": [
+        {
+          "defense_name": "AreCredentialsRotated",
+          "reaches_if_false": [
+            {
+              "target_attack_step_name": "AreStaleCredentialsUsable",
+              "target_asset_role": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "asset_name": "Machine",
+      "is_abstract": false,
+      "extends": null,
+      "category": "Infrastructure",
+      "attack_steps": [
+        {
+          "attackstep_name": "login",
+          "attackstep_type": "|",
+          "ttc_distribution": null,
+          "reaches": [
+            {
+              "target_attack_step_name": "gainEntry",
+              "target_asset_role": null
+            }
+          ]
+        },
+        {
+          "attackstep_name": "MFAIsCompromisedOrAbsent",
+          "attackstep_type": "E",
+          "ttc_distribution": null,
+          "reaches": [
+            {
+              "target_attack_step_name": "gainEntry",
+              "target_asset_role": null
+            }
+          ]
+        },
+        {
+          "attackstep_name": "gainEntry",
+          "attackstep_type": "&",
+          "ttc_distribution": null,
+          "reaches": [
+            {
+              "target_attack_step_name": "attemptLateralMovement",
+              "target_asset_role": null
+            }
+          ]
+        },
+        {
+          "attackstep_name": "attemptLateralMovement",
+          "attackstep_type": "|",
+          "ttc_distribution": null,
+          "reaches": [
+            {
+              "target_attack_step_name": "performLateralLink",
+              "target_asset_role": null
+            }
+          ]
+        },
+        {
+          "attackstep_name": "MachineAllowsUnrestrictedLinks",
+          "attackstep_type": "E",
+          "ttc_distribution": null,
+          "reaches": [
+            {
+              "target_attack_step_name": "performLateralLink",
+              "target_asset_role": null
+            }
+          ]
+        },
+        {
+          "attackstep_name": "performLateralLink",
+          "attackstep_type": "&",
+          "ttc_distribution": null,
+          "reaches": [
+            {
+              "target_attack_step_name": "acceptInboundLink",
+              "target_asset_role": "connectedGateways"
+            }
+          ]
+        }
+      ],
+      "defenses": [
+        {
+          "defense_name": "IsMFAActive",
+          "reaches_if_false": [
+            {
+              "target_attack_step_name": "MFAIsCompromisedOrAbsent",
+              "target_asset_role": null
+            }
+          ]
+        },
+        {
+          "defense_name": "IsNetworkSegmentedForMachine",
+          "reaches_if_false": [
+            {
+              "target_attack_step_name": "MachineAllowsUnrestrictedLinks",
+              "target_asset_role": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "asset_name": "Gateway",
+      "is_abstract": false,
+      "extends": null,
+      "category": "Infrastructure",
+      "attack_steps": [
+        {
+          "attackstep_name": "acceptInboundLink",
+          "attackstep_type": "|",
+          "ttc_distribution": null,
+          "reaches": [
+            {
+              "target_attack_step_name": "forwardLinkToMachine",
+              "target_asset_role": null
+            }
+          ]
+        },
+        {
+          "attackstep_name": "GatewayAllowsUnrestrictedForwarding",
+          "attackstep_type": "E",
+          "ttc_distribution": null,
+          "reaches": [
+            {
+              "target_attack_step_name": "forwardLinkToMachine",
+              "target_asset_role": null
+            }
+          ]
+        },
+        {
+          "attackstep_name": "forwardLinkToMachine",
+          "attackstep_type": "&",
+          "ttc_distribution": null,
+          "reaches": [
+            {
+              "target_attack_step_name": "login",
+              "target_asset_role": "accessibleMachines"
+            }
+          ]
+        }
+      ],
+      "defenses": [
+        {
+          "defense_name": "IsGatewayNetworkSegmented",
+          "reaches_if_false": [
+            {
+              "target_attack_step_name": "GatewayAllowsUnrestrictedForwarding",
+              "target_asset_role": null
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "association_definitions": [
+    {
+      "association_name": "LinkAccess",
+      "end1_asset_type": "Gateway",
+      "end1_role_name": "accessibleMachines",
+      "end1_multiplicity": "*",
+      "end2_asset_type": "Machine",
+      "end2_role_name": "connectedGateways",
+      "end2_multiplicity": "*"
+    },
+    {
+      "association_name": "OperatorCredentialShare",
+      "end1_asset_type": "Operator",
+      "end1_role_name": "usesCredentials",
+      "end1_multiplicity": "*",
+      "end2_asset_type": "Credentials",
+      "end2_role_name": "usedByOperators",
+      "end2_multiplicity": "*"
+    },
+    {
+      "association_name": "MachineCredentialAuth",
+      "end1_asset_type": "Machine",
+      "end1_role_name": "requiresCredentials",
+      "end1_multiplicity": "*",
+      "end2_asset_type": "Credentials",
+      "end2_role_name": "authenticatorsForMachines",
+      "end2_multiplicity": "*"
+    }
+  ]
+}

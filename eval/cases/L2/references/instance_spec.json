@@ -1,0 +1,185 @@
+{
+  "assets": [
+    {
+      "id": "vpn-gateway",
+      "name": "VPN gateway",
+      "type": "VpnGateway",
+      "source_component": "c-vpn-gateway",
+      "defenses": [
+        {
+          "name": "mfa",
+          "enabled": false
+        }
+      ]
+    },
+    {
+      "id": "vpn-pool",
+      "name": "VPN address pool",
+      "type": "Network",
+      "source_component": "c-vpn-pool",
+      "defenses": []
+    },
+    {
+      "id": "server-net",
+      "name": "Clinical server network",
+      "type": "Network",
+      "source_component": "c-server-net",
+      "defenses": [
+        {
+          "name": "segmented",
+          "enabled": false
+        }
+      ]
+    },
+    {
+      "id": "contractor-account",
+      "name": "Radiology contractor account",
+      "type": "Credentials",
+      "source_component": "c-contractor-account",
+      "defenses": []
+    },
+    {
+      "id": "it-admin-account",
+      "name": "IT administrator account",
+      "type": "Credentials",
+      "source_component": "c-it-admin-account",
+      "defenses": []
+    },
+    {
+      "id": "file-server",
+      "name": "File server",
+      "type": "Server",
+      "source_component": "c-file-server",
+      "defenses": [
+        {
+          "name": "patched",
+          "enabled": false
+        }
+      ]
+    },
+    {
+      "id": "domain-controller",
+      "name": "Domain controller",
+      "type": "DomainController",
+      "source_component": "c-dc",
+      "defenses": [
+        {
+          "name": "patched",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "id": "domain-admin",
+      "name": "Domain administrator account",
+      "type": "Credentials",
+      "source_component": "c-domain-admin",
+      "defenses": []
+    },
+    {
+      "id": "his-server",
+      "name": "HIS server",
+      "type": "Server",
+      "source_component": "c-his-server",
+      "defenses": [
+        {
+          "name": "patched",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "id": "patient-db",
+      "name": "Patient database",
+      "type": "Data",
+      "source_component": "c-patient-db",
+      "defenses": []
+    },
+    {
+      "id": "deploy-script",
+      "name": "Deployment script with password",
+      "type": "Data",
+      "source_component": "c-deploy-script",
+      "defenses": []
+    },
+    {
+      "id": "nurse-workstations",
+      "name": "Ward nurse workstations",
+      "type": "Workstation",
+      "source_component": "c-nurse-ws",
+      "defenses": []
+    }
+  ],
+  "links": [
+    {
+      "source_id": "vpn-gateway",
+      "field": "assignedNetwork",
+      "target_id": "vpn-pool"
+    },
+    {
+      "source_id": "vpn-gateway",
+      "field": "vpnCredentials",
+      "target_id": "contractor-account"
+    },
+    {
+      "source_id": "vpn-gateway",
+      "field": "vpnCredentials",
+      "target_id": "it-admin-account"
+    },
+    {
+      "source_id": "vpn-pool",
+      "field": "routedTo",
+      "target_id": "server-net"
+    },
+    {
+      "source_id": "server-net",
+      "field": "machines",
+      "target_id": "file-server"
+    },
+    {
+      "source_id": "server-net",
+      "field": "machines",
+      "target_id": "domain-controller"
+    },
+    {
+      "source_id": "server-net",
+      "field": "machines",
+      "target_id": "his-server"
+    },
+    {
+      "source_id": "domain-admin",
+      "field": "machines",
+      "target_id": "domain-controller"
+    },
+    {
+      "source_id": "domain-admin",
+      "field": "machines",
+      "target_id": "file-server"
+    },
+    {
+      "source_id": "domain-admin",
+      "field": "machines",
+      "target_id": "his-server"
+    },
+    {
+      "source_id": "domain-admin",
+      "field": "machines",
+      "target_id": "nurse-workstations"
+    },
+    {
+      "source_id": "file-server",
+      "field": "storedData",
+      "target_id": "deploy-script"
+    },
+    {
+      "source_id": "deploy-script",
+      "field": "containedCredentials",
+      "target_id": "domain-admin"
+    },
+    {
+      "source_id": "his-server",
+      "field": "storedData",
+      "target_id": "patient-db"
+    }
+  ]
+}

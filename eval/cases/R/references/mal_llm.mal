@@ -1,0 +1,40 @@
+#id: "org.mal-lang.customlang"
+#version: "1.0.0"
+
+category Infrastructure {
+  asset Operator {
+    | launchPhishing -> phishingHit
+    | IsVulnerableToPhishing -> phishingHit
+    & phishingHit [Exponential(0.1)] -> usesCredentials.extract
+    # PhishingAwarenessTrainingProvided -> IsVulnerableToPhishing
+  }
+  asset Credentials {
+    | extract -> compromiseAndUse
+    | AreStaleCredentialsUsable -> compromiseAndUse
+    & compromiseAndUse -> authenticatorsForMachines.login
+    # AreCredentialsRotated -> AreStaleCredentialsUsable
+  }
+  asset Machine {
+    | login -> gainEntry
+    | MFAIsCompromisedOrAbsent -> gainEntry
+    & gainEntry -> attemptLateralMovement
+    | attemptLateralMovement -> performLateralLink
+    | MachineAllowsUnrestrictedLinks -> performLateralLink
+    & performLateralLink -> connectedGateways.acceptInboundLink
+    # IsMFAActive -> MFAIsCompromisedOrAbsent
+    # IsNetworkSegmentedForMachine -> MachineAllowsUnrestrictedLinks
+  }
+  asset Gateway {
+    | acceptInboundLink -> forwardLinkToMachine
+    | GatewayAllowsUnrestrictedForwarding -> forwardLinkToMachine
+    & forwardLinkToMachine -> accessibleMachines.login
+    # IsGatewayNetworkSegmented -> GatewayAllowsUnrestrictedForwarding
+  }
+}
+
+associations {
+  Gateway [accessibleMachines] * <-- LinkAccess --> * [connectedGateways] Machine
+  Operator [usesCredentials] * <-- OperatorCredentialShare --> * [usedByOperators] Credentials
+  Machine [requiresCredentials] * <-- MachineCredentialAuth --> * [authenticatorsForMachines] Credentials
+}
+

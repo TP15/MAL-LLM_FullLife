@@ -1,0 +1,148 @@
+{
+  "assets": {
+    "0": {
+      "associated_assets": {
+        "machines": {
+          "2": "laptop-alice",
+          "3": "db-server"
+        }
+      },
+      "extras": {
+        "display_name": "Office LAN",
+        "source_component": "c-office-lan"
+      },
+      "name": "office-lan",
+      "type": "Network"
+    },
+    "1": {
+      "associated_assets": {
+        "ownedCredentials": {
+          "4": "cred-alice"
+        },
+        "workstations": {
+          "2": "laptop-alice"
+        }
+      },
+      "defenses": {
+        "securityAwarenessTraining": 0.0
+      },
+      "extras": {
+        "display_name": "Alice",
+        "source_component": "c-alice"
+      },
+      "name": "alice",
+      "type": "User"
+    },
+    "2": {
+      "associated_assets": {
+        "cachedCredentials": {
+          "5": "cred-admin"
+        },
+        "credentials": {
+          "4": "cred-alice",
+          "5": "cred-admin"
+        },
+        "networks": {
+          "0": "office-lan"
+        },
+        "users": {
+          "1": "alice"
+        }
+      },
+      "defenses": {
+        "patched": 1.0
+      },
+      "extras": {
+        "display_name": "Alice's laptop",
+        "source_component": "c-laptop"
+      },
+      "name": "laptop-alice",
+      "type": "Workstation"
+    },
+    "3": {
+      "associated_assets": {
+        "credentials": {
+          "5": "cred-admin"
+        },
+        "networks": {
+          "0": "office-lan"
+        },
+        "storedData": {
+          "6": "customer-db"
+        }
+      },
+      "defenses": {
+        "patched": 0.0
+      },
+      "extras": {
+        "display_name": "Database server",
+        "source_component": "c-db-server"
+      },
+      "name": "db-server",
+      "type": "DatabaseServer"
+    },
+    "4": {
+      "associated_assets": {
+        "machines": {
+          "2": "laptop-alice"
+        },
+        "owners": {
+          "1": "alice"
+        }
+      },
+      "defenses": {
+        "mfa": 0.0
+      },
+      "extras": {
+        "display_name": "Account alice",
+        "source_component": "c-alice-account"
+      },
+      "name": "cred-alice",
+      "type": "Credentials"
+    },
+    "5": {
+      "associated_assets": {
+        "cachedOn": {
+          "2": "laptop-alice"
+        },
+        "machines": {
+          "2": "laptop-alice",
+          "3": "db-server"
+        }
+      },
+      "defenses": {
+        "mfa": 0.0
+      },
+      "extras": {
+        "display_name": "Account admin",
+        "source_component": "c-admin-account"
+      },
+      "name": "cred-admin",
+      "type": "Credentials"
+    },
+    "6": {
+      "associated_assets": {
+        "host": {
+          "3": "db-server"
+        }
+      },
+      "defenses": {
+        "encrypted": 0.0
+      },
+      "extras": {
+        "display_name": "Customer database",
+        "source_component": "c-customer-db"
+      },
+      "name": "customer-db",
+      "type": "Data"
+    }
+  },
+  "metadata": {
+    "MAL-Toolbox Version": "2.11.0",
+    "info": "Created by the mal-toolbox model python module.",
+    "langID": "org.mal-lang.webshoplang",
+    "langVersion": "1.0.0",
+    "malVersion": "0.1.0-SNAPSHOT",
+    "name": "instance"
+  }
+}

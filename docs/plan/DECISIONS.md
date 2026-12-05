@@ -347,3 +347,63 @@ upstream elements" rule is unchanged). Decisions may reference base elements. Th
 with their own `user info` (no LLM call); the base's steps are not re-described. Tier 0 shows the extension verbatim
 and the base as a one-line-per-asset summary (coreLang: ~12k instead of ~114k characters).
 Evaluation: runs with a base language are a separate condition (different prompt and artifact size).
+
+### D-043 LLM judges for the evaluation — ACCEPTED (WP7)
+Judged scores (requirements of case R, ExPerT of the MITRE techniques) come from three LLM judges, one per
+provider family (Gemini, Claude, OpenAI), never from humans. Each judged scorer runs with every judge; records are
+stored per (generator, judge). The headline value is the mean of the judges of the *other* families; the
+self-judged value is stored separately and the difference is reported as homologous bias (named as a threat in
+ER 2025). Agreement: Krippendorff's alpha per decision type (nominal for present / matched, ordinal for the
+LOW/MEDIUM/HIGH levels); decisions without a strict majority are `uncertain` and counted. Judges run at
+temperature 0 (`MALC_EVAL_JUDGE_TEMPERATURE`, `None` for models that reject a temperature); every raw answer is a
+content-addressed blob indexed by sha256(model, temperature, system, prompt, schema), so scores can be recomputed
+offline without calls (NFR-2). Judge claims are checked: a requirement verdict needs an evidence quote that occurs
+in the language (otherwise the answer is invalid and counted); ExPerT counts and metrics are computed by code from
+the pair IDs (`matched` = valid pairs, `reference_only` / `generated_only` = aspects in no valid pair; the judge's
+own unmatched lists are kept as `*_reported`). The ExPerT prompts 3a–3d are used verbatim; only a structured-output
+schema is added (the 3a aspect list is wrapped as `{"aspects": [...]}` because providers need an object at the
+root) plus a one-line system prompt. 3c/3d run per matched pair (FR-22) or once over all matched evidence
+(`MALC_EVAL_EXPERT_ALIGNMENT=combined`, as the ER 2025 results were produced; 2 instead of 2 × pairs calls).
+Requirements: `lenient` = the judge's verdict; `strict` additionally needs a `strict_names` entry of the catalogue
+as identifier or in the quote (REQ-15: `AuthData`). Offline judges `fake-a/b/c` (three slightly different string
+rules) exist for tests and the offline demo only; their scores mean nothing.
+
+### D-044 Historical MAL-LLM baseline as prompt only — ACCEPTED (WP7)
+The baseline for new runs is the MAL-LLM process of ER 2025 reduced to what it was: one LLM call with the legacy
+system prompt and Pydantic schema (verbatim from the ER 2025 notebook, identical to
+`MAL-LLM Backend/deployment_folder/main.py`; `eval/baselines/mal_llm_2025/`), no retrieval, no compiler loop, no
+rationale. It replaces the Base-LLM of ER 2025 as baseline for new runs; the ER 2025 rows stay as published
+reference rows. The transpiler is the notebook's `json_to_mal` with one change: the association line of the
+backend (`end1_role` next to `end1`). Only this combination reproduces the stored ER 2025 MAL-LLM output byte for
+byte (the notebook alone swaps association roles; the backend alone breaks TTC and step types), checked by a unit
+test on the stored answer. The result is stored as `mal_source` only (the legacy JSON does not fit the copilot
+schema) and validated by the same independent validator; evaluation runs never pass a gate on the LLM's word.
+Finding: the ER 2025 MAL-LLM output fails the mal-toolbox check (`MALC_SEMANTIC`, inverted roles of one
+association) although ER 2025 reports 0 syntax errors; table A shows the published value as reference row and the
+recomputed one next to it. Open risk (M4 stop-and-ask item): the legacy schema has non-ASCII property names
+(`λ`, `μ`, `σ`, `σ²`); whether Claude and OpenAI structured outputs accept it unchanged can only be checked with
+real calls (M10).
+
+### D-045 Context mode for ablation — ACCEPTED (WP7)
+`MALC_CONTEXT_MODE` / `LifecycleContext.context_mode`: `full` (default, all sections), `artifact_only` (Tier 0 +
+task only), `no_decisions` (drops only the design decisions). Selectable for evaluation runs only; normal runs stay
+`full` (the demo regression is byte-identical). The mode is stored in the LCO, copied by branching and written to
+the ledger CSV, so every number can be traced to the context it was produced with.
+
+### D-046 No human participants in the evaluation — ACCEPTED (owner, December 2026)
+The quantitative evaluation of ER 2025 compared MAL-LLM with six human participants (P1–P6). The new evaluation
+(WP7) does not repeat or reuse that comparison: it compares the historical MAL-LLM process (D-044) with the new
+copilots under the same setup, and the reference cases (the CTI cases and their reference languages) are the
+gold standard. Consequently no participant output, score or time is stored in `eval/cases`, table A has only the
+LLM rows of ER 2025 (Base-LLM, MAL-LLM), and no pseudonymisation mapping exists. WP7 FR-2, FR-30 and NFR-6 were
+changed accordingly.
+
+### D-047 Reference artefacts of L2 and L3 drafted by Claude, reviewed by the owner — ACCEPTED (owner, December 2026)
+The reference language, instance model, simulation config and metrics of the lifecycle cases L2 and L3 are
+written by Claude and become gold standard only after the owner's review (until then the case descriptions say
+DRAFT). To keep the review small and the numbers trustworthy, only `language.mal`, `instance_spec.json` (stage-2
+copilot schema) and `sim_config.json` are hand-written; `instance_model.json` and `metrics.json` are generated by
+`eval/tools/build_lifecycle_references.py`, which first runs the gate validators (stage-1 validator, conformance
+checker, sim-config validator). A unit test keeps all lifecycle references valid and their metrics reproducible.
+Risk for the paper: references and copilot outputs come from the same model family, so table C should state who
+wrote and who reviewed the references.

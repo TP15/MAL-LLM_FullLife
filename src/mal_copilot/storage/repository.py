@@ -27,9 +27,11 @@ from mal_copilot.lco.caps import check_caps, check_image_description, check_reso
 from mal_copilot.lco.ids import new_uuid, next_sequential_id, validate_element_name
 from mal_copilot.lco.models import (
     ArtifactKind,
+    ContextMode,
     DecisionDraft,
     DesignDecision,
     DigestDraft,
+    EvalTag,
     GateEvent,
     GateEventDraft,
     GlossaryEntry,
@@ -95,11 +97,20 @@ class LCORepository:
 
     # ---- runs ----------------------------------------------------------------------------------
 
-    def create_run(self, intent: UserIntent, run_id: str | None = None, name: str | None = None) -> str:
+    def create_run(
+        self,
+        intent: UserIntent,
+        run_id: str | None = None,
+        name: str | None = None,
+        context_mode: ContextMode = "full",
+        eval_tag: EvalTag | None = None,
+    ) -> str:
         run_id = run_id or new_uuid()
         lco = LifecycleContext(
             run_id=run_id,
             name=name,
+            context_mode=context_mode,
+            eval_tag=eval_tag,
             created_at=utcnow(),
             user_intent=intent,
             stage_status={s: StageStatus.NOT_STARTED for s in StageId},
@@ -124,6 +135,7 @@ class LCORepository:
                     run_id=run_id,
                     name=lco.name,
                     forked_from=lco.forked_from,
+                    eval_tag=lco.eval_tag,
                     created_at=lco.created_at,
                     stage_status=lco.stage_status,
                     intent_preview=lco.user_intent.text[:120],
@@ -133,6 +145,15 @@ class LCORepository:
             )
         summaries.sort(key=lambda s: s.created_at, reverse=True)
         return summaries[:limit]
+
+    def set_eval_settings(self, run_id: str, context_mode: ContextMode, eval_tag: EvalTag) -> None:
+        """Tag a run as an evaluation run and set its context mode (WP7; used for branch runs)."""
+
+        def change(lco: LifecycleContext) -> None:
+            lco.context_mode = context_mode
+            lco.eval_tag = eval_tag
+
+        self._mutate(run_id, change)
 
     def set_stage_status(self, run_id: str, stage: StageId, status: StageStatus) -> None:
         def change(lco: LifecycleContext) -> None:
