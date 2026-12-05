@@ -347,3 +347,11 @@ upstream elements" rule is unchanged). Decisions may reference base elements. Th
 with their own `user info` (no LLM call); the base's steps are not re-described. Tier 0 shows the extension verbatim
 and the base as a one-line-per-asset summary (coreLang: ~12k instead of ~114k characters).
 Evaluation: runs with a base language are a separate condition (different prompt and artifact size).
+
+### D-046 No human participants in the evaluation — ACCEPTED (owner, December 2026)
+The quantitative evaluation of ER 2025 compared MAL-LLM with six human participants (P1–P6). The new evaluation
+(WP7) does not repeat or reuse that comparison: it compares the historical MAL-LLM process (D-044) with the new
+copilots under the same setup, and the reference cases (the CTI cases and their reference languages) are the
+gold standard. Consequently no participant output, score or time is stored in `eval/cases`, table A has only the
+LLM rows of ER 2025 (Base-LLM, MAL-LLM), and no pseudonymisation mapping exists. WP7 FR-2, FR-30 and NFR-6 were
+changed accordingly.

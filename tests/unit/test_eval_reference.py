@@ -48,7 +48,6 @@ def test_requirement_scores_consistent() -> None:
     assert [c["id"] for c in catalogue if c["strict_name"]] == ["REQ-15"]
     by_id = {m["id"]: m for m in REF["table1"]["methods"]}
     assert by_id["mal_llm"]["requirements_present"] == 19 and by_id["base_llm"]["requirements_present"] == 14
-    assert REF["pseudonymisation"]["mapping_confirmed"]
     for m in by_id.values():
         assert sum(m["items"].values()) == m["requirements_present"] == 20 - m["semantic_errors"]
         assert REG.get("R").has_reference(m["id"])
@@ -64,13 +63,10 @@ def test_cases_registered() -> None:
         assert case.reference_text("reference_language").strip()
 
 
-def test_no_participant_names_in_case_files() -> None:
-    """NFR-6: the R references are pseudonymised (only P1-P6)."""
+def test_no_participant_data() -> None:
+    """D-046: the human participants of ER 2025 are not part of the evaluation."""
+    assert [m["id"] for m in REF["table1"]["methods"]] == ["base_llm", "mal_llm"]
+    allowed = r"^(mal_llm|base_llm(_corrected)?|catalogue|incident_report(_notebook)?|case)\."
     for path in REG.get("R").root.rglob("*"):
         if path.is_file():
-            text = path.read_text(encoding="utf-8")
-            assert not re.search(r"(?i)org\.mal-lang\.thomas", text)
-            assert re.match(
-                r"^(P[1-6](_corrected)?|mal_llm|base_llm(_corrected)?|catalogue|incident_report|case)\.",
-                path.name,
-            ), path.name
+            assert re.match(allowed, path.name), path.name

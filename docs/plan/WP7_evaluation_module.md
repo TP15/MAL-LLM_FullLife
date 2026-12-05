@@ -19,7 +19,8 @@ and the automatic gate approval differ. The evaluation never changes the behavio
 - Human scoring of any quantitative result. All scoring is automatic (compiler, deterministic code,
   LLM judges). Agreement between judges is the quality signal.
 - New simulation semantics (D-010 stays as decided).
-- Re-running the human participants of ER 2025; their values are stored as fixed reference data.
+- The human participants of ER 2025 (D-046): neither re-run nor compared. The comparison is between the historical
+  MAL-LLM process and the new copilots; the reference cases (CTI cases, enterpriseLang references) are the gold standard.
 
 ## 3. Terms
 | Term | Meaning |
@@ -38,9 +39,9 @@ and the automatic gate approval differ. The evaluation never changes the behavio
 - **FR-1** Cases are stored as folders under `eval/cases/<case_id>/` with a `case.yaml` (id, title, kind,
   inputs, references, scorers) and the input files. Kinds: `stage1_requirements` (R), `stage1_reference`
   (T1–T5), `lifecycle` (L1–L3).
-- **FR-2** Case R contains: the incident report IR-2025-0427 (text), the 20-requirement catalogue (id, section,
-  item, description, notes, strict-name flag), and the reference artefacts of ER 2025 (MAL-LLM output,
-  Base-LLM output, P1–P6 outputs, pseudonymised).
+- **FR-2** Case R contains: the incident report IR-2025-0427 (the text given to MAL-LLM in ER 2025), the
+  20-requirement catalogue (id, section, item, description, notes, strict-name flag), and the reference artefacts
+  of ER 2025 (MAL-LLM output with its JSON model, Base-LLM output). No participant outputs (D-046).
 - **FR-3** Cases T1–T5 contain: the input text of the MITRE page, the enterpriseLang reference `.mal`, the
   MAL-LLM output of ER 2025, and both the ID used in the ER paper and the actual ATT&CK ID
   (T0817/T1189, T0819/T1190, T0862/T0862, T0865/T1566.001, T0866/T1133).
@@ -145,7 +146,7 @@ All scorers are pure functions over stored artefacts plus, where named, judge ca
 - **FR-29** Aggregation is deterministic code: per case and condition median and range over repetitions;
   paired differences between context modes per case; no significance tests.
 - **FR-30** The tool renders the paper tables with ER 2025 reference rows: table A (case R: syntax errors,
-  semantic errors strict and lenient, time, size; rows for P1–P6, Base-LLM, MAL-LLM from FR-5, then new
+  semantic errors strict and lenient, time, size; rows for Base-LLM and MAL-LLM from FR-5 (D-046), then new
   stage 1 and historical baseline per provider), table B (T1–T5: F1 ER 2025, F1 new per provider with judge
   range, content, style), table C (L cases: probes held per mode, pass rates, reference agreement, input
   tokens). Export as CSV, Markdown and LaTeX (booktabs).
@@ -184,8 +185,8 @@ All scorers are pure functions over stored artefacts plus, where named, judge ca
 - **NFR-4 Cost control.** Dry run before every start, budget cap enforced, pilot available (FR-14, FR-15).
 - **NFR-5 Reproducibility.** Manifest per experiment; replay of any unit offline; commit hash in every table
   footer.
-- **NFR-6 Privacy.** Participant data of ER 2025 only pseudonymised (P1–P6); no names in files, UI or exports.
-  Filled-in task sheets of participants are not stored.
+- **NFR-6 Privacy.** No data of the ER 2025 participants is stored or shown (D-046): no outputs, scores, times
+  or task sheets.
 - **NFR-7 Tests.** Unit tests without network: scorers on fixtures, metric formulas against the ER 2025 counts
   (e.g. T1: 60 matched, 4 reference-only, 43 generated-only → P 0.58, R 0.94, F1 0.72), aggregation golden
   files, a full experiment with the fake provider and fake judges.
@@ -210,11 +211,11 @@ frontend/src/routes/eval/…
 
 ## 7. Milestones
 - [x] **M1 Reference data and cases R, T1–T5.** Import from TP15/MAL-LLM `EVAL_MAL` (catalogue, outputs,
-  inputs, ExPerT results), pseudonymise, write `er2025_reference.json`. *Check:* recomputed precision / recall /
+  inputs, ExPerT results), write `er2025_reference.json`. *Check:* recomputed precision / recall /
   F1 from the stored ExPerT counts equal table 2 of ER 2025 (to two decimals).
-  *Status:* done with `eval/tools/import_er2025.py` and the ER 2025 paper (tables 1 and 2 entered). The P1–P6
-  mapping is confirmed by table 1 (the six semantic-error counts are distinct). T1 and T2 match table 2 exactly;
-  T3–T5 differ by 0.01 from the stored ExPerT counts (owner informed; the published values are the reference rows).
+  *Status:* done with `eval/tools/import_er2025.py` and the ER 2025 paper (tables 1 and 2 entered). Only the
+  LLM rows of table 1 (D-046). T1 and T2 match table 2 exactly; T3–T5 differ by 0.01 from the stored ExPerT counts
+  (owner informed; the published values are the reference rows, the recomputed values are shown next to them).
 - [x] **M2 Context mode (I-1) and settings overrides.** *Check:* assembler tests per mode; normal runs unchanged
   (demo regression byte-identical).
 - [ ] **M3 Experiment engine.** YAML, queue, idempotency, manifest, auto-approval, recording, dry run, budget.
@@ -234,7 +235,6 @@ M1–M9 ticked; Q1–Q10 runnable from UI and CLI with the fake provider; tables
 reference rows exactly; normal runs unchanged; M10 pilot reported.
 
 ## 9. Stop and ask the owner if
-- The pseudonymisation mapping of P1–P6 is needed (M1).
 - The legacy prompt or schema cannot be run unchanged with Claude or OpenAI (M4).
 - Probes for L1–L3 are ready to freeze (M6).
 - The cost estimate of M10 exceeds the agreed budget.
