@@ -90,3 +90,17 @@ def test_q8_and_q10_on_recorded_runs(engine):
     replay = {r.unit_id: r.values for r in current_records(engine, "Q10")}
     assert all(v["replay_identical"] for k, v in replay.items() if not k.startswith("seeds|"))
     assert replay["seeds|L1"]["seeds"] == 3 and replay["seeds|L1"]["p_success_spread"] is not None
+
+
+@pytest.mark.parametrize("case_id", ["L1", "L2", "L3"])
+def test_lifecycle_references_valid_and_reproducible(case_id):
+    """References pass the gate validators and their metrics are reproduced by the simulation job (D-047)."""
+    import importlib.util
+
+    path = EVAL / "tools" / "build_lifecycle_references.py"
+    spec = importlib.util.spec_from_file_location("build_lifecycle_references", path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.build(case_id, check_only=True) == []
+    assert CASES.get(case_id).has_reference("reference_metrics")

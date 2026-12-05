@@ -1,0 +1,219 @@
+{
+  "assets": {
+    "0": {
+      "associated_assets": {
+        "assignedNetwork": {
+          "1": "vpn-pool"
+        },
+        "vpnCredentials": {
+          "3": "contractor-account",
+          "4": "it-admin-account"
+        }
+      },
+      "defenses": {
+        "mfa": 0.0
+      },
+      "extras": {
+        "display_name": "VPN gateway",
+        "source_component": "c-vpn-gateway"
+      },
+      "name": "vpn-gateway",
+      "type": "VpnGateway"
+    },
+    "1": {
+      "associated_assets": {
+        "gateways": {
+          "0": "vpn-gateway"
+        },
+        "routedTo": {
+          "2": "server-net"
+        }
+      },
+      "extras": {
+        "display_name": "VPN address pool",
+        "source_component": "c-vpn-pool"
+      },
+      "name": "vpn-pool",
+      "type": "Network"
+    },
+    "2": {
+      "associated_assets": {
+        "machines": {
+          "5": "file-server",
+          "6": "domain-controller",
+          "8": "his-server"
+        },
+        "routedFrom": {
+          "1": "vpn-pool"
+        }
+      },
+      "defenses": {
+        "segmented": 0.0
+      },
+      "extras": {
+        "display_name": "Clinical server network",
+        "source_component": "c-server-net"
+      },
+      "name": "server-net",
+      "type": "Network"
+    },
+    "3": {
+      "associated_assets": {
+        "gateways": {
+          "0": "vpn-gateway"
+        }
+      },
+      "extras": {
+        "display_name": "Radiology contractor account",
+        "source_component": "c-contractor-account"
+      },
+      "name": "contractor-account",
+      "type": "Credentials"
+    },
+    "4": {
+      "associated_assets": {
+        "gateways": {
+          "0": "vpn-gateway"
+        }
+      },
+      "extras": {
+        "display_name": "IT administrator account",
+        "source_component": "c-it-admin-account"
+      },
+      "name": "it-admin-account",
+      "type": "Credentials"
+    },
+    "5": {
+      "associated_assets": {
+        "credentials": {
+          "7": "domain-admin"
+        },
+        "networks": {
+          "2": "server-net"
+        },
+        "storedData": {
+          "10": "deploy-script"
+        }
+      },
+      "defenses": {
+        "patched": 0.0
+      },
+      "extras": {
+        "display_name": "File server",
+        "source_component": "c-file-server"
+      },
+      "name": "file-server",
+      "type": "Server"
+    },
+    "6": {
+      "associated_assets": {
+        "credentials": {
+          "7": "domain-admin"
+        },
+        "networks": {
+          "2": "server-net"
+        }
+      },
+      "defenses": {
+        "patched": 1.0
+      },
+      "extras": {
+        "display_name": "Domain controller",
+        "source_component": "c-dc"
+      },
+      "name": "domain-controller",
+      "type": "DomainController"
+    },
+    "7": {
+      "associated_assets": {
+        "containingData": {
+          "10": "deploy-script"
+        },
+        "machines": {
+          "5": "file-server",
+          "6": "domain-controller",
+          "8": "his-server",
+          "11": "nurse-workstations"
+        }
+      },
+      "extras": {
+        "display_name": "Domain administrator account",
+        "source_component": "c-domain-admin"
+      },
+      "name": "domain-admin",
+      "type": "Credentials"
+    },
+    "8": {
+      "associated_assets": {
+        "credentials": {
+          "7": "domain-admin"
+        },
+        "networks": {
+          "2": "server-net"
+        },
+        "storedData": {
+          "9": "patient-db"
+        }
+      },
+      "defenses": {
+        "patched": 1.0
+      },
+      "extras": {
+        "display_name": "HIS server",
+        "source_component": "c-his-server"
+      },
+      "name": "his-server",
+      "type": "Server"
+    },
+    "9": {
+      "associated_assets": {
+        "host": {
+          "8": "his-server"
+        }
+      },
+      "extras": {
+        "display_name": "Patient database",
+        "source_component": "c-patient-db"
+      },
+      "name": "patient-db",
+      "type": "Data"
+    },
+    "10": {
+      "associated_assets": {
+        "containedCredentials": {
+          "7": "domain-admin"
+        },
+        "host": {
+          "5": "file-server"
+        }
+      },
+      "extras": {
+        "display_name": "Deployment script with password",
+        "source_component": "c-deploy-script"
+      },
+      "name": "deploy-script",
+      "type": "Data"
+    },
+    "11": {
+      "associated_assets": {
+        "credentials": {
+          "7": "domain-admin"
+        }
+      },
+      "extras": {
+        "display_name": "Ward nurse workstations",
+        "source_component": "c-nurse-ws"
+      },
+      "name": "nurse-workstations",
+      "type": "Workstation"
+    }
+  },
+  "metadata": {
+    "MAL-Toolbox Version": "2.11.0",
+    "info": "Created by the mal-toolbox model python module.",
+    "langID": "org.mal-lang.hospitallang",
+    "langVersion": "1.0.0",
+    "malVersion": "0.1.0-SNAPSHOT",
+    "name": "L2"
+  }
+}

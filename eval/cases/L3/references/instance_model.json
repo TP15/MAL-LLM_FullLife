@@ -1,0 +1,221 @@
+{
+  "assets": {
+    "0": {
+      "associated_assets": {
+        "laptops": {
+          "1": "dev-laptop"
+        },
+        "ownedTokens": {
+          "2": "pat"
+        }
+      },
+      "extras": {
+        "display_name": "Developer",
+        "source_component": "c-developer"
+      },
+      "name": "developer",
+      "type": "Developer"
+    },
+    "1": {
+      "associated_assets": {
+        "developers": {
+          "0": "developer"
+        },
+        "storedTokens": {
+          "2": "pat"
+        }
+      },
+      "extras": {
+        "display_name": "Developer laptop",
+        "source_component": "c-dev-laptop"
+      },
+      "name": "dev-laptop",
+      "type": "Workstation"
+    },
+    "2": {
+      "associated_assets": {
+        "laptops": {
+          "1": "dev-laptop"
+        },
+        "owners": {
+          "0": "developer"
+        },
+        "platforms": {
+          "3": "scm"
+        }
+      },
+      "extras": {
+        "display_name": "Personal access token",
+        "source_component": "c-pat"
+      },
+      "name": "pat",
+      "type": "AccessToken"
+    },
+    "3": {
+      "associated_assets": {
+        "branches": {
+          "4": "main-branch",
+          "5": "feature-branches"
+        },
+        "tokens": {
+          "2": "pat"
+        }
+      },
+      "extras": {
+        "display_name": "Source code platform",
+        "source_component": "c-scm"
+      },
+      "name": "scm",
+      "type": "SourceCodePlatform"
+    },
+    "4": {
+      "associated_assets": {
+        "buildScripts": {
+          "6": "build-script"
+        },
+        "platform": {
+          "3": "scm"
+        }
+      },
+      "defenses": {
+        "branchProtection": 1.0
+      },
+      "extras": {
+        "display_name": "Main branch (protected)",
+        "source_component": "c-main-branch"
+      },
+      "name": "main-branch",
+      "type": "Branch"
+    },
+    "5": {
+      "associated_assets": {
+        "buildScripts": {
+          "6": "build-script"
+        },
+        "platform": {
+          "3": "scm"
+        }
+      },
+      "defenses": {
+        "branchProtection": 0.0
+      },
+      "extras": {
+        "display_name": "Feature branches",
+        "source_component": "c-feature-branch"
+      },
+      "name": "feature-branches",
+      "type": "Branch"
+    },
+    "6": {
+      "associated_assets": {
+        "branches": {
+          "4": "main-branch",
+          "5": "feature-branches"
+        },
+        "runners": {
+          "7": "ci-runner"
+        }
+      },
+      "extras": {
+        "display_name": "Build script",
+        "source_component": "c-build-script"
+      },
+      "name": "build-script",
+      "type": "BuildScript"
+    },
+    "7": {
+      "associated_assets": {
+        "buildScripts": {
+          "6": "build-script"
+        },
+        "environmentSecrets": {
+          "9": "signing-key"
+        },
+        "serviceAccount": {
+          "8": "ci-service-account"
+        }
+      },
+      "extras": {
+        "display_name": "CI runner",
+        "source_component": "c-ci-runner"
+      },
+      "name": "ci-runner",
+      "type": "CiRunner"
+    },
+    "8": {
+      "associated_assets": {
+        "runners": {
+          "7": "ci-runner"
+        },
+        "updateServers": {
+          "10": "update-server"
+        }
+      },
+      "extras": {
+        "display_name": "CI service account",
+        "source_component": "c-service-account"
+      },
+      "name": "ci-service-account",
+      "type": "ServiceAccount"
+    },
+    "9": {
+      "associated_assets": {
+        "runners": {
+          "7": "ci-runner"
+        },
+        "updateServers": {
+          "10": "update-server"
+        }
+      },
+      "defenses": {
+        "hsm": 0.0
+      },
+      "extras": {
+        "display_name": "Package-signing key",
+        "source_component": "c-signing-key"
+      },
+      "name": "signing-key",
+      "type": "SigningKey"
+    },
+    "10": {
+      "associated_assets": {
+        "agents": {
+          "11": "customer-agents"
+        },
+        "signingKeys": {
+          "9": "signing-key"
+        },
+        "uploaders": {
+          "8": "ci-service-account"
+        }
+      },
+      "extras": {
+        "display_name": "Public update server",
+        "source_component": "c-update-server"
+      },
+      "name": "update-server",
+      "type": "UpdateServer"
+    },
+    "11": {
+      "associated_assets": {
+        "updateServers": {
+          "10": "update-server"
+        }
+      },
+      "extras": {
+        "display_name": "Customer agents",
+        "source_component": "c-customer-agent"
+      },
+      "name": "customer-agents",
+      "type": "CustomerAgent"
+    }
+  },
+  "metadata": {
+    "MAL-Toolbox Version": "2.11.0",
+    "info": "Created by the mal-toolbox model python module.",
+    "langID": "org.mal-lang.cicdlang",
+    "langVersion": "1.0.0",
+    "malVersion": "0.1.0-SNAPSHOT",
+    "name": "L3"
+  }
+}

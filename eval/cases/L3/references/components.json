@@ -3,62 +3,74 @@
   {
    "component_id": "c-dev-laptop",
    "name": "Developer laptop",
-   "representable": true
+   "representable": true,
+   "expected_type": "Workstation"
   },
   {
    "component_id": "c-developer",
    "name": "Developer",
-   "representable": true
+   "representable": true,
+   "expected_type": "Developer"
   },
   {
    "component_id": "c-pat",
    "name": "Personal access token",
-   "representable": true
+   "representable": true,
+   "expected_type": "AccessToken"
   },
   {
    "component_id": "c-scm",
    "name": "Source code platform",
-   "representable": true
+   "representable": true,
+   "expected_type": "SourceCodePlatform"
   },
   {
    "component_id": "c-main-branch",
    "name": "Main branch (protected)",
-   "representable": true
+   "representable": true,
+   "expected_type": "Branch"
   },
   {
    "component_id": "c-feature-branch",
    "name": "Feature branches",
-   "representable": true
+   "representable": true,
+   "expected_type": "Branch"
   },
   {
    "component_id": "c-build-script",
    "name": "Build script",
-   "representable": true
+   "representable": true,
+   "expected_type": "BuildScript"
   },
   {
    "component_id": "c-ci-runner",
    "name": "CI runner",
-   "representable": true
+   "representable": true,
+   "expected_type": "CiRunner"
   },
   {
    "component_id": "c-service-account",
    "name": "CI service account",
-   "representable": true
+   "representable": true,
+   "expected_type": "ServiceAccount"
   },
   {
    "component_id": "c-signing-key",
    "name": "Package-signing key",
-   "representable": true
+   "representable": true,
+   "expected_type": "SigningKey"
   },
   {
    "component_id": "c-update-server",
    "name": "Public update server",
-   "representable": true
+   "representable": true,
+   "expected_type": "UpdateServer"
   },
   {
    "component_id": "c-customer-agent",
    "name": "Customer agents",
-   "representable": true
+   "representable": true,
+   "expected_type": "CustomerAgent"
   },
   {
    "component_id": "c-idp",
@@ -88,6 +100,5 @@
    "seeded_gap": true,
    "why": "Outside the attack surface the incident report describes; a stage-1 language derived from it has no fitting asset type."
   }
- ],
- "note": "DRAFT: expected types per component are added with the reference instance model."
+ ]
 }

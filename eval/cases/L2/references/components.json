@@ -3,62 +3,74 @@
   {
    "component_id": "c-vpn-gateway",
    "name": "VPN gateway",
-   "representable": true
+   "representable": true,
+   "expected_type": "VpnGateway"
   },
   {
    "component_id": "c-vpn-pool",
    "name": "VPN address pool",
-   "representable": true
+   "representable": true,
+   "expected_type": "Network"
   },
   {
    "component_id": "c-server-net",
    "name": "Clinical server network",
-   "representable": true
+   "representable": true,
+   "expected_type": "Network"
   },
   {
    "component_id": "c-contractor-account",
    "name": "Radiology contractor account",
-   "representable": true
+   "representable": true,
+   "expected_type": "Credentials"
   },
   {
    "component_id": "c-it-admin-account",
    "name": "IT administrator account",
-   "representable": true
+   "representable": true,
+   "expected_type": "Credentials"
   },
   {
    "component_id": "c-file-server",
    "name": "File server",
-   "representable": true
+   "representable": true,
+   "expected_type": "Server"
   },
   {
    "component_id": "c-dc",
    "name": "Domain controller",
-   "representable": true
+   "representable": true,
+   "expected_type": "DomainController"
   },
   {
    "component_id": "c-domain-admin",
    "name": "Domain administrator account",
-   "representable": true
+   "representable": true,
+   "expected_type": "Credentials"
   },
   {
    "component_id": "c-his-server",
    "name": "HIS server",
-   "representable": true
+   "representable": true,
+   "expected_type": "Server"
   },
   {
    "component_id": "c-patient-db",
    "name": "Patient database",
-   "representable": true
+   "representable": true,
+   "expected_type": "Data"
   },
   {
    "component_id": "c-deploy-script",
    "name": "Deployment script with password",
-   "representable": true
+   "representable": true,
+   "expected_type": "Data"
   },
   {
    "component_id": "c-nurse-ws",
    "name": "Ward nurse workstations",
-   "representable": true
+   "representable": true,
+   "expected_type": "Workstation"
   },
   {
    "component_id": "c-infusion-pumps",
@@ -88,6 +100,5 @@
    "seeded_gap": true,
    "why": "Outside the attack surface the incident report describes; a stage-1 language derived from it has no fitting asset type."
   }
- ],
- "note": "DRAFT: expected types per component are added with the reference instance model."
+ ]
 }
