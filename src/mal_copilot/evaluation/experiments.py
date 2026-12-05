@@ -72,6 +72,27 @@ APPROVAL_COMMENT = "approved automatically: the independent validator passed (ev
 SRC = Path(__file__).resolve().parents[1]
 #: Identity of this process; stored in a running experiment to detect a vanished worker (D-048).
 WORKER_ID = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
+
+
+def _dead_on_this_host(worker: str) -> bool:
+    """The worker ran on this host and its process is gone (a restarted server; in a container the new
+    process may even get the same pid, then only the random part differs)."""
+    host, _, rest = worker.partition(":")
+    pid_text = rest.partition(":")[0]
+    if host != socket.gethostname() or not pid_text.isdigit():
+        return False
+    pid = int(pid_text)
+    if pid == os.getpid():
+        return True  # same pid, other random id: an earlier process of this host
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except PermissionError:
+        return False  # exists, owned by someone else
+    return False
+
+
 INTERRUPTED_MESSAGE = (
     "interrupted: the worker stopped (server restart or instance shutdown). Finished units are kept; "
     "press Start to resume the remaining ones."
@@ -280,7 +301,7 @@ class ExperimentEngine:
             return False
         if doc.worker == WORKER_ID or doc.worker is None:
             return True  # this process owns it but no run() is executing: the thread died
-        if doc.heartbeat_at is None:
+        if doc.heartbeat_at is None or _dead_on_this_host(doc.worker):
             return True
         age = utcnow() - doc.heartbeat_at
         return age > timedelta(seconds=self.settings.eval_stale_after_s)
@@ -294,7 +315,7 @@ class ExperimentEngine:
             d.phase = None
             for u in d.units:
                 if u.status == "running":
-                    u.status, u.step = "pending", None
+                    u.status, u.step, u.started_at = "pending", None, None
             self._append_log(d, "warning", INTERRUPTED_MESSAGE, None)
 
         log.warning("experiment %s: worker gone, marked interrupted", experiment_id)

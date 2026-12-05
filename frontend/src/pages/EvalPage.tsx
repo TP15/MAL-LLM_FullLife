@@ -106,9 +106,9 @@ function CasesTab() {
                   {detail.data.kind} · scorers {detail.data.scorers.join(", ") || "–"} · used by {detail.data.used_by.join(", ") || "–"}
                 </p>
               </div>
-              <a href={evalApi.caseDownloadUrl(detail.data.id)} download>
-                <Button size="sm"><Download className="mr-1 h-4 w-4" /> Download case {detail.data.id} (zip)</Button>
-              </a>
+              <Button size="sm" asChild>
+                <a href={evalApi.caseDownloadUrl(detail.data.id)} download><Download className="mr-1 h-4 w-4" /> Download case {detail.data.id} (zip)</a>
+              </Button>
             </div>
             {detail.data.purpose && (
               <section aria-label="Purpose">
@@ -150,11 +150,11 @@ function CasesTab() {
                       </td>
                       <td className="pr-2"><Badge variant="outline">{f.role}</Badge></td>
                       <td className="pr-2 text-muted-foreground">{f.note}</td>
-                      <td className="pr-2 text-right tabular-nums">{f.size_bytes == null ? "–" : formatBytes(f.size_bytes)}</td>
+                      <td className="whitespace-nowrap pr-2 text-right tabular-nums">{f.size_bytes == null ? "–" : formatBytes(f.size_bytes)}</td>
                       <td className="text-right">
-                        <a href={evalApi.caseDownloadUrl(detail.data.id, f.name)} download aria-label={`Download ${f.path}`}>
-                          <Button size="sm" variant="ghost"><Download className="h-4 w-4" /></Button>
-                        </a>
+                        <Button size="sm" variant="ghost" asChild>
+                          <a href={evalApi.caseDownloadUrl(detail.data.id, f.name)} download aria-label={`Download ${f.path}`} title={`Download ${f.path}${f.dir ? " (zip)" : ""}`}><Download className="h-4 w-4" /></a>
+                        </Button>
                       </td>
                     </tr>
                   ))}
@@ -358,7 +358,7 @@ function ProgressTab({ id }: { id: string }) {
         </div>
       </div>
       {s.message && s.status !== "running" && (
-        <Banner tone={STATUS_TONE[s.status] ?? "info"} title={`${s.status}: ${s.message}`}>
+        <Banner tone={STATUS_TONE[s.status] ?? "info"} title={s.message.startsWith(s.status) ? s.message : `${s.status}: ${s.message}`}>
           {(s.status === "interrupted" || s.status === "paused") && (
             <Button size="sm" className="mt-2" onClick={resume}><Play className="mr-1 h-4 w-4" /> Resume {s.last_start_pilot ? "pilot" : ""}</Button>
           )}
@@ -573,9 +573,9 @@ function ExportTab({ id }: { id: string }) {
   return (
     <div className="space-y-3 text-sm">
       <p>The archive holds the manifest, all LCO exports, the recorded model answers, the judge answers, every score record and one CSV per scorer.</p>
-      <a href={evalApi.exportUrl(id)} download={`${id}.zip`}>
-        <Button><Download className="mr-1 h-4 w-4" /> Download {id}.zip</Button>
-      </a>
+      <Button asChild>
+        <a href={evalApi.exportUrl(id)} download={`${id}.zip`}><Download className="mr-1 h-4 w-4" /> Download {id}.zip</a>
+      </Button>
       {m && (
         <SimpleTable
           columns={["Manifest", "Value"]}

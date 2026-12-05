@@ -173,11 +173,13 @@ def test_dead_worker_is_marked_interrupted_and_resumes(engine):
     def crashed(d):  # what a killed worker leaves behind
         d.status, d.worker, d.heartbeat_at = "running", WORKER_ID, utcnow()
         d.units[0].status, d.units[0].step = "running", "stage 1: copilot generates the language"
+        d.units[0].started_at = utcnow()
 
     engine.store.update("q1-dead", crashed)
     doc = engine.get("q1-dead")
     assert doc.status == "interrupted" and "Start" in doc.message
     assert doc.units[0].status == "pending" and doc.units[0].step is None
+    assert doc.units[0].started_at is None  # no ever-growing duration for a reset unit
     assert doc.log[-1].level == "warning"
 
     # another process with a fresh heartbeat still counts as running; a stale one does not
@@ -189,6 +191,24 @@ def test_dead_worker_is_marked_interrupted_and_resumes(engine):
     stale = timedelta(seconds=engine.settings.eval_stale_after_s + 1)
     engine.store.update("q1-dead", lambda d: elsewhere(d, stale))
     assert engine.get("q1-dead").status == "interrupted"
+
+    # a restarted server on the same host (other pid, or the same pid in a container) does not wait
+    import os
+    import socket
+    import subprocess
+    import sys
+
+    gone = subprocess.run(
+        [sys.executable, "-c", "import os; print(os.getpid())"], capture_output=True, text=True
+    )
+    host = socket.gethostname()
+    for worker in (f"{host}:{gone.stdout.strip()}:dead0001", f"{host}:{os.getpid()}:dead0002"):
+
+        def restarted(d, w=worker):
+            d.status, d.worker, d.heartbeat_at = "running", w, utcnow()
+
+        engine.store.update("q1-dead", restarted)
+        assert engine.get("q1-dead").status == "interrupted", worker
 
     resumed = engine.run("q1-dead")
     assert resumed.status == "finished"
