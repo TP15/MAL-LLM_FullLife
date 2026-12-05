@@ -1,0 +1,11 @@
+id: Q1
+title: New stage 1 vs. historical MAL-LLM on case R
+question: Does the new stage-1 copilot produce fewer syntax and semantic errors than the historical MAL-LLM process?
+generation: stage1
+cases: [R]
+factors:
+  provider: [gemini, anthropic, openai]
+  pipeline: [copilot, baseline]
+repetitions: 5
+scorers: [compiler, requirements, cost]
+judges: [gemini, anthropic, openai]

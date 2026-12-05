@@ -14,6 +14,7 @@ Example::
 from __future__ import annotations
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator
@@ -131,6 +132,23 @@ class Settings(BaseSettings):
     analysis_max_path_hops: int = 8  # longest path (in edges) the path search enumerates
     analysis_max_paths: int = 20  # paths returned per query (shortest first)
 
+    # --- evaluation (WP7) ---------------------------------------------------------------------------
+    #: Folder with cases, experiments, baselines and prompts of the evaluation (default: ``<repo>/eval``).
+    eval_dir: str | None = None
+    #: Judge models per judge ID (``gemini`` / ``anthropic`` / ``openai``); default: the provider's main
+    #: model.
+    eval_judge_models: dict[str, str] = Field(default_factory=dict)
+    #: Judges run at temperature 0 (NFR-2); ``None`` for models that reject a temperature.
+    eval_judge_temperature: float | None = 0.0
+    #: Parallel units per generator provider (FR-17); unlisted providers run one unit at a time.
+    eval_concurrency: dict[str, int] = Field(default_factory=dict)
+    #: Prices in currency units per million tokens: ``{"<model>": [input, output]}``. Needed for currency
+    #: budgets and cost estimates; without a price the cost of that model is unknown (never guessed).
+    eval_prices: dict[str, list[float]] = Field(default_factory=dict)
+    #: ExPerT 3c/3d: ``per_pair`` (one call per matched pair, spec FR-22) or ``combined`` (one call over all
+    #: matched evidence, as the ER 2025 results were produced; far fewer judge calls).
+    eval_expert_alignment: Literal["per_pair", "combined"] = "per_pair"
+
     # --- API -------------------------------------------------------------------------------------
     cors_origins: list[str] = Field(default_factory=lambda: ["*"])
 
@@ -166,6 +184,9 @@ class Settings(BaseSettings):
     def vision_model(self) -> str:
         """Model that turns uploaded images into text (D-037)."""
         return self.image_model or self.main_model()
+
+    def evaluation_dir(self) -> Path:
+        return Path(self.eval_dir) if self.eval_dir else Path(__file__).resolve().parents[2] / "eval"
 
     def allowed_models(self, provider: str) -> list[str]:
         """Models the UI may select for ``provider`` (configured allow-list or the defaults)."""

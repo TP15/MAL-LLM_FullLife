@@ -1,0 +1,17 @@
+Decide for every requirement of the catalogue whether the MAL language below fulfils it.
+
+Rules:
+1. A requirement is present when the language contains an element (category, asset, attack step, TTC, association,
+   defense) that models it. Semantically equivalent names count as present (e.g. "Credential" for "Credentials").
+2. For every requirement give an evidence quote: an exact, contiguous excerpt of the language (one or a few lines,
+   copied character by character) that shows the element. If the requirement is not present, give an empty quote.
+3. "identifier" is the name of the element in the language that fulfils the requirement (empty if not present).
+4. Answer for all requirements of the catalogue, in catalogue order, each exactly once.
+
+### CATALOGUE (JSON)
+[CATALOGUE_JSON]
+
+### MAL LANGUAGE
+```mal
+[MAL_CODE]
+```

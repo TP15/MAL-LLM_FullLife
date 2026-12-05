@@ -1,0 +1,421 @@
+{
+ "language_id": "org.mitre.attack.web_exploitation",
+ "version": "1.0.0",
+ "categories": [
+  {
+   "name": "ApplicationLayer",
+   "description": "ApplicationLayer",
+   "assets": [
+    {
+     "name": "WebServer",
+     "description": "WebServer",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "discoverVulnerabilities",
+       "step_type": "and",
+       "description": "discoverVulnerabilities",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.1
+        ]
+       },
+       "reaches": [
+        "exploitKnownVulnerability"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "exploitKnownVulnerability",
+       "step_type": "or",
+       "description": "exploitKnownVulnerability",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.5
+        ]
+       },
+       "reaches": [
+        "gainUnauthorizedAccess",
+        "dataStore.connect",
+        "internalNetworkDevice.gainNetworkAccess",
+        "webClient.exploitBrowserVulnerability"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "gainUnauthorizedAccess",
+       "step_type": "and",
+       "description": "gainUnauthorizedAccess",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         1.0
+        ]
+       },
+       "reaches": [
+        "uploadMaliciousFile",
+        "escalatePrivileges"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "uploadMaliciousFile",
+       "step_type": "and",
+       "description": "uploadMaliciousFile",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.8
+        ]
+       },
+       "reaches": [
+        "executeUploadedFile"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "executeUploadedFile",
+       "step_type": "and",
+       "description": "executeUploadedFile",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         2.0
+        ]
+       },
+       "reaches": [],
+       "append_reaches": false
+      },
+      {
+       "name": "escalatePrivileges",
+       "step_type": "or",
+       "description": "escalatePrivileges",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.3
+        ]
+       },
+       "reaches": [],
+       "append_reaches": false
+      },
+      {
+       "name": "softwarePatched",
+       "step_type": "defense",
+       "description": "softwarePatched",
+       "ttc": null,
+       "reaches": [
+        "exploitKnownVulnerability"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "webApplicationFirewall",
+       "step_type": "defense",
+       "description": "webApplicationFirewall",
+       "ttc": null,
+       "reaches": [
+        "exploitKnownVulnerability"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "networkSegmentationDMZ",
+       "step_type": "defense",
+       "description": "networkSegmentationDMZ",
+       "ttc": null,
+       "reaches": [
+        "internalNetworkDevice.gainNetworkAccess"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "leastPrivilegeServiceAccount",
+       "step_type": "defense",
+       "description": "leastPrivilegeServiceAccount",
+       "ttc": null,
+       "reaches": [
+        "escalatePrivileges"
+       ],
+       "append_reaches": false
+      }
+     ]
+    },
+    {
+     "name": "Database",
+     "description": "Database",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "connect",
+       "step_type": "and",
+       "description": "connect",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         1.5
+        ]
+       },
+       "reaches": [
+        "attemptSqlInjection"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "attemptSqlInjection",
+       "step_type": "or",
+       "description": "attemptSqlInjection",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.7
+        ]
+       },
+       "reaches": [
+        "exfiltrateSensitiveData"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "exfiltrateSensitiveData",
+       "step_type": "and",
+       "description": "exfiltrateSensitiveData",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.2
+        ]
+       },
+       "reaches": [],
+       "append_reaches": false
+      },
+      {
+       "name": "inputValidationOnQueries",
+       "step_type": "defense",
+       "description": "inputValidationOnQueries",
+       "ttc": null,
+       "reaches": [
+        "attemptSqlInjection"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "accessControlsEnforced",
+       "step_type": "defense",
+       "description": "accessControlsEnforced",
+       "ttc": null,
+       "reaches": [
+        "connect"
+       ],
+       "append_reaches": false
+      }
+     ]
+    },
+    {
+     "name": "ClientBrowser",
+     "description": "ClientBrowser",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "visitCompromisedWebsite",
+       "step_type": "and",
+       "description": "visitCompromisedWebsite",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.05
+        ]
+       },
+       "reaches": [
+        "exploitBrowserVulnerability"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "exploitBrowserVulnerability",
+       "step_type": "or",
+       "description": "exploitBrowserVulnerability",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.6
+        ]
+       },
+       "reaches": [
+        "manipulateTrafficOrDOM"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "manipulateTrafficOrDOM",
+       "step_type": "and",
+       "description": "manipulateTrafficOrDOM",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.9
+        ]
+       },
+       "reaches": [],
+       "append_reaches": false
+      },
+      {
+       "name": "browserSoftwarePatched",
+       "step_type": "defense",
+       "description": "browserSoftwarePatched",
+       "ttc": null,
+       "reaches": [
+        "exploitBrowserVulnerability"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "securityExtensionsEnabled",
+       "step_type": "defense",
+       "description": "securityExtensionsEnabled",
+       "ttc": null,
+       "reaches": [
+        "exploitBrowserVulnerability"
+       ],
+       "append_reaches": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "NetworkLayer",
+   "description": "NetworkLayer",
+   "assets": [
+    {
+     "name": "NetworkInfrastructure",
+     "description": "NetworkInfrastructure",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "scanForOpenPortsServices",
+       "step_type": "and",
+       "description": "scanForOpenPortsServices",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.1
+        ]
+       },
+       "reaches": [
+        "exploitFirmwareVulnerability"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "exploitFirmwareVulnerability",
+       "step_type": "or",
+       "description": "exploitFirmwareVulnerability",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.4
+        ]
+       },
+       "reaches": [
+        "gainNetworkAccess"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "gainNetworkAccess",
+       "step_type": "or",
+       "description": "gainNetworkAccess",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         1.2
+        ]
+       },
+       "reaches": [],
+       "append_reaches": false
+      },
+      {
+       "name": "firmwareUpdated",
+       "step_type": "defense",
+       "description": "firmwareUpdated",
+       "ttc": null,
+       "reaches": [
+        "exploitFirmwareVulnerability"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "strongAdminCredentials",
+       "step_type": "defense",
+       "description": "strongAdminCredentials",
+       "ttc": null,
+       "reaches": [
+        "gainNetworkAccess"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "disabledUnnecessaryServices",
+       "step_type": "defense",
+       "description": "disabledUnnecessaryServices",
+       "ttc": null,
+       "reaches": [
+        "exploitFirmwareVulnerability"
+       ],
+       "append_reaches": false
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "associations": [
+  {
+   "name": "WebServerHostsOnNetwork",
+   "description": "WebServerHostsOnNetwork",
+   "left_asset": "WebServer",
+   "left_field": "hostedApplication",
+   "left_multiplicity": "*",
+   "right_asset": "NetworkInfrastructure",
+   "right_field": "hostingPlatform",
+   "right_multiplicity": "1..*"
+  },
+  {
+   "name": "WebServerQueriesDatabase",
+   "description": "WebServerQueriesDatabase",
+   "left_asset": "WebServer",
+   "left_field": "databaseClient",
+   "left_multiplicity": "*",
+   "right_asset": "Database",
+   "right_field": "dataStore",
+   "right_multiplicity": "*"
+  },
+  {
+   "name": "ClientAccessesWebServer",
+   "description": "ClientAccessesWebServer",
+   "left_asset": "ClientBrowser",
+   "left_field": "webClient",
+   "left_multiplicity": "*",
+   "right_asset": "WebServer",
+   "right_field": "contentProvider",
+   "right_multiplicity": "*"
+  },
+  {
+   "name": "WebServerInternalAccess",
+   "description": "WebServerInternalAccess",
+   "left_asset": "WebServer",
+   "left_field": "internalNetworkPivotSource",
+   "left_multiplicity": "*",
+   "right_asset": "NetworkInfrastructure",
+   "right_field": "internalNetworkDevice",
+   "right_multiplicity": "*"
+  }
+ ]
+}

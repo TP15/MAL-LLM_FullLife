@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 CaseKind = Literal["stage1_requirements", "stage1_reference", "lifecycle"]
 
 #: Default location of the cases (repository root / eval / cases).
-DEFAULT_CASES_DIR = Path(__file__).resolve().parents[3] / "eval" / "cases"
+DEFAULT_CASES_DIR = Path(__file__).resolve().parents[3] / "eval" / "cases"  # Settings.evaluation_dir()
 
 
 class Technique(BaseModel):
@@ -45,6 +45,8 @@ class CaseSpec(BaseModel):
     references: dict[str, str] = Field(default_factory=dict)
     scorers: list[str] = Field(default_factory=list)
     technique: Technique | None = None
+    #: offline answers for the ``fake`` provider (FakeLLMClient layout), relative to the case folder
+    fixtures: str = "fixtures"
     #: lifecycle cases: probe file (FR-20) and whether the probes are frozen for the full batch
     probes: str | None = None
     probes_frozen: bool = False
@@ -77,6 +79,9 @@ class Case:
 
     def reference_text(self, name: str) -> str:
         return self.reference_path(name).read_text(encoding="utf-8")
+
+    def fixtures_dir(self) -> str:
+        return str(self.path(self.spec.fixtures))
 
     def has_reference(self, name: str) -> bool:
         return name in self.spec.references and self.reference_path(name).exists()

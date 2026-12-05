@@ -1,0 +1,76 @@
+"""LLM client decorators used by evaluation runs (FR-18, NFR-3).
+
+* :class:`CapturingLLMClient` keeps every raw answer of a unit in memory, keyed by the fixture path
+  of :class:`~mal_copilot.llm.fake.FakeLLMClient`; the engine stores the capture as one blob, so a
+  unit can be replayed offline (Q10).
+* :class:`EvalLedgerLLMClient` is the token ledger with the evaluation purpose prefix
+  (``eval_generate:<purpose>``; the baseline already calls with ``eval_baseline``). Inside the call the
+  stage purpose is unchanged, so fixtures and prompts are exactly those of a normal run.
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+from pathlib import Path
+from typing import Any
+
+from mal_copilot.llm.base import CallContext, LLMClient, LLMUsage, StructuredResult, TextResult
+from mal_copilot.llm.fake import fixture_path
+from mal_copilot.llm.ledger import LedgerLLMClient
+
+
+class CapturingLLMClient:
+    def __init__(self, inner: LLMClient) -> None:
+        self.inner = inner
+        self.provider = inner.provider
+        self.answers: dict[str, str] = {}
+        self._lock = threading.Lock()
+
+    def _keep(self, ctx: CallContext, text: str, structured: bool) -> None:
+        key = str(fixture_path(Path(), ctx, structured))
+        with self._lock:
+            self.answers[key] = text
+
+    def generate_structured(self, *, ctx: CallContext, **kwargs: Any) -> StructuredResult[Any]:
+        try:
+            result = self.inner.generate_structured(ctx=ctx, **kwargs)
+        except Exception as exc:
+            raw = getattr(exc, "raw_text", None)
+            if raw:
+                self._keep(ctx, raw, structured=True)
+            raise
+        self._keep(ctx, result.raw_text, structured=True)
+        return result
+
+    def generate_text(self, *, ctx: CallContext, **kwargs: Any) -> TextResult:
+        result = self.inner.generate_text(ctx=ctx, **kwargs)
+        self._keep(ctx, result.text, structured=False)
+        return result
+
+    def dump(self) -> bytes:
+        return json.dumps(self.answers, indent=1, sort_keys=True, ensure_ascii=False).encode()
+
+
+def restore_fixtures(recording: bytes, target: Path) -> Path:
+    """Write a capture back into the fixture layout (input of ``FakeLLMClient``)."""
+    for key, text in json.loads(recording).items():
+        path = target / key
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    return target
+
+
+class EvalLedgerLLMClient(LedgerLLMClient):
+    """Ledger entries of evaluation generator calls carry the purpose ``eval_generate:<purpose>``."""
+
+    def _record(self, ctx: CallContext, usage: LLMUsage | None, model: str | None, ok: bool) -> None:
+        purpose = ctx.purpose if ctx.purpose.startswith("eval_") else f"eval_generate:{ctx.purpose}"
+        super()._record(
+            CallContext(ctx.run_id, ctx.stage, purpose, ctx.attempt, ctx.max_output_tokens), usage, model, ok
+        )
+
+
+def stage_purpose(purpose: str) -> str:
+    """``eval_generate:generation`` -> ``generation`` (cost scorer)."""
+    return purpose.split(":", 1)[1] if purpose.startswith("eval_generate:") else purpose

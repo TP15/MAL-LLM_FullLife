@@ -1,0 +1,187 @@
+"""Data model of the evaluation (FR-7 - FR-18, FR-27).
+
+* :class:`ExperimentSpec` - the YAML definition of an experiment (``eval/experiments/<id>.yaml``),
+* :class:`Condition` - one combination of factor levels, expanded from the spec,
+* :class:`Unit` - one case x condition x repetition, with its status and the run it produced,
+* :class:`Manifest` - everything needed to reproduce an experiment (FR-16),
+* :class:`ExperimentDoc` - the stored JSON document of an experiment (manifest, units, status),
+* :class:`ScoreRecord` - one scorer applied to one artefact with one judge (or none).
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+ProviderName = Literal["gemini", "anthropic", "openai", "fake"]
+#: What the units of an experiment do (FR-13):
+#: ``stage1`` - generate a language (copilot or historical baseline, per condition),
+#: ``lifecycle`` - all stages (stage 1 optionally fixed per case), ``none`` - score stored ER 2025
+#: outputs (Q2b), ``derived`` - analyse the runs of other experiments (Q8), ``replay`` - replay
+#: recorded runs offline (Q10).
+Generation = Literal["stage1", "lifecycle", "none", "derived", "replay"]
+UnitStatus = Literal[
+    "pending", "running", "done", "failed_validation", "error", "not_run_budget", "cancelled"
+]
+Pipeline = Literal["copilot", "baseline"]
+Retrieval = Literal["default", "on", "off"]
+Mode = Literal["full", "artifact_only", "no_decisions"]
+ExperimentStatus = Literal["created", "running", "paused", "cancelled", "finished"]
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Budget(_Model):
+    """Per-experiment cap (FR-14): tokens and/or currency (needs ``MALC_EVAL_PRICES``)."""
+
+    tokens: int | None = None
+    currency: float | None = None
+
+
+class Factors(_Model):
+    """Factor levels; the conditions are their cartesian product (in this field order)."""
+
+    provider: list[str] = Field(default_factory=lambda: ["main"])  # "main" = MALC_LLM_PROVIDER
+    pipeline: list[Pipeline] = Field(default_factory=lambda: list[Pipeline](["copilot"]))
+    #: "default" | "0" | "<n>-patch" | "<n>-full"
+    repair: list[str] = Field(default_factory=lambda: ["default"])
+    retrieval: list[Retrieval] = Field(default_factory=lambda: list[Retrieval](["default"]))
+    context_mode: list[Mode] = Field(default_factory=lambda: list[Mode](["full"]))
+
+
+class ExperimentSpec(_Model):
+    """Content of ``eval/experiments/<id>.yaml`` (FR-13)."""
+
+    id: str
+    title: str
+    question: str = ""
+    generation: Generation
+    cases: list[str] = Field(default_factory=list)
+    factors: Factors = Field(default_factory=Factors)
+    repetitions: int = Field(default=5, ge=1)
+    scorers: list[str] = Field(default_factory=list)
+    judges: list[str] = Field(default_factory=list)
+    #: lifecycle: ``dsl`` = stage 1 is generated once per case and shared by all units (Q6)
+    fixed_stage: Literal["dsl"] | None = None
+    #: lifecycle: ``override_probe_decision`` = override one probe decision, regenerate stages 2-3 (Q7)
+    perturbation: Literal["override_probe_decision"] | None = None
+    #: none (Q2b): reference artefacts of each case that are scored
+    artefacts: dict[str, list[str]] = Field(default_factory=dict)
+    #: derived (Q8): experiments whose runs are analysed
+    source_experiments: list[str] = Field(default_factory=list)
+    #: replay (Q10): seeds per reference model
+    seeds: int = 20
+    budget: Budget = Field(default_factory=Budget)
+
+
+class Condition(_Model):
+    """One combination of factor levels with the settings it overrides (FR-7 - FR-11)."""
+
+    id: str
+    provider: str
+    model: str | None = None  # main model ID (resolved from Settings when the experiment is created)
+    pipeline: Literal["copilot", "baseline"] = "copilot"
+    repair_budget: int | None = None  # None = server default (MALC_MAX_RETRIES)
+    repair_strategy: Literal["patch", "full"] | None = None
+    retrieval: Literal["default", "on", "off"] = "default"
+    context_mode: Literal["full", "artifact_only", "no_decisions"] = "full"
+
+
+class Unit(_Model):
+    unit_id: str  # "<case>|<condition>|<repetition>" or "<case>|<artefact>" for generation none
+    case_id: str
+    condition_id: str
+    repetition: int = 1
+    artefact: str | None = None  # generation none: reference artefact scored (e.g. "mal_llm")
+    source_run_id: str | None = None  # derived / replay: run that is analysed or replayed
+    status: UnitStatus = "pending"
+    run_id: str | None = None
+    outcome: str | None = None  # passed | failed_validation (FR-12) | reason of an error
+    manifest_hash: str | None = None
+    recording_uri: str | None = None  # blob of the recorded model answers (FR-18)
+    recording_sha256: str | None = None
+    tokens: int = 0
+    cost: float | None = None
+    pilot: bool = False
+
+
+class Manifest(_Model):
+    """Reproduction record of an experiment (FR-16)."""
+
+    experiment_id: str
+    spec: ExperimentSpec
+    conditions: list[Condition]
+    commit: str | None
+    generator_models: dict[str, dict[str, str]]  # provider -> {main, cheap}
+    judge_models: dict[str, str]  # judge id -> model
+    temperatures: dict[str, float | None]  # generator / judge
+    retrieval_index: str | None
+    repair: dict[str, Any]
+    caps: dict[str, Any]
+    prompt_hashes: dict[str, str]
+    hash: str  # sha256 over everything above except the commit (idempotency key, FR-17)
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+
+
+class ExperimentDoc(_Model):
+    """Stored document ``eval_experiments/<id>.json`` (FR-27)."""
+
+    id: str
+    status: ExperimentStatus = "created"
+    manifest: Manifest
+    units: list[Unit] = Field(default_factory=list)
+    failures: list[dict[str, str]] = Field(default_factory=list)
+    tokens_used: int = 0
+    judge_tokens_used: int = 0
+    cost_used: float | None = None
+    message: str = ""
+
+    def unit(self, unit_id: str) -> Unit:
+        return next(u for u in self.units if u.unit_id == unit_id)
+
+
+class JudgeUsage(_Model):
+    """Token usage of one judge call (judge calls belong to no run; their ledger is the record)."""
+
+    purpose: str  # eval_judge_<scorer>
+    provider: str
+    model: str
+    input_tokens: int
+    output_tokens: int
+    latency_ms: int
+    cached: bool = False  # answer taken from the stored raw answers (no new call)
+
+
+class Decision(_Model):
+    """One judge decision used for agreement (FR-24)."""
+
+    type: str  # requirement_present | aspect_matched | content_level | style_level
+    key: str  # unit of the decision, e.g. "REQ-15" or "line:12"
+    value: str | int | bool | None
+
+
+class ScoreRecord(_Model):
+    """One scorer x artefact x judge (FR-27). No timestamps: same input -> identical record (NFR-2)."""
+
+    record_id: str
+    experiment_id: str
+    unit_id: str
+    case_id: str
+    condition_id: str
+    repetition: int
+    artefact: str
+    run_id: str | None = None  # run that produced the scored language (None: stored reference artefact)
+    scorer: str
+    judge: str | None = None  # None: no judge; "majority": cross-judge record
+    judge_family: str | None = None
+    generator_family: str | None = None
+    values: dict[str, float | int | str | bool | None] = Field(default_factory=dict)
+    decisions: list[Decision] = Field(default_factory=list)
+    raw_answers: list[dict[str, str]] = Field(default_factory=list)  # {call, uri, sha256}
+    usage: list[JudgeUsage] = Field(default_factory=list)
+    error: str | None = None

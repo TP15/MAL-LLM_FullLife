@@ -1,0 +1,725 @@
+"""Experiment engine (FR-13 - FR-18).
+
+An experiment is a batch of ordinary runs (units) plus scoring jobs. The engine
+
+* loads experiment definitions (``eval/experiments/<id>.yaml``) and expands their conditions,
+* writes the manifest (FR-16) whose hash makes units idempotent (FR-17),
+* runs units in a queue with a concurrency limit per generator provider, approving gates
+  automatically when - and only when - the independent validator passed (``eval-auto``, FR-12),
+* records every model answer of a unit (FR-18) and enforces the budget cap (FR-14),
+* offers a dry run with estimated calls, tokens and cost (FR-14) and a pilot (FR-15).
+
+Normal runs are never touched: units create their own runs, tagged with :class:`EvalTag`.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import os
+import subprocess
+import threading
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import yaml
+from pydantic import SecretStr
+
+from mal_copilot.config import Settings
+from mal_copilot.errors import MalCopilotError
+from mal_copilot.evaluation import baseline
+from mal_copilot.evaluation.cases import Case, CaseRegistry
+from mal_copilot.evaluation.clients import CapturingLLMClient, EvalLedgerLLMClient
+from mal_copilot.evaluation.conditions import expand_conditions, generator_models, settings_for_condition
+from mal_copilot.evaluation.models import (
+    Budget,
+    Condition,
+    ExperimentDoc,
+    ExperimentSpec,
+    Manifest,
+    Unit,
+)
+from mal_copilot.evaluation.store import EvalStore
+from mal_copilot.lco.branch import branch_run
+from mal_copilot.lco.models import EvalTag, LifecycleContext, StageId, TokenLedgerEntry, utcnow
+from mal_copilot.llm.base import LLMClient
+from mal_copilot.llm.factory import build_provider
+from mal_copilot.pipeline import Copilots
+from mal_copilot.stages.stage1_dsl.service import Stage1Service
+from mal_copilot.stages.stage2_instance.service import Stage2Service
+from mal_copilot.stages.stage3_sim.service import Stage3Service
+from mal_copilot.storage.base import BlobStore
+from mal_copilot.storage.repository import LCORepository
+
+log = logging.getLogger(__name__)
+
+ACTOR = "eval-auto"
+APPROVAL_COMMENT = "approved automatically: the independent validator passed (evaluation run, FR-12)"
+SRC = Path(__file__).resolve().parents[1]
+
+#: Prior estimates per unit, used by the dry run only until a pilot exists (then the pilot's ledger
+#: is used). LLM calls and tokens per unit; rough by design - the dry run states which source it used.
+PRIOR_UNIT_ESTIMATE: dict[str, dict[str, int]] = {
+    "copilot": {"calls": 4, "input_tokens": 12_000, "output_tokens": 9_000},
+    "baseline": {"calls": 1, "input_tokens": 3_000, "output_tokens": 6_000},
+    "lifecycle": {"calls": 14, "input_tokens": 90_000, "output_tokens": 40_000},
+}
+#: Prior judge-call estimates per scored artefact (ExPerT: 3 calls + 2 per matched pair, FR-14).
+PRIOR_JUDGE_TOKENS = {"input_tokens": 4_000, "output_tokens": 1_500}
+
+
+class ExperimentError(MalCopilotError):
+    def __init__(self, message: str, code: str = "EXPERIMENT_ERROR") -> None:
+        super().__init__(message, code)
+
+
+class BudgetExceeded(ExperimentError):
+    pass
+
+
+def git_commit() -> str | None:
+    env = os.environ.get("MALC_GIT_COMMIT")
+    if env:
+        return env
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=SRC, capture_output=True, text=True, timeout=5, check=True
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return out.stdout.strip() or None
+
+
+def _sha(data: str | bytes) -> str:
+    return hashlib.sha256(data.encode() if isinstance(data, str) else data).hexdigest()
+
+
+def prompt_hashes(eval_dir: Path) -> dict[str, str]:
+    """Hashes of every prompt that can shape an evaluation result (FR-16)."""
+    files = sorted(SRC.glob("stages/**/*.py")) + [SRC / "lco" / "digest.py"]
+    hashes = {str(p.relative_to(SRC)): _sha(p.read_bytes()) for p in files}
+    hashes["baseline/mal_llm_2025"] = baseline.prompt_hash()
+    for path in sorted((eval_dir / "prompts").rglob("*.txt")):
+        hashes[f"eval/prompts/{path.relative_to(eval_dir / 'prompts')}"] = _sha(path.read_bytes())
+    return hashes
+
+
+def price(settings: Settings, model: str, input_tokens: int, output_tokens: int) -> float | None:
+    rate = settings.eval_prices.get(model)
+    if not rate or len(rate) != 2:
+        return None
+    return (input_tokens * rate[0] + output_tokens * rate[1]) / 1_000_000
+
+
+def ledger_cost(settings: Settings, ledger: list[TokenLedgerEntry]) -> float | None:
+    costs = [price(settings, e.model, e.input_tokens, e.output_tokens) for e in ledger]
+    return None if any(c is None for c in costs) else sum(c for c in costs if c is not None)
+
+
+@dataclass
+class UnitContext:
+    unit: Unit
+    case: Case
+    condition: Condition
+    settings: Settings
+
+
+ClientFactory = Callable[[Settings], LLMClient]
+
+
+class ExperimentEngine:
+    def __init__(
+        self,
+        settings: Settings,
+        repo: LCORepository,
+        blobs: BlobStore,
+        store: EvalStore,
+        cases: CaseRegistry | None = None,
+        client_factory: ClientFactory = build_provider,
+    ) -> None:
+        self.settings = settings
+        self.repo = repo
+        self.blobs = blobs
+        self.store = store
+        self.eval_dir = settings.evaluation_dir()
+        self.cases = cases or CaseRegistry(self.eval_dir / "cases")
+        self.client_factory = client_factory
+        self._fixed_lock = threading.Lock()
+        self._workers: dict[str, threading.Thread] = {}
+
+    # ---- definitions ---------------------------------------------------------------------------
+
+    def templates(self) -> list[ExperimentSpec]:
+        folder = self.eval_dir / "experiments"
+        return [self.template(p.stem) for p in sorted(folder.glob("*.yaml"))]
+
+    def template(self, template_id: str) -> ExperimentSpec:
+        path = self.eval_dir / "experiments" / f"{template_id}.yaml"
+        if not path.exists():
+            raise ExperimentError(f"unknown experiment template {template_id!r}", "UNKNOWN_TEMPLATE")
+        return ExperimentSpec.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+
+    def manifest(self, spec: ExperimentSpec, experiment_id: str) -> Manifest:
+        conditions = expand_conditions(spec, self.settings)
+        providers = sorted({c.provider for c in conditions})
+        judge_models = {j: self.judge_model(j) for j in spec.judges}
+        body: dict[str, Any] = {
+            "experiment_id": experiment_id,
+            "spec": spec.model_dump(mode="json"),
+            "conditions": [c.model_dump(mode="json") for c in conditions],
+            "generator_models": {p: generator_models(p, self.settings) for p in providers},
+            "judge_models": judge_models,
+            "temperatures": {
+                "generator": self.settings.temperature,
+                "judge": self.settings.eval_judge_temperature,
+            },
+            "retrieval_index": self.settings.rag_index_path,
+            "repair": {
+                "max_retries": self.settings.max_retries,
+                "retry_strategy": self.settings.retry_strategy,
+            },
+            "caps": self.settings.caps.model_dump()
+            | {
+                "llm_max_output_tokens": self.settings.llm_max_output_tokens,
+                "llm_max_output_tokens_language": self.settings.llm_max_output_tokens_language,
+                "sim_max_iterations": self.settings.sim_max_iterations,
+            },
+            "prompt_hashes": prompt_hashes(self.eval_dir),
+        }
+        digest = _sha(json.dumps(body, sort_keys=True))
+        return Manifest.model_validate(body | {"commit": git_commit(), "hash": digest})
+
+    def judge_model(self, judge: str) -> str:
+        from mal_copilot.evaluation.judges import judge_model
+
+        return judge_model(self.settings, judge)
+
+    # ---- lifecycle of an experiment --------------------------------------------------------------
+
+    def create(
+        self, template_id: str, overrides: dict[str, Any] | None = None, experiment_id: str | None = None
+    ) -> ExperimentDoc:
+        data = self.template(template_id).model_dump(mode="json")
+        for key, value in (overrides or {}).items():
+            data[key] = (
+                data[key] | value if isinstance(value, dict) and isinstance(data.get(key), dict) else value
+            )
+        exp_id = experiment_id or data["id"]
+        data["id"] = exp_id
+        spec = ExperimentSpec.model_validate(data)
+        for case_id in spec.cases:
+            self.cases.get(case_id)  # unknown cases fail early
+        if self.store.get(exp_id) is not None:
+            raise ExperimentError(f"experiment {exp_id} exists", "EXPERIMENT_EXISTS")
+        manifest = self.manifest(spec, exp_id)
+        doc = ExperimentDoc(id=exp_id, manifest=manifest, units=self.plan_units(spec, manifest.conditions))
+        self.store.put(doc)
+        return doc
+
+    def get(self, experiment_id: str) -> ExperimentDoc:
+        doc = self.store.get(experiment_id)
+        if doc is None:
+            raise ExperimentError(f"unknown experiment {experiment_id!r}", "UNKNOWN_EXPERIMENT")
+        return doc
+
+    def plan_units(self, spec: ExperimentSpec, conditions: list[Condition]) -> list[Unit]:
+        units: list[Unit] = []
+        if spec.generation in ("stage1", "lifecycle"):
+            for case_id in spec.cases:
+                for cond in conditions:
+                    for rep in range(1, spec.repetitions + 1):
+                        units.append(
+                            Unit(
+                                unit_id=f"{case_id}|{cond.id}|{rep}",
+                                case_id=case_id,
+                                condition_id=cond.id,
+                                repetition=rep,
+                            )
+                        )
+        elif spec.generation == "none":
+            for case_id in spec.cases:
+                for artefact in spec.artefacts.get(case_id, []):
+                    units.append(
+                        Unit(
+                            unit_id=f"{case_id}|er2025:{artefact}",
+                            case_id=case_id,
+                            condition_id="er2025",
+                            artefact=artefact,
+                        )
+                    )
+        # derived / replay units depend on other experiments and are planned when the run starts
+        return units
+
+    def _plan_dynamic(self, doc: ExperimentDoc) -> None:
+        spec = doc.manifest.spec
+        known = {u.unit_id for u in doc.units}
+        new: list[Unit] = []
+        if spec.generation == "derived":
+            for source in spec.source_experiments:
+                other = self.store.get(source)
+                for u in other.units if other else []:
+                    if u.run_id and not u.pilot and f"{source}|{u.unit_id}" not in known:
+                        new.append(
+                            Unit(
+                                unit_id=f"{source}|{u.unit_id}",
+                                case_id=u.case_id,
+                                condition_id=f"{source}:{u.condition_id}",
+                                repetition=u.repetition,
+                                source_run_id=u.run_id,
+                            )
+                        )
+        elif spec.generation == "replay":
+            for other in self.store.list():
+                if other.id == doc.id or other.manifest.spec.generation not in ("stage1", "lifecycle"):
+                    continue
+                for u in other.units:
+                    if u.recording_uri and u.run_id and f"{other.id}|{u.unit_id}" not in known:
+                        new.append(
+                            Unit(
+                                unit_id=f"{other.id}|{u.unit_id}",
+                                case_id=u.case_id,
+                                condition_id=f"{other.id}:{u.condition_id}",
+                                repetition=u.repetition,
+                                source_run_id=u.run_id,
+                            )
+                        )
+        if new:
+            self.store.update(doc.id, lambda d: d.units.extend(new))
+
+    def set_status(self, experiment_id: str, status: str, message: str = "") -> ExperimentDoc:
+        def change(doc: ExperimentDoc) -> None:
+            doc.status = status  # type: ignore[assignment]
+            doc.message = message
+
+        return self.store.update(experiment_id, change)
+
+    def pause(self, experiment_id: str) -> ExperimentDoc:
+        return self.set_status(experiment_id, "paused", "paused by the user")
+
+    def cancel(self, experiment_id: str) -> ExperimentDoc:
+        def change(doc: ExperimentDoc) -> None:
+            doc.status = "cancelled"
+            doc.message = "cancelled by the user"
+            for u in doc.units:
+                if u.status in ("pending", "running"):
+                    u.status = "cancelled"
+
+        return self.store.update(experiment_id, change)
+
+    # ---- dry run (FR-14) -------------------------------------------------------------------------
+
+    def dry_run(self, experiment_id: str, pilot: bool = False) -> dict[str, Any]:
+        from mal_copilot.evaluation.scoring import judge_calls_estimate
+
+        doc = self.get(experiment_id)
+        spec = doc.manifest.spec
+        conditions = {c.id: c for c in doc.manifest.conditions}
+        units = self._selected(doc, pilot)
+        pilot_units = [u for u in doc.units if u.pilot and u.run_id]
+        per_provider: dict[str, dict[str, Any]] = {}
+        source = "pilot ledger" if pilot_units else "prior estimate (no pilot yet)"
+
+        def bucket(provider: str) -> dict[str, Any]:
+            return per_provider.setdefault(
+                provider, {"runs": 0, "llm_calls": 0, "input_tokens": 0, "output_tokens": 0, "cost": 0.0}
+            )
+
+        def add_cost(entry: dict[str, Any], model: str, inp: int, out: int) -> None:
+            cost = price(self.settings, model, inp, out)
+            entry["cost"] = None if cost is None or entry["cost"] is None else entry["cost"] + cost
+
+        pilot_profile = self._pilot_profile(pilot_units)
+        for u in units:
+            if spec.generation not in ("stage1", "lifecycle"):
+                continue
+            cond = conditions[u.condition_id]
+            kind = "lifecycle" if spec.generation == "lifecycle" else cond.pipeline
+            profile = pilot_profile.get((u.case_id, cond.id)) or PRIOR_UNIT_ESTIMATE[kind]
+            entry = bucket(cond.provider)
+            entry["runs"] += 1
+            entry["llm_calls"] += profile["calls"]
+            entry["input_tokens"] += profile["input_tokens"]
+            entry["output_tokens"] += profile["output_tokens"]
+            add_cost(entry, cond.model or "", profile["input_tokens"], profile["output_tokens"])
+        judge_calls = judge_calls_estimate(self, doc, units)
+        for judge, calls in judge_calls.items():
+            entry = bucket(f"judge:{judge}")
+            entry["llm_calls"] += calls
+            entry["input_tokens"] += calls * PRIOR_JUDGE_TOKENS["input_tokens"]
+            entry["output_tokens"] += calls * PRIOR_JUDGE_TOKENS["output_tokens"]
+            add_cost(
+                entry,
+                self.judge_model(judge),
+                calls * PRIOR_JUDGE_TOKENS["input_tokens"],
+                calls * PRIOR_JUDGE_TOKENS["output_tokens"],
+            )
+        total_cost: float | None = 0.0
+        for entry in per_provider.values():
+            total_cost = None if total_cost is None or entry["cost"] is None else total_cost + entry["cost"]
+        return {
+            "experiment_id": experiment_id,
+            "pilot": pilot,
+            "units": len(units),
+            "units_to_run": sum(1 for u in units if not self._done(u, doc.manifest.hash)),
+            "estimate_source": source,
+            "per_provider": per_provider,
+            "total_tokens": sum(e["input_tokens"] + e["output_tokens"] for e in per_provider.values()),
+            "total_cost": total_cost,
+            "prices_configured": sorted(self.settings.eval_prices),
+            "budget": spec.budget.model_dump(),
+        }
+
+    def _pilot_profile(self, pilot_units: list[Unit]) -> dict[tuple[str, str], dict[str, int]]:
+        profile: dict[tuple[str, str], dict[str, int]] = {}
+        for u in pilot_units:
+            ledger = self.repo.get_run(u.run_id).token_ledger if u.run_id else []
+            profile[(u.case_id, u.condition_id)] = {
+                "calls": len(ledger),
+                "input_tokens": sum(e.input_tokens for e in ledger),
+                "output_tokens": sum(e.output_tokens for e in ledger),
+            }
+        return profile
+
+    # ---- running ----------------------------------------------------------------------------------
+
+    @staticmethod
+    def _done(unit: Unit, manifest_hash: str) -> bool:
+        return unit.status in ("done", "failed_validation") and unit.manifest_hash == manifest_hash
+
+    def _selected(self, doc: ExperimentDoc, pilot: bool) -> list[Unit]:
+        if not pilot:
+            return [u for u in doc.units if not u.pilot]
+        existing = [u for u in doc.units if u.pilot and not u.unit_id.startswith("fixed:")]
+        if existing:
+            return existing
+        spec = doc.manifest.spec
+        if spec.generation not in ("stage1", "lifecycle") or not spec.cases:
+            return [u for u in doc.units if not u.pilot][:1]
+        case_id = spec.cases[0]
+        return [
+            Unit(
+                unit_id=f"pilot|{case_id}|{c.id}|1",
+                case_id=case_id,
+                condition_id=c.id,
+                repetition=1,
+                pilot=True,
+            )
+            for c in doc.manifest.conditions
+        ]
+
+    def start(
+        self,
+        experiment_id: str,
+        pilot: bool = False,
+        budget: Budget | None = None,
+        keys: dict[str, SecretStr] | None = None,
+        score: bool = True,
+        background: bool = False,
+    ) -> ExperimentDoc:
+        """Run the units (and then the scorers). ``background`` starts a worker thread (API)."""
+        doc = self.get(experiment_id)
+        if (
+            doc.status == "running"
+            and experiment_id in self._workers
+            and self._workers[experiment_id].is_alive()
+        ):
+            raise ExperimentError(f"experiment {experiment_id} is already running", "EXPERIMENT_RUNNING")
+        if background:
+            worker = threading.Thread(
+                target=self._run_safely, args=(experiment_id, pilot, budget, keys, score), daemon=True
+            )
+            self._workers[experiment_id] = worker
+            self.set_status(experiment_id, "running", "started")
+            worker.start()
+            return self.get(experiment_id)
+        return self.run(experiment_id, pilot, budget, keys, score)
+
+    def _run_safely(self, *args: Any) -> None:
+        try:
+            self.run(*args)
+        except Exception as exc:  # the API shows the message; keys never appear in it
+            log.exception("experiment failed")
+            self.set_status(args[0], "paused", f"stopped: {type(exc).__name__}: {str(exc)[:500]}")
+
+    def run(
+        self,
+        experiment_id: str,
+        pilot: bool = False,
+        budget: Budget | None = None,
+        keys: dict[str, SecretStr] | None = None,
+        score: bool = True,
+    ) -> ExperimentDoc:
+        doc = self.get(experiment_id)
+        spec = doc.manifest.spec
+        if budget is not None:
+            spec = spec.model_copy(update={"budget": budget})
+        if spec.budget.currency is not None and not self.settings.eval_prices:
+            raise ExperimentError("a currency budget needs prices (MALC_EVAL_PRICES)", "NO_PRICES")
+        manifest = self.manifest(spec, experiment_id)
+        manifest.started_at = doc.manifest.started_at or utcnow()
+
+        def begin(d: ExperimentDoc) -> None:
+            d.manifest = manifest
+            d.status = "running"
+            d.message = "pilot" if pilot else "running"
+
+        doc = self.store.update(experiment_id, begin)
+        self._plan_dynamic(doc)
+        doc = self.get(experiment_id)
+        selected = self._selected(doc, pilot)
+        if pilot:
+            missing = [u for u in selected if u.unit_id not in {x.unit_id for x in doc.units}]
+            if missing:
+                self.store.update(experiment_id, lambda d: d.units.extend(missing))
+        todo = [u for u in selected if not self._done(u, manifest.hash)]
+        conditions = {c.id: c for c in manifest.conditions}
+        semaphores: dict[str, threading.Semaphore] = {}
+        for c in manifest.conditions:
+            semaphores.setdefault(
+                c.provider, threading.Semaphore(self.settings.eval_concurrency.get(c.provider, 1))
+            )
+        workers = max(1, sum(self.settings.eval_concurrency.get(p, 1) for p in semaphores))
+
+        def job(unit: Unit) -> None:
+            current = self.get(experiment_id)
+            if current.status in ("paused", "cancelled"):
+                return
+            if self._over_budget(current, spec.budget):
+                self._finish_unit(
+                    experiment_id, unit.unit_id, status="not_run_budget", outcome="budget reached"
+                )
+                return
+            cond = conditions.get(unit.condition_id)
+            sem = semaphores.get(cond.provider) if cond else None
+            if sem is None:
+                self._execute(experiment_id, unit, cond, keys, manifest.hash)
+                return
+            with sem:
+                self._execute(experiment_id, unit, cond, keys, manifest.hash)
+
+        if workers == 1:
+            for unit in todo:
+                job(unit)
+        else:
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                list(pool.map(job, todo))
+
+        doc = self.get(experiment_id)
+        if doc.status in ("paused", "cancelled"):
+            return doc
+        if score and spec.scorers:
+            from mal_copilot.evaluation.scoring import score_experiment
+
+            score_experiment(self, experiment_id, keys=keys, pilot=pilot)
+
+        def finish(d: ExperimentDoc) -> None:
+            d.status = "created" if pilot else "finished"
+            d.message = "pilot finished" if pilot else "finished"
+            if not pilot:
+                d.manifest.finished_at = utcnow()
+
+        return self.store.update(experiment_id, finish)
+
+    def _over_budget(self, doc: ExperimentDoc, budget: Budget) -> bool:
+        if budget.tokens is not None and doc.tokens_used + doc.judge_tokens_used >= budget.tokens:
+            return True
+        return budget.currency is not None and doc.cost_used is not None and doc.cost_used >= budget.currency
+
+    def _finish_unit(self, experiment_id: str, unit_id: str, **fields: Any) -> None:
+        def change(doc: ExperimentDoc) -> None:
+            unit = doc.unit(unit_id)
+            for key, value in fields.items():
+                setattr(unit, key, value)
+            if fields.get("status") == "error":
+                doc.failures.append({"unit_id": unit_id, "reason": str(fields.get("outcome", ""))})
+
+        self.store.update(experiment_id, change)
+
+    # ---- one unit ---------------------------------------------------------------------------------
+
+    def copilots(self, settings: Settings) -> tuple[Copilots, CapturingLLMClient]:
+        capture = CapturingLLMClient(self.client_factory(settings))
+        client = EvalLedgerLLMClient(capture, self.repo)
+        args = (self.repo, self.blobs, client, settings)
+        copilots = Copilots(
+            settings,
+            self.repo,
+            self.blobs,
+            client,
+            Stage1Service(*args),
+            Stage2Service(*args),
+            Stage3Service(*args),
+        )
+        return copilots, capture
+
+    def _execute(
+        self,
+        experiment_id: str,
+        unit: Unit,
+        cond: Condition | None,
+        keys: dict[str, SecretStr] | None,
+        manifest_hash: str,
+    ) -> None:
+        spec = self.get(experiment_id).manifest.spec
+        self._finish_unit(experiment_id, unit.unit_id, status="running")
+        if spec.generation in ("none", "derived"):
+            # nothing to generate: the scorers read the reference artefact or the source run
+            self._finish_unit(
+                experiment_id,
+                unit.unit_id,
+                status="done",
+                outcome="scored only",
+                manifest_hash=manifest_hash,
+                run_id=unit.source_run_id,
+            )
+            return
+        if spec.generation == "replay":
+            from mal_copilot.evaluation.replay import replay_unit
+
+            result = replay_unit(self, experiment_id, unit)
+            self._finish_unit(experiment_id, unit.unit_id, manifest_hash=manifest_hash, **result)
+            return
+        assert cond is not None
+        case = self.cases.get(unit.case_id)
+        settings = settings_for_condition(self.settings, cond, keys, case.fixtures_dir())
+        copilots, capture = self.copilots(settings)
+        tag = EvalTag(
+            experiment_id=experiment_id,
+            case_id=unit.case_id,
+            condition_id=cond.id,
+            repetition=unit.repetition,
+            unit_id=unit.unit_id,
+        )
+        run_id: str | None = None
+        try:
+            if spec.generation == "stage1":
+                run_id, outcome = self._stage1(copilots, case, cond, tag)
+            else:
+                run_id, outcome = self._lifecycle(experiment_id, copilots, case, cond, tag, keys)
+            status = "done" if outcome == "passed" else "failed_validation"
+        except MalCopilotError as exc:
+            status, outcome = "error", f"{exc.code}: {exc.message[:500]}"
+        except Exception as exc:  # recorded as a failure with its reason (Progress tab)
+            log.exception("unit %s failed", unit.unit_id)
+            status, outcome = "error", f"{type(exc).__name__}: {str(exc)[:500]}"
+        ref = self.blobs.put(f"eval-{experiment_id}", None, capture.dump(), "application/json", "json")
+        lco = self.repo.get_run(run_id) if run_id else None
+        tokens = sum(e.input_tokens + e.output_tokens for e in lco.token_ledger) if lco else 0
+        cost = ledger_cost(self.settings, lco.token_ledger) if lco else None
+
+        def change(doc: ExperimentDoc) -> None:
+            u = doc.unit(unit.unit_id)
+            u.status, u.outcome, u.run_id = status, outcome, run_id  # type: ignore[assignment]
+            u.manifest_hash, u.tokens, u.cost = manifest_hash, tokens, cost
+            u.recording_uri, u.recording_sha256 = ref.uri, ref.sha256
+            doc.tokens_used += tokens
+            if cost is not None:
+                doc.cost_used = (doc.cost_used or 0.0) + cost
+            if status == "error":
+                doc.failures.append({"unit_id": unit.unit_id, "reason": outcome})
+
+        self.store.update(experiment_id, change)
+
+    def _new_run(self, copilots: Copilots, prompt: str, cond: Condition, tag: EvalTag) -> str:
+        run_id = copilots.dsl.create_run(prompt, name=f"eval {tag.experiment_id} {tag.unit_id}")
+        self.repo.set_eval_settings(run_id, cond.context_mode, tag)
+        return run_id
+
+    def _stage1(self, copilots: Copilots, case: Case, cond: Condition, tag: EvalTag) -> tuple[str, str]:
+        prompt = case.input_text("prompt")
+        run_id = self._new_run(copilots, prompt, cond, tag)
+        if cond.pipeline == "baseline":
+            result = baseline.run_baseline(copilots.dsl, run_id, prompt, ACTOR)
+            return run_id, "passed" if result.passed else "failed_validation"
+        # Stage-1 experiments end at the gate: no later stage needs the approval (FR-12 applies there).
+        res = copilots.dsl.generate(prompt, run_id=run_id, actor=ACTOR)
+        return run_id, "passed" if res.passed else "failed_validation"
+
+    def fixed_stage1_run(self, experiment_id: str, case: Case, keys: dict[str, SecretStr] | None) -> str:
+        """Stage 1 generated once per case and approved; units branch from it (Q6, FR-13)."""
+        key = f"fixed:{case.id}"
+        with self._fixed_lock:
+            doc = self.get(experiment_id)
+            existing = next((u for u in doc.units if u.unit_id == key), None)
+            if existing and existing.run_id and existing.status == "done":
+                return existing.run_id
+            cond = Condition(
+                id="fixed-stage1", provider=self.settings.llm_provider, model=self.settings.main_model()
+            )
+            settings = settings_for_condition(self.settings, cond, keys, case.fixtures_dir())
+            copilots, _ = self.copilots(settings)
+            tag = EvalTag(
+                experiment_id=experiment_id, case_id=case.id, condition_id=cond.id, repetition=1, unit_id=key
+            )
+            run_id = self._new_run(copilots, case.input_text("cti"), cond, tag)
+            res = copilots.dsl.generate(case.input_text("cti"), run_id=run_id, actor=ACTOR)
+            if not res.passed:
+                raise ExperimentError(f"fixed stage 1 of {case.id} failed validation", "FIXED_STAGE_FAILED")
+            copilots.dsl.approve(run_id, ACTOR, APPROVAL_COMMENT)
+            unit = Unit(
+                unit_id=key,
+                case_id=case.id,
+                condition_id=cond.id,
+                status="done",
+                run_id=run_id,
+                outcome="passed",
+                pilot=True,
+            )
+            self.store.update(experiment_id, lambda d: d.units.append(unit))
+            return run_id
+
+    def _lifecycle(
+        self,
+        experiment_id: str,
+        copilots: Copilots,
+        case: Case,
+        cond: Condition,
+        tag: EvalTag,
+        keys: dict[str, SecretStr] | None,
+    ) -> tuple[str, str]:
+        spec = self.get(experiment_id).manifest.spec
+        if spec.fixed_stage == "dsl":
+            parent = self.fixed_stage1_run(experiment_id, case, keys)
+            run_id = branch_run(
+                self.repo,
+                self.blobs,
+                parent,
+                StageId.DSL,
+                ACTOR,
+                "fixed stage 1 (evaluation)",
+                f"eval {tag.experiment_id} {tag.unit_id}",
+            )
+            self.repo.set_eval_settings(run_id, cond.context_mode, tag)
+        else:
+            run_id = self._new_run(copilots, case.input_text("cti"), cond, tag)
+            if not copilots.dsl.generate(case.input_text("cti"), run_id=run_id, actor=ACTOR).passed:
+                return run_id, "failed_validation"
+            copilots.dsl.approve(run_id, ACTOR, APPROVAL_COMMENT)
+        outcome = self.lifecycle_from_stage2(copilots, case, run_id, spec)
+        return run_id, outcome
+
+    def lifecycle_from_stage2(self, copilots: Copilots, case: Case, run_id: str, spec: ExperimentSpec) -> str:
+        if not copilots.instance.generate(run_id, case.input_text("system"), actor=ACTOR).passed:
+            return "failed_validation"
+        copilots.instance.approve(run_id, ACTOR, APPROVAL_COMMENT)
+        analysis = case.input_text("analysis")
+        if not copilots.simulation.configure(run_id, analysis, actor=ACTOR).passed:
+            return "failed_validation"
+        copilots.simulation.approve(run_id, ACTOR, APPROVAL_COMMENT)
+        copilots.simulation.run_simulation(run_id)
+        if not copilots.simulation.write_report(run_id).passed:
+            return "failed_validation"
+        if spec.perturbation == "override_probe_decision":
+            from mal_copilot.evaluation.perturbation import override_and_regenerate
+
+            return override_and_regenerate(self, copilots, case, run_id)
+        return "passed"
+
+    # ---- helpers for scorers ---------------------------------------------------------------------
+
+    def run_of(self, unit: Unit) -> LifecycleContext | None:
+        return self.repo.get_run(unit.run_id) if unit.run_id else None

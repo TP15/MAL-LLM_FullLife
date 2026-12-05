@@ -1,0 +1,634 @@
+{
+ "language_id": "mitre.attack.ics.supplychain.t0862",
+ "version": "1.1.0",
+ "categories": [
+  {
+   "name": "SupplyChainInfrastructure",
+   "description": "SupplyChainInfrastructure",
+   "assets": [
+    {
+     "name": "VendorWebsite",
+     "description": "VendorWebsite",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "compromise",
+       "step_type": "and",
+       "description": "compromise",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.01
+        ]
+       },
+       "reaches": [],
+       "append_reaches": false
+      },
+      {
+       "name": "hostMaliciousSoftware",
+       "step_type": "and",
+       "description": "hostMaliciousSoftware",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.2
+        ]
+       },
+       "reaches": [
+        "hostedSoftware.bePlacedOnCompromisedHost"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "WebsiteHardeningAndMonitoring",
+       "step_type": "defense",
+       "description": "WebsiteHardeningAndMonitoring",
+       "ttc": null,
+       "reaches": [
+        "compromise"
+       ],
+       "append_reaches": false
+      }
+     ]
+    },
+    {
+     "name": "DevelopmentEnvironment",
+     "description": "DevelopmentEnvironment",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "compromise",
+       "step_type": "and",
+       "description": "compromise",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.005
+        ]
+       },
+       "reaches": [],
+       "append_reaches": false
+      },
+      {
+       "name": "injectMalwareInSoftwareBuild",
+       "step_type": "and",
+       "description": "injectMalwareInSoftwareBuild",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.1
+        ]
+       },
+       "reaches": [
+        "developedSoftware.beTrojanized"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "injectMalwareInFirmwareBuild",
+       "step_type": "and",
+       "description": "injectMalwareInFirmwareBuild",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.1
+        ]
+       },
+       "reaches": [
+        "developedFirmware.firmwareCompromised"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "SecureDevelopmentLifecycle",
+       "step_type": "defense",
+       "description": "SecureDevelopmentLifecycle",
+       "ttc": null,
+       "reaches": [
+        "compromise"
+       ],
+       "append_reaches": false
+      }
+     ]
+    },
+    {
+     "name": "DistributionMechanism",
+     "description": "DistributionMechanism",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "compromise",
+       "step_type": "and",
+       "description": "compromise",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.03
+        ]
+       },
+       "reaches": [],
+       "append_reaches": false
+      },
+      {
+       "name": "substituteWithMaliciousSoftware",
+       "step_type": "and",
+       "description": "substituteWithMaliciousSoftware",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.15
+        ]
+       },
+       "reaches": [
+        "distributedSoftware.bePlacedOnCompromisedHost"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "substituteWithCompromisedHardware",
+       "step_type": "and",
+       "description": "substituteWithCompromisedHardware",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.15
+        ]
+       },
+       "reaches": [
+        "distributedHardware.beSubstitutedInSupplyChain"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "DistributionIntegrityControls",
+       "step_type": "defense",
+       "description": "DistributionIntegrityControls",
+       "ttc": null,
+       "reaches": [
+        "compromise"
+       ],
+       "append_reaches": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "CompromisableProducts",
+   "description": "CompromisableProducts",
+   "assets": [
+    {
+     "name": "SoftwareProduct",
+     "description": "SoftwareProduct",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "beTrojanized",
+       "step_type": "and",
+       "description": "beTrojanized",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.05
+        ]
+       },
+       "reaches": [
+        "targetSystems.receiveTrojanizedSoftware"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "bePlacedOnCompromisedHost",
+       "step_type": "and",
+       "description": "bePlacedOnCompromisedHost",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.1
+        ]
+       },
+       "reaches": [
+        "targetSystems.receiveTrojanizedSoftware"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "CodeSigningAndVerificationChain",
+       "step_type": "defense",
+       "description": "CodeSigningAndVerificationChain",
+       "ttc": null,
+       "reaches": [],
+       "append_reaches": false
+      }
+     ]
+    },
+    {
+     "name": "HardwareProduct",
+     "description": "HardwareProduct",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "beCounterfeit",
+       "step_type": "and",
+       "description": "beCounterfeit",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.02
+        ]
+       },
+       "reaches": [
+        "targetSystems.receiveCompromisedHardware"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "firmwareCompromised",
+       "step_type": "and",
+       "description": "firmwareCompromised",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.05
+        ]
+       },
+       "reaches": [
+        "targetSystems.receiveCompromisedHardware"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "beSubstitutedInSupplyChain",
+       "step_type": "and",
+       "description": "beSubstitutedInSupplyChain",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.1
+        ]
+       },
+       "reaches": [
+        "targetSystems.receiveCompromisedHardware"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "HardwareAuthenticityChecks",
+       "step_type": "defense",
+       "description": "HardwareAuthenticityChecks",
+       "ttc": null,
+       "reaches": [],
+       "append_reaches": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "TargetICSAssets",
+   "description": "TargetICSAssets",
+   "assets": [
+    {
+     "name": "TargetSystem",
+     "description": "TargetSystem",
+     "is_abstract": true,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "SusceptibleToSupplyChainIntroduction",
+       "step_type": "and",
+       "description": "SusceptibleToSupplyChainIntroduction",
+       "ttc": null,
+       "reaches": [],
+       "append_reaches": false
+      },
+      {
+       "name": "InstallationPossibleDueToLaxChecks",
+       "step_type": "and",
+       "description": "InstallationPossibleDueToLaxChecks",
+       "ttc": null,
+       "reaches": [],
+       "append_reaches": false
+      },
+      {
+       "name": "receiveTrojanizedSoftware",
+       "step_type": "or",
+       "description": "receiveTrojanizedSoftware",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.8
+        ]
+       },
+       "reaches": [],
+       "append_reaches": false
+      },
+      {
+       "name": "receiveCompromisedHardware",
+       "step_type": "or",
+       "description": "receiveCompromisedHardware",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.8
+        ]
+       },
+       "reaches": [],
+       "append_reaches": false
+      },
+      {
+       "name": "installTrojanizedSoftware",
+       "step_type": "and",
+       "description": "installTrojanizedSoftware",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.5
+        ]
+       },
+       "reaches": [
+        "executeSoftwarePayload"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "activateCompromisedHardware",
+       "step_type": "and",
+       "description": "activateCompromisedHardware",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.5
+        ]
+       },
+       "reaches": [
+        "executeHardwarePayload"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "executeSoftwarePayload",
+       "step_type": "and",
+       "description": "executeSoftwarePayload",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.1
+        ]
+       },
+       "reaches": [
+        "achieveSystemImpactViaSoftware"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "executeHardwarePayload",
+       "step_type": "and",
+       "description": "executeHardwarePayload",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.1
+        ]
+       },
+       "reaches": [
+        "achieveSystemImpactViaHardware"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "achieveSystemImpactViaSoftware",
+       "step_type": "and",
+       "description": "achieveSystemImpactViaSoftware",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.02
+        ]
+       },
+       "reaches": [],
+       "append_reaches": false
+      },
+      {
+       "name": "achieveSystemImpactViaHardware",
+       "step_type": "and",
+       "description": "achieveSystemImpactViaHardware",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.02
+        ]
+       },
+       "reaches": [],
+       "append_reaches": false
+      },
+      {
+       "name": "SupplyChainRiskManagementProgram",
+       "step_type": "defense",
+       "description": "SupplyChainRiskManagementProgram",
+       "ttc": null,
+       "reaches": [
+        "SusceptibleToSupplyChainIntroduction"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "ProductIntegrityVerification",
+       "step_type": "defense",
+       "description": "ProductIntegrityVerification",
+       "ttc": null,
+       "reaches": [
+        "InstallationPossibleDueToLaxChecks"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "SoftwareUpdateAndPatchManagement",
+       "step_type": "defense",
+       "description": "SoftwareUpdateAndPatchManagement",
+       "ttc": null,
+       "reaches": [],
+       "append_reaches": false
+      },
+      {
+       "name": "VulnerabilityScanningAndAuditing",
+       "step_type": "defense",
+       "description": "VulnerabilityScanningAndAuditing",
+       "ttc": null,
+       "reaches": [],
+       "append_reaches": false
+      }
+     ]
+    },
+    {
+     "name": "ApplicationServer",
+     "description": "ApplicationServer",
+     "is_abstract": false,
+     "extends": "TargetSystem",
+     "attack_steps": []
+    },
+    {
+     "name": "ControlServer",
+     "description": "ControlServer",
+     "is_abstract": false,
+     "extends": "TargetSystem",
+     "attack_steps": []
+    },
+    {
+     "name": "DataGateway",
+     "description": "DataGateway",
+     "is_abstract": false,
+     "extends": "TargetSystem",
+     "attack_steps": []
+    },
+    {
+     "name": "DataHistorian",
+     "description": "DataHistorian",
+     "is_abstract": false,
+     "extends": "TargetSystem",
+     "attack_steps": []
+    },
+    {
+     "name": "FieldIO",
+     "description": "FieldIO",
+     "is_abstract": false,
+     "extends": "TargetSystem",
+     "attack_steps": []
+    },
+    {
+     "name": "HMI",
+     "description": "HMI",
+     "is_abstract": false,
+     "extends": "TargetSystem",
+     "attack_steps": []
+    },
+    {
+     "name": "IED",
+     "description": "IED",
+     "is_abstract": false,
+     "extends": "TargetSystem",
+     "attack_steps": []
+    },
+    {
+     "name": "JumpHost",
+     "description": "JumpHost",
+     "is_abstract": false,
+     "extends": "TargetSystem",
+     "attack_steps": []
+    },
+    {
+     "name": "PLC",
+     "description": "PLC",
+     "is_abstract": false,
+     "extends": "TargetSystem",
+     "attack_steps": []
+    },
+    {
+     "name": "RTU",
+     "description": "RTU",
+     "is_abstract": false,
+     "extends": "TargetSystem",
+     "attack_steps": []
+    },
+    {
+     "name": "SafetyController",
+     "description": "SafetyController",
+     "is_abstract": false,
+     "extends": "TargetSystem",
+     "attack_steps": []
+    },
+    {
+     "name": "VPNServer",
+     "description": "VPNServer",
+     "is_abstract": false,
+     "extends": "TargetSystem",
+     "attack_steps": []
+    },
+    {
+     "name": "Workstation",
+     "description": "Workstation",
+     "is_abstract": false,
+     "extends": "TargetSystem",
+     "attack_steps": []
+    }
+   ]
+  }
+ ],
+ "associations": [
+  {
+   "name": "HostsSoftware",
+   "description": "HostsSoftware",
+   "left_asset": "VendorWebsite",
+   "left_field": "hostingSite",
+   "left_multiplicity": "1",
+   "right_asset": "SoftwareProduct",
+   "right_field": "hostedSoftware",
+   "right_multiplicity": "*"
+  },
+  {
+   "name": "DevelopsSoftware",
+   "description": "DevelopsSoftware",
+   "left_asset": "DevelopmentEnvironment",
+   "left_field": "developerEnvironment",
+   "left_multiplicity": "1",
+   "right_asset": "SoftwareProduct",
+   "right_field": "developedSoftware",
+   "right_multiplicity": "*"
+  },
+  {
+   "name": "DevelopsFirmware",
+   "description": "DevelopsFirmware",
+   "left_asset": "DevelopmentEnvironment",
+   "left_field": "firmwareDeveloperEnvironment",
+   "left_multiplicity": "1",
+   "right_asset": "HardwareProduct",
+   "right_field": "developedFirmware",
+   "right_multiplicity": "*"
+  },
+  {
+   "name": "DistributesSoftware",
+   "description": "DistributesSoftware",
+   "left_asset": "DistributionMechanism",
+   "left_field": "softwareDistributor",
+   "left_multiplicity": "1",
+   "right_asset": "SoftwareProduct",
+   "right_field": "distributedSoftware",
+   "right_multiplicity": "*"
+  },
+  {
+   "name": "DistributesHardware",
+   "description": "DistributesHardware",
+   "left_asset": "DistributionMechanism",
+   "left_field": "hardwareDistributor",
+   "left_multiplicity": "1",
+   "right_asset": "HardwareProduct",
+   "right_field": "distributedHardware",
+   "right_multiplicity": "*"
+  },
+  {
+   "name": "SoftwareUsage",
+   "description": "SoftwareUsage",
+   "left_asset": "SoftwareProduct",
+   "left_field": "usedSoftware",
+   "left_multiplicity": "*",
+   "right_asset": "TargetSystem",
+   "right_field": "targetSystems",
+   "right_multiplicity": "*"
+  },
+  {
+   "name": "HardwareUsage",
+   "description": "HardwareUsage",
+   "left_asset": "HardwareProduct",
+   "left_field": "usedHardware",
+   "left_multiplicity": "*",
+   "right_asset": "TargetSystem",
+   "right_field": "targetSystems",
+   "right_multiplicity": "*"
+  }
+ ]
+}

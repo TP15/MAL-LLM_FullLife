@@ -1,0 +1,11 @@
+id: Q9
+title: Full lifecycle with and without the LCO context
+question: Does the full context improve stage pass rates, agreement with the reference and probe adherence?
+generation: lifecycle
+cases: [L1, L2, L3]
+factors:
+  provider: [main]
+  context_mode: [full, artifact_only]
+repetitions: 5
+scorers: [validity, reference, probes, cost]
+judges: []

@@ -90,7 +90,6 @@ EXPERT_FILES = {
 }
 
 
-
 def load_workbook(path: Path) -> dict[str, list[list[object]]]:
     import openpyxl  # only needed by this import script
 
@@ -188,7 +187,7 @@ def main() -> None:
     report = combined[cut + end :].lstrip("\n")
     (case_r / "inputs" / "incident_report.md").write_text(report, encoding="utf-8")
 
-    notebook =json.loads((legacy / "MAL-LLM" / "MAL_LLM.ipynb").read_text(encoding="utf-8"))
+    notebook = json.loads((legacy / "MAL-LLM" / "MAL_LLM.ipynb").read_text(encoding="utf-8"))
     cell = "".join(notebook["cells"][12]["source"])  # "MAL + RAG": prompt, schema, transpiler, example
     example = cell.split("example_prompt = ( r'''", 1)[1].split("''')", 1)[0]
     (case_r / "inputs" / "incident_report_notebook.md").write_text(example, encoding="utf-8")
@@ -222,7 +221,15 @@ def main() -> None:
         (dst / "inputs").mkdir(exist_ok=True)
         shutil.copyfile(src / "prompt.txt", dst / "inputs" / "mitre_page.txt")
         shutil.copyfile(src / ref_file, dst / "references" / "enterpriselang.mal")
-        shutil.copyfile(src / gen_file, dst / "references" / "mal_llm_er2025.mal")
+        generated = (src / gen_file).read_text(encoding="utf-8")
+        if "\n{\n" in generated:  # language followed by the generated JSON model (T3)
+            cut = generated.index("\n{\n") + 1
+            model, _ = json.JSONDecoder().raw_decode(generated[cut:])
+            (dst / "references" / "mal_llm_er2025.json").write_text(
+                json.dumps(model, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+            )
+            generated = generated[:cut]
+        (dst / "references" / "mal_llm_er2025.mal").write_text(generated, encoding="utf-8")
         for target, source in EXPERT_FILES.items():
             shutil.copyfile(src / "Evaluation" / source, dst / "references" / "expert_er2025" / target)
         matched, ref_only, gen_only = expert_counts(src / "Evaluation" / "Prompt3b_Result.json")

@@ -1,0 +1,12 @@
+id: Q6
+title: Context ablation with stage 1 fixed
+question: Do downstream copilots follow upstream decisions better with the full LCO context?
+generation: lifecycle
+cases: [L1, L2, L3]
+factors:
+  provider: [main]
+  context_mode: [full, artifact_only, no_decisions]
+fixed_stage: dsl
+repetitions: 5
+scorers: [probes, validity, cost]
+judges: []

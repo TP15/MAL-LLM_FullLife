@@ -218,8 +218,10 @@ frontend/src/routes/eval/…
   (owner informed; the published values are the reference rows, the recomputed values are shown next to them).
 - [x] **M2 Context mode (I-1) and settings overrides.** *Check:* assembler tests per mode; normal runs unchanged
   (demo regression byte-identical).
-- [ ] **M3 Experiment engine.** YAML, queue, idempotency, manifest, auto-approval, recording, dry run, budget.
+- [x] **M3 Experiment engine.** YAML, queue, idempotency, manifest, auto-approval, recording, dry run, budget.
   *Check:* fake-provider experiment over R with 2 conditions × 2 repetitions.
+  *Status:* done (`evaluation/experiments.py`, `scoring.py`, `store.py`; `tests/unit/test_eval_experiment.py`:
+  Q1 with provider `fake`, pipeline copilot/baseline, 2 repetitions; idempotent re-run, pilot, dry run, budget).
 - [ ] **M4 Historical baseline (D-044).** *Check:* offline fixture reproduces the ER 2025 MAL-LLM output format.
 - [ ] **M5 Scorers: compiler, cost, requirements, ExPerT, judge matrix, agreement.** *Check:* unit tests of
   NFR-7; strict vs. lenient on REQ-15.

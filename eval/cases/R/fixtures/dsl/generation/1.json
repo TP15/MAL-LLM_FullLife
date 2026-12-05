@@ -1,0 +1,281 @@
+{
+ "language_id": "org.mal-lang.customlang",
+ "version": "1.0.0",
+ "categories": [
+  {
+   "name": "Infrastructure",
+   "description": "Infrastructure",
+   "assets": [
+    {
+     "name": "Operator",
+     "description": "Operator",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "launchPhishing",
+       "step_type": "or",
+       "description": "launchPhishing",
+       "ttc": null,
+       "reaches": [
+        "phishingHit"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "IsVulnerableToPhishing",
+       "step_type": "and",
+       "description": "IsVulnerableToPhishing",
+       "ttc": null,
+       "reaches": [
+        "phishingHit"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "phishingHit",
+       "step_type": "and",
+       "description": "phishingHit",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         0.1
+        ]
+       },
+       "reaches": [
+        "usesCredentials.extract"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "PhishingAwarenessTrainingProvided",
+       "step_type": "defense",
+       "description": "PhishingAwarenessTrainingProvided",
+       "ttc": null,
+       "reaches": [
+        "IsVulnerableToPhishing"
+       ],
+       "append_reaches": false
+      }
+     ]
+    },
+    {
+     "name": "Credentials",
+     "description": "Credentials",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "extract",
+       "step_type": "or",
+       "description": "extract",
+       "ttc": null,
+       "reaches": [
+        "compromiseAndUse"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "AreStaleCredentialsUsable",
+       "step_type": "and",
+       "description": "AreStaleCredentialsUsable",
+       "ttc": null,
+       "reaches": [
+        "compromiseAndUse"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "compromiseAndUse",
+       "step_type": "and",
+       "description": "compromiseAndUse",
+       "ttc": null,
+       "reaches": [
+        "authenticatorsForMachines.login"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "AreCredentialsRotated",
+       "step_type": "defense",
+       "description": "AreCredentialsRotated",
+       "ttc": null,
+       "reaches": [
+        "AreStaleCredentialsUsable"
+       ],
+       "append_reaches": false
+      }
+     ]
+    },
+    {
+     "name": "Machine",
+     "description": "Machine",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "login",
+       "step_type": "or",
+       "description": "login",
+       "ttc": null,
+       "reaches": [
+        "gainEntry"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "MFAIsCompromisedOrAbsent",
+       "step_type": "and",
+       "description": "MFAIsCompromisedOrAbsent",
+       "ttc": null,
+       "reaches": [
+        "gainEntry"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "gainEntry",
+       "step_type": "and",
+       "description": "gainEntry",
+       "ttc": null,
+       "reaches": [
+        "attemptLateralMovement"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "attemptLateralMovement",
+       "step_type": "or",
+       "description": "attemptLateralMovement",
+       "ttc": null,
+       "reaches": [
+        "performLateralLink"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "MachineAllowsUnrestrictedLinks",
+       "step_type": "and",
+       "description": "MachineAllowsUnrestrictedLinks",
+       "ttc": null,
+       "reaches": [
+        "performLateralLink"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "performLateralLink",
+       "step_type": "and",
+       "description": "performLateralLink",
+       "ttc": null,
+       "reaches": [
+        "connectedGateways.acceptInboundLink"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "IsMFAActive",
+       "step_type": "defense",
+       "description": "IsMFAActive",
+       "ttc": null,
+       "reaches": [
+        "MFAIsCompromisedOrAbsent"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "IsNetworkSegmentedForMachine",
+       "step_type": "defense",
+       "description": "IsNetworkSegmentedForMachine",
+       "ttc": null,
+       "reaches": [
+        "MachineAllowsUnrestrictedLinks"
+       ],
+       "append_reaches": false
+      }
+     ]
+    },
+    {
+     "name": "Gateway",
+     "description": "Gateway",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "acceptInboundLink",
+       "step_type": "or",
+       "description": "acceptInboundLink",
+       "ttc": null,
+       "reaches": [
+        "forwardLinkToMachine"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "GatewayAllowsUnrestrictedForwarding",
+       "step_type": "and",
+       "description": "GatewayAllowsUnrestrictedForwarding",
+       "ttc": null,
+       "reaches": [
+        "forwardLinkToMachine"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "forwardLinkToMachine",
+       "step_type": "and",
+       "description": "forwardLinkToMachine",
+       "ttc": null,
+       "reaches": [
+        "accessibleMachines.login"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "IsGatewayNetworkSegmented",
+       "step_type": "defense",
+       "description": "IsGatewayNetworkSegmented",
+       "ttc": null,
+       "reaches": [
+        "GatewayAllowsUnrestrictedForwarding"
+       ],
+       "append_reaches": false
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "associations": [
+  {
+   "name": "LinkAccess",
+   "description": "LinkAccess",
+   "left_asset": "Gateway",
+   "left_field": "connectedGateways",
+   "left_multiplicity": "*",
+   "right_asset": "Machine",
+   "right_field": "accessibleMachines",
+   "right_multiplicity": "*"
+  },
+  {
+   "name": "OperatorCredentialShare",
+   "description": "OperatorCredentialShare",
+   "left_asset": "Operator",
+   "left_field": "usedByOperators",
+   "left_multiplicity": "*",
+   "right_asset": "Credentials",
+   "right_field": "usesCredentials",
+   "right_multiplicity": "*"
+  },
+  {
+   "name": "MachineCredentialAuth",
+   "description": "MachineCredentialAuth",
+   "left_asset": "Machine",
+   "left_field": "authenticatorsForMachines",
+   "left_multiplicity": "*",
+   "right_asset": "Credentials",
+   "right_field": "requiresCredentials",
+   "right_multiplicity": "*"
+  }
+ ]
+}

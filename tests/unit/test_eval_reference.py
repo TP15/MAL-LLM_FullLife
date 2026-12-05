@@ -67,6 +67,7 @@ def test_no_participant_data() -> None:
     """D-046: the human participants of ER 2025 are not part of the evaluation."""
     assert [m["id"] for m in REF["table1"]["methods"]] == ["base_llm", "mal_llm"]
     allowed = r"^(mal_llm|base_llm(_corrected)?|catalogue|incident_report(_notebook)?|case)\."
-    for path in REG.get("R").root.rglob("*"):
-        if path.is_file():
+    root = REG.get("R").root
+    for path in root.rglob("*"):
+        if path.is_file() and path.relative_to(root).parts[0] != "fixtures":  # fake-LLM answers
             assert re.match(allowed, path.name), path.name

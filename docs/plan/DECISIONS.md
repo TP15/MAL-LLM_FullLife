@@ -348,6 +348,12 @@ with their own `user info` (no LLM call); the base's steps are not re-described.
 and the base as a one-line-per-asset summary (coreLang: ~12k instead of ~114k characters).
 Evaluation: runs with a base language are a separate condition (different prompt and artifact size).
 
+### D-045 Context mode for ablation — ACCEPTED (WP7)
+`MALC_CONTEXT_MODE` / `LifecycleContext.context_mode`: `full` (default, all sections), `artifact_only` (Tier 0 +
+task only), `no_decisions` (drops only the design decisions). Selectable for evaluation runs only; normal runs stay
+`full` (the demo regression is byte-identical). The mode is stored in the LCO, copied by branching and written to
+the ledger CSV, so every number can be traced to the context it was produced with.
+
 ### D-046 No human participants in the evaluation — ACCEPTED (owner, December 2026)
 The quantitative evaluation of ER 2025 compared MAL-LLM with six human participants (P1–P6). The new evaluation
 (WP7) does not repeat or reuse that comparison: it compares the historical MAL-LLM process (D-044) with the new

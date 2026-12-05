@@ -1,0 +1,14 @@
+{
+ "decisions": [
+  {
+   "summary": "Assets follow the components named in the input.",
+   "rationale": "Offline fixture: one decision so that the decision ledger is not empty.",
+   "assumptions": [],
+   "elements": [
+    "UserAccount",
+    "Email"
+   ]
+  }
+ ],
+ "open_questions": []
+}
