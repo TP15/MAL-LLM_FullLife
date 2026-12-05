@@ -1,0 +1,25 @@
+{
+  "scenario_name": "Phishing to customer data exfiltration",
+  "attackers": [
+    {"name": "external-phisher", "entry_points": [
+      {"asset_id": "alice", "attack_step": "receivePhishing"},
+      {"asset_id": "office-lan", "attack_step": "access"}
+    ]}
+  ],
+  "targets": [{"asset_id": "customer-db", "attack_step": "exfiltrate"}],
+  "defense_states": [],
+  "ttc_overrides": [],
+  "variants": [
+    {"name": "mfa_everywhere", "description": "Multi-factor authentication on all accounts.",
+     "defense_states": [{"asset_id": "cred-alice", "defense": "mfa", "enabled": true},
+                        {"asset_id": "cred-admin", "defense": "mfa", "enabled": true}]},
+    {"name": "patched_db_server", "description": "The database server is patched promptly.",
+     "defense_states": [{"asset_id": "db-server", "defense": "patched", "enabled": true}]}
+  ],
+  "monte_carlo": {"iterations": 2000, "seed": 7, "time_horizon": 15.0},
+  "rationale_notes": [
+    {"about": "office-lan", "note": "The attacker is assumed to reach the office LAN remotely, as the incident report describes logins over the office network after the phishing."},
+    {"about": "mfa_everywhere", "note": "Answers question (a): MFA is enabled on both accounts that appear on attack paths."},
+    {"about": "patched_db_server", "note": "Answers question (b): prompt patching removes the remote exploitation of the database server."}
+  ]
+}

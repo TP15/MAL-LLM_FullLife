@@ -11,6 +11,7 @@ import statistics
 from collections import Counter
 from collections.abc import Hashable, Iterable, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 LEVELS = ("LOW", "MEDIUM", "HIGH")
 
@@ -46,7 +47,7 @@ def median_level(levels: Iterable[str | None]) -> str | None:
     return LEVELS[ranks[(len(ranks) - 1) // 2]]
 
 
-def jaccard(a: set[str], b: set[str]) -> float:
+def jaccard(a: set[Any], b: set[Any]) -> float:
     return len(a & b) / len(a | b) if a | b else 1.0
 
 

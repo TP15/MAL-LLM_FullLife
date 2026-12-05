@@ -1,0 +1,30 @@
+{
+  "assets": [
+    {"id": "office-lan", "name": "Office LAN", "type": "Network", "source_component": "c-office-lan", "defenses": []},
+    {"id": "alice", "name": "Alice", "type": "User", "source_component": "c-alice", "defenses": [{"name": "securityAwarenessTraining", "enabled": false}]},
+    {"id": "laptop-alice", "name": "Alice's laptop", "type": "Workstation", "source_component": "c-laptop", "defenses": [{"name": "patched", "enabled": true}]},
+    {"id": "db-server", "name": "Database server", "type": "DatabaseServer", "source_component": "c-db-server", "defenses": [{"name": "patched", "enabled": false}]},
+    {"id": "cred-alice", "name": "Account alice", "type": "Credentials", "source_component": "c-alice-account", "defenses": [{"name": "mfa", "enabled": false}]},
+    {"id": "cred-admin", "name": "Account admin", "type": "Credentials", "source_component": "c-admin-account", "defenses": [{"name": "mfa", "enabled": false}]},
+    {"id": "customer-db", "name": "Customer database", "type": "Data", "source_component": "c-customer-db", "defenses": [{"name": "encrypted", "enabled": false}]}
+  ],
+  "links": [
+    {"source_id": "office-lan", "field": "machines", "target_id": "laptop-alice"},
+    {"source_id": "office-lan", "field": "machines", "target_id": "db-server"},
+    {"source_id": "alice", "field": "workstations", "target_id": "laptop-alice"},
+    {"source_id": "alice", "field": "ownedCredentials", "target_id": "cred-alice"},
+    {"source_id": "laptop-alice", "field": "credentials", "target_id": "cred-alice"},
+    {"source_id": "laptop-alice", "field": "credentials", "target_id": "cred-admin"},
+    {"source_id": "db-server", "field": "credentials", "target_id": "cred-admin"},
+    {"source_id": "laptop-alice", "field": "cachedCredentials", "target_id": "cred-admin"},
+    {"source_id": "db-server", "field": "storedData", "target_id": "customer-db"}
+  ],
+  "gaps": [
+    {"component": "c-payment-provider", "reason": "the language has no asset type for externally hosted third-party services", "closest_type": "Server"}
+  ],
+  "mapping_notes": [
+    {"asset_id": "laptop-alice", "note": "Modelled as Workstation because it is an employee end-user device; patched is enabled because updates are installed automatically."},
+    {"asset_id": "cred-admin", "note": "A single Credentials asset represents the admin account; it is valid on the laptop and the database server and cached in the laptop's memory."},
+    {"asset_id": "db-server", "note": "Modelled as DatabaseServer with patched disabled, because updates are installed manually and the incident mentions a known remote vulnerability."}
+  ]
+}

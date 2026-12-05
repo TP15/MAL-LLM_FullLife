@@ -1,0 +1,19 @@
+{
+  "operations": [
+    {
+      "op": "add",
+      "path": "/categories/0/assets/-",
+      "value_json": "{\"name\": \"ExternalService\", \"description\": \"A service hosted by a third party and reached over the internet, e.g. the payment provider.\", \"is_abstract\": false, \"extends\": \"Server\", \"attack_steps\": []}"
+    }
+  ],
+  "decisions": [
+    {
+      "summary": "ExternalService models third-party services such as the payment provider.",
+      "rationale": "Stage 2 could not represent the externally hosted payment provider; as a Server subtype it inherits connect, login and exploitation and can be linked into networks.",
+      "assumptions": [
+        "The provider is reached over the same network attack steps as an own server."
+      ]
+    }
+  ],
+  "answered_questions": []
+}

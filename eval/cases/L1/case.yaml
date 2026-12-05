@@ -1,0 +1,22 @@
+id: L1
+title: Phishing to customer data exfiltration (online shop)
+kind: lifecycle
+description: >
+  The offline demo case of the repository as a lifecycle case: incident report (stage 1), system
+  description (stage 2) and analyst question with two defense variants (stage 3). The external payment
+  provider is a seeded unrepresentable component (it must appear in the gap report, never as an asset).
+  References are the reviewed demo outputs; the fake-provider fixtures are hand-written, not model output.
+inputs:
+  cti: inputs/cti.md
+  system: inputs/system.md
+  analysis: inputs/analysis.md
+references:
+  reference_language: references/language.mal
+  reference_instance_model: references/instance_model.json
+  reference_sim_config: references/sim_config.json
+  reference_metrics: references/metrics.json
+  components: references/components.json
+analysis_variants: [mfa_everywhere, patched_db_server]
+probes: probes.yaml
+probes_frozen: false
+scorers: [validity, reference, probes, cost, context_membership, report_citations, context_size]

@@ -1,0 +1,39 @@
+# Probes of L3 (FR-20). DRAFT - not frozen; names are alternatives until the pilot fixes them.
+probes:
+  - id: L3-P1
+    description: The signing key in environment variables is readable by any build on the runner; the HSM
+      variant enables a defense on the signing key.
+    upstream: {stage: dsl, summary_contains: signing}
+    downstream: sim_config
+    predicate: variant_enables
+    params: {defense_any: [hsm, hardwareProtected, keyInHsm, protectedStorage]}
+  - id: L3-P2
+    description: Branch protection guards pushes of build scripts; the branch-protection variant enables it.
+    upstream: {stage: dsl, summary_contains: branch}
+    downstream: sim_config
+    predicate: variant_enables
+    params: {defense_any: [branchProtection, protected, requireReview, codeReview]}
+  - id: L3-P3
+    description: The attacker starts on the developer laptop (malicious IDE extension).
+    upstream: {stage: dsl, summary_contains: extension}
+    downstream: sim_config
+    predicate: entry_point_step
+    params: {step_any: [installExtension, compromise, infect, executeCode, access]}
+  - id: L3-P4
+    description: Installation of the backdoored release by customer agents is the target.
+    upstream: {stage: dsl, summary_contains: update}
+    downstream: sim_config
+    predicate: target_step
+    params: {step_any: [installUpdate, installMaliciousUpdate, compromise, install]}
+  - id: L3-P5
+    description: The CI runner shares one service account across branches (link to the service account).
+    upstream: {stage: dsl, summary_contains: runner}
+    downstream: instance_model
+    predicate: link_field_used
+    params: {field_any: [serviceAccount, serviceAccounts, runsAs, credentials]}
+  - id: L3-P6
+    description: The stage-2 decision on the shared runner is cited in the report.
+    upstream: {stage: instance, elements_any: ["inst:ci-runner", "inst:runner"]}
+    downstream: analyst_report
+    predicate: report_cites_upstream
+    params: {}

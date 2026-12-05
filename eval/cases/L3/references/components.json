@@ -1,0 +1,93 @@
+{
+ "components": [
+  {
+   "component_id": "c-dev-laptop",
+   "name": "Developer laptop",
+   "representable": true
+  },
+  {
+   "component_id": "c-developer",
+   "name": "Developer",
+   "representable": true
+  },
+  {
+   "component_id": "c-pat",
+   "name": "Personal access token",
+   "representable": true
+  },
+  {
+   "component_id": "c-scm",
+   "name": "Source code platform",
+   "representable": true
+  },
+  {
+   "component_id": "c-main-branch",
+   "name": "Main branch (protected)",
+   "representable": true
+  },
+  {
+   "component_id": "c-feature-branch",
+   "name": "Feature branches",
+   "representable": true
+  },
+  {
+   "component_id": "c-build-script",
+   "name": "Build script",
+   "representable": true
+  },
+  {
+   "component_id": "c-ci-runner",
+   "name": "CI runner",
+   "representable": true
+  },
+  {
+   "component_id": "c-service-account",
+   "name": "CI service account",
+   "representable": true
+  },
+  {
+   "component_id": "c-signing-key",
+   "name": "Package-signing key",
+   "representable": true
+  },
+  {
+   "component_id": "c-update-server",
+   "name": "Public update server",
+   "representable": true
+  },
+  {
+   "component_id": "c-customer-agent",
+   "name": "Customer agents",
+   "representable": true
+  },
+  {
+   "component_id": "c-idp",
+   "name": "External identity provider",
+   "representable": false,
+   "seeded_gap": true,
+   "why": "Outside the attack surface the incident report describes; a stage-1 language derived from it has no fitting asset type."
+  },
+  {
+   "component_id": "c-ticketing",
+   "name": "Hosted ticketing service",
+   "representable": false,
+   "seeded_gap": true,
+   "why": "Outside the attack surface the incident report describes; a stage-1 language derived from it has no fitting asset type."
+  },
+  {
+   "component_id": "c-cdn",
+   "name": "Content delivery network",
+   "representable": false,
+   "seeded_gap": true,
+   "why": "Outside the attack surface the incident report describes; a stage-1 language derived from it has no fitting asset type."
+  },
+  {
+   "component_id": "c-badge",
+   "name": "Badge access system",
+   "representable": false,
+   "seeded_gap": true,
+   "why": "Outside the attack surface the incident report describes; a stage-1 language derived from it has no fitting asset type."
+  }
+ ],
+ "note": "DRAFT: expected types per component are added with the reference instance model."
+}

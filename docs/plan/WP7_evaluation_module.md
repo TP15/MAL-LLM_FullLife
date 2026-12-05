@@ -231,6 +231,10 @@ frontend/src/routes/eval/…
   *Status:* done (`evaluation/scorers/`, judge matrix and agreement in `judges.py`; `test_eval_scorers.py`).
   ExPerT 3c/3d per matched pair by default, `combined` as in ER 2025 selectable (D-043).
 - [ ] **M6 Lifecycle cases L1–L3, probes, reference scorer.** *Stop and ask* before freezing probes.
+  *Status:* in progress. L1 (the demo case) is complete and runs offline (Q6, Q7, Q8, Q9, Q10 with the fake
+  provider); lifecycle scorers and probe predicates (`eval/probes/predicates.py`) are done. L2 and L3 have inputs,
+  component lists with four seeded unrepresentable components each and draft probes; their reference artefacts
+  and fixtures are missing. Probes of L1–L3 are drafts and wait for the owner's review before freezing.
 - [ ] **M7 Aggregation and tables A–C, exports.** *Check:* golden CSV / tex from a fake experiment.
 - [ ] **M8 UI Evaluation section** (FR-32–FR-35). *Check:* click-through with the fake provider.
 - [ ] **M9 API and CLI** (FR-36, FR-37). *Check:* API tests; `eval run Q1 --pilot` with fake provider.

@@ -32,7 +32,14 @@ class CapturingLLMClient:
         with self._lock:
             self.answers[key] = text
 
+    def _keep_prompt(self, ctx: CallContext, kwargs: dict[str, Any]) -> None:
+        """Prompts are kept next to the answers (``prompts/...``) for the context-membership scorer."""
+        key = "prompts/" + str(fixture_path(Path(), ctx, False))
+        with self._lock:
+            self.answers[key] = f"{kwargs.get('system', '')}\n\n{kwargs.get('prompt', '')}"
+
     def generate_structured(self, *, ctx: CallContext, **kwargs: Any) -> StructuredResult[Any]:
+        self._keep_prompt(ctx, kwargs)
         try:
             result = self.inner.generate_structured(ctx=ctx, **kwargs)
         except Exception as exc:
@@ -44,6 +51,7 @@ class CapturingLLMClient:
         return result
 
     def generate_text(self, *, ctx: CallContext, **kwargs: Any) -> TextResult:
+        self._keep_prompt(ctx, kwargs)
         result = self.inner.generate_text(ctx=ctx, **kwargs)
         self._keep(ctx, result.text, structured=False)
         return result

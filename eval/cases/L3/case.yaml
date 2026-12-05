@@ -1,0 +1,17 @@
+id: L3
+title: "Software supply chain compromise through the CI pipeline"
+kind: lifecycle
+description: >
+  DRAFT lifecycle case (fictitious). Inputs, expert component list (with four seeded unrepresentable
+  components) and draft probes exist; the reference language, instance model, simulation config and
+  fake-provider fixtures are still missing, so offline runs of this case end with a missing-fixture error
+  and the reference scorer does not apply.
+inputs:
+  cti: inputs/cti.md
+  system: inputs/system.md
+  analysis: inputs/analysis.md
+references:
+  components: references/components.json
+probes: probes.yaml
+probes_frozen: false
+scorers: [validity, reference, probes, cost, context_membership, report_citations, context_size]

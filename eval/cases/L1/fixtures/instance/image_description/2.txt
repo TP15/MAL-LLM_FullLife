@@ -1,0 +1,4 @@
+Network diagram titled "Example Shop - office network".
+Components: a box "Office LAN"; inside it a laptop labelled "Alice (laptop)" and a server labelled "DB server (customer database)". Outside the box a cloud labelled "Payment provider (hosted payment page)".
+Connections: the laptop and the DB server are both connected to "Office LAN". A dashed arrow from "Office LAN" to "Payment provider" is labelled "HTTPS".
+Notes in the image: "admin account valid on laptop + DB server", "no MFA" (?).

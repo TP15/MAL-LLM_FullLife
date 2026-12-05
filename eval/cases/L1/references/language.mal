@@ -1,0 +1,118 @@
+#id: "org.mal-lang.webshoplang"
+#version: "1.0.0"
+
+category Infrastructure
+  user info: "Networks and machines of the web shop."
+{
+  asset Network
+    user info: "A network segment through which machines can be reached."
+  {
+    | access
+      user info: "The attacker can send traffic inside the network."
+      -> machines.connect
+  }
+
+  abstract asset Machine
+    user info: "Any computer that runs software and stores data."
+  {
+    | connect
+      user info: "Network connection to the machine's services."
+      -> login,
+         exploitVulnerability
+    | authenticate
+      user info: "Valid credentials for the machine are available to the attacker."
+      -> login
+    & login
+      user info: "Log in over the network; needs a connection and valid credentials."
+      -> compromise
+    & exploitVulnerability [Exponential(0.1)]
+      user info: "Exploit an unpatched remote vulnerability."
+      -> compromise
+    # patched [Disabled]
+      user info: "Security updates are applied promptly."
+      -> exploitVulnerability
+    | compromise
+      user info: "Full control over the machine."
+      -> storedData.read,
+         cachedCredentials.steal
+  }
+
+  asset Workstation extends Machine
+    user info: "An employee's desktop or laptop."
+  {
+  }
+
+  asset Server extends Machine
+    user info: "A server hosting a business application."
+  {
+  }
+
+  asset DatabaseServer extends Machine
+    user info: "A server running a database management system."
+  {
+  }
+}
+
+category Identity
+  user info: "People and their credentials."
+{
+  asset User
+    user info: "An employee who can be targeted by social engineering."
+  {
+    | receivePhishing
+      user info: "The user receives a phishing e-mail."
+      -> clickLink
+    & clickLink [Exponential(0.5)]
+      user info: "The user follows the link and enters credentials on a fake page."
+      -> ownedCredentials.steal
+    # securityAwarenessTraining [Disabled]
+      user info: "The user is trained to recognise phishing."
+      -> clickLink
+  }
+
+  asset Credentials
+    user info: "A username/password pair that grants access to machines."
+  {
+    | steal
+      user info: "The attacker obtains the credentials."
+      -> use
+    & use [EasyAndCertain]
+      user info: "The attacker authenticates with the credentials."
+      -> machines.authenticate
+    # mfa [Disabled]
+      user info: "Multi-factor authentication prevents use of stolen passwords."
+      -> use
+  }
+}
+
+category DataResources
+  user info: "Information assets."
+{
+  asset Data
+    user info: "Business data stored on a machine, e.g. customer records."
+  {
+    & read
+      user info: "The attacker can read the data."
+      -> exfiltrate
+    | exfiltrate [Exponential(0.5)]
+      user info: "The data is copied to attacker infrastructure."
+    # encrypted [Disabled]
+      user info: "Data at rest is encrypted with keys outside the host."
+      -> read
+  }
+}
+
+associations {
+  Network [networks] * <-- NetworkAccess --> * [machines] Machine
+    user info: "Machines connected to a network."
+  Machine [machines] * <-- CredentialAccess --> * [credentials] Credentials
+    user info: "Credentials that are valid on a machine."
+  Machine [cachedOn] * <-- CredentialCache --> * [cachedCredentials] Credentials
+    user info: "Credentials cached in memory of a machine."
+  User [owners] * <-- Ownership --> * [ownedCredentials] Credentials
+    user info: "Credentials owned by a user."
+  User [users] * <-- Usage --> * [workstations] Workstation
+    user info: "Workstations used by a user."
+  Machine [host] 1 <-- DataStorage --> * [storedData] Data
+    user info: "Data stored on exactly one machine."
+}

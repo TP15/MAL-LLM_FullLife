@@ -1,0 +1,12 @@
+{
+  "components": [
+    {"component_id": "c-office-lan", "name": "Office LAN", "description": "The shop's office network.", "source_quote": "office network (office LAN)"},
+    {"component_id": "c-alice", "name": "Alice", "description": "Employee using a laptop.", "source_quote": "Alice uses her laptop daily"},
+    {"component_id": "c-laptop", "name": "Alice's laptop", "description": "Employee laptop.", "source_quote": "the employee laptop of Alice"},
+    {"component_id": "c-db-server", "name": "Database server", "description": "Server hosting the customer database.", "source_quote": "the database server"},
+    {"component_id": "c-alice-account", "name": "Account alice", "description": "Alice's personal account.", "source_quote": "her personal account \"alice\""},
+    {"component_id": "c-admin-account", "name": "Account admin", "description": "Administrator account valid on laptop and database server.", "source_quote": "An administrator account \"admin\" is valid on both the laptop and the database server"},
+    {"component_id": "c-customer-db", "name": "Customer database", "description": "Names, addresses and order histories.", "source_quote": "stores the customer database with names, addresses and order histories"},
+    {"component_id": "c-payment-provider", "name": "External payment provider", "description": "Hosted payment page of a third party.", "source_quote": "an external payment provider that the shop integrates via a hosted payment page"}
+  ]
+}

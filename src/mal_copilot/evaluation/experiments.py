@@ -273,6 +273,11 @@ class ExperimentEngine:
                             )
                         )
         elif spec.generation == "replay":
+            from mal_copilot.evaluation.replay import has_reference_model
+
+            for case in self.cases.all():
+                if has_reference_model(case) and f"seeds|{case.id}" not in known:
+                    new.append(Unit(unit_id=f"seeds|{case.id}", case_id=case.id, condition_id="seeds"))
             for other in self.store.list():
                 if other.id == doc.id or other.manifest.spec.generation not in ("stage1", "lifecycle"):
                     continue

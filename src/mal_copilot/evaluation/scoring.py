@@ -53,6 +53,8 @@ def target_for(engine: ExperimentEngine, doc: ExperimentDoc, unit: Unit) -> Targ
         if not unit.artefact:
             return None
         return Target(exp_id, unit, case, unit.artefact, case.reference_text(unit.artefact))
+    if unit.unit_id.startswith("seeds|"):  # Q10 b: reference model, no run
+        return Target(exp_id, unit, case, "reference_model", None)
     if not unit.run_id:
         return None
     run = engine.repo.get_run(unit.run_id)
@@ -140,6 +142,7 @@ def score_experiment(
         target = target_for(engine, doc, unit)
         if target is None:
             continue
+        target.seeds = spec.seeds
         for name in scorers or spec.scorers:
             scorer = SCORERS.get(name)
             if scorer is None:

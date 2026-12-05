@@ -1,0 +1,93 @@
+{
+ "components": [
+  {
+   "component_id": "c-vpn-gateway",
+   "name": "VPN gateway",
+   "representable": true
+  },
+  {
+   "component_id": "c-vpn-pool",
+   "name": "VPN address pool",
+   "representable": true
+  },
+  {
+   "component_id": "c-server-net",
+   "name": "Clinical server network",
+   "representable": true
+  },
+  {
+   "component_id": "c-contractor-account",
+   "name": "Radiology contractor account",
+   "representable": true
+  },
+  {
+   "component_id": "c-it-admin-account",
+   "name": "IT administrator account",
+   "representable": true
+  },
+  {
+   "component_id": "c-file-server",
+   "name": "File server",
+   "representable": true
+  },
+  {
+   "component_id": "c-dc",
+   "name": "Domain controller",
+   "representable": true
+  },
+  {
+   "component_id": "c-domain-admin",
+   "name": "Domain administrator account",
+   "representable": true
+  },
+  {
+   "component_id": "c-his-server",
+   "name": "HIS server",
+   "representable": true
+  },
+  {
+   "component_id": "c-patient-db",
+   "name": "Patient database",
+   "representable": true
+  },
+  {
+   "component_id": "c-deploy-script",
+   "name": "Deployment script with password",
+   "representable": true
+  },
+  {
+   "component_id": "c-nurse-ws",
+   "name": "Ward nurse workstations",
+   "representable": true
+  },
+  {
+   "component_id": "c-infusion-pumps",
+   "name": "Infusion pumps (wireless, vendor-operated)",
+   "representable": false,
+   "seeded_gap": true,
+   "why": "Outside the attack surface the incident report describes; a stage-1 language derived from it has no fitting asset type."
+  },
+  {
+   "component_id": "c-hvac",
+   "name": "Heating and ventilation control",
+   "representable": false,
+   "seeded_gap": true,
+   "why": "Outside the attack surface the incident report describes; a stage-1 language derived from it has no fitting asset type."
+  },
+  {
+   "component_id": "c-ehealth-connector",
+   "name": "E-health connector appliance",
+   "representable": false,
+   "seeded_gap": true,
+   "why": "Outside the attack surface the incident report describes; a stage-1 language derived from it has no fitting asset type."
+  },
+  {
+   "component_id": "c-tape-backup",
+   "name": "Off-site tape backups",
+   "representable": false,
+   "seeded_gap": true,
+   "why": "Outside the attack surface the incident report describes; a stage-1 language derived from it has no fitting asset type."
+  }
+ ],
+ "note": "DRAFT: expected types per component are added with the reference instance model."
+}

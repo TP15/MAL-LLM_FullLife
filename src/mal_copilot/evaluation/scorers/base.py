@@ -35,6 +35,7 @@ class Target:
     source: str | None  # the .mal text (None: no language was produced)
     run: LifecycleContext | None = None
     generator_family: str | None = None
+    seeds: int = 20  # Q10: seeds per reference model
 
     def dsl_versions(self) -> list[StageArtifact]:
         if self.run is None:
