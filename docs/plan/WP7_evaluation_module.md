@@ -269,8 +269,9 @@ frontend/src/routes/eval/…
   `GET /v1/eval/cases/{id}/download[/{name}]` (a folder or the whole case as a zip with a generated README;
   fake-provider fixtures are left out). *Check:* a unit test requires a purpose, sources and a note for every
   file of every case; download test; click-through of the Cases tab.
-- [ ] **M14 Process documentation.** `docs/evaluation.md` describes the evaluation as a process (from case to
-  table), with the states of an experiment and a unit.
+- [x] **M14 Process documentation.** `docs/evaluation_process.md` (linked from `docs/evaluation.md`) describes the
+  evaluation as a process (from case to table), with the states of an experiment and a unit, the progress view
+  and resuming.
 
 ## 8. Definition of done
 M1–M9 ticked; Q1–Q10 runnable from UI and CLI with the fake provider; tables A–C reproduce the ER 2025
