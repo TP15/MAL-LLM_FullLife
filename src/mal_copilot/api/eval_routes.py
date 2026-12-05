@@ -48,7 +48,10 @@ def service_for(c: Copilots) -> EvaluationService:
     """One service (and engine with its worker threads) per repository."""
     svc = _SERVICES.get(c.repo)
     if svc is None:
-        svc = EvaluationService(c.settings, c.repo, c.blobs)
+        from mal_copilot.api.project_routes import kv_for
+        from mal_copilot.evaluation.store import EvalStore
+
+        svc = EvaluationService(c.settings, c.repo, c.blobs, EvalStore(kv_for(c)))
         _SERVICES[c.repo] = svc
     return svc
 

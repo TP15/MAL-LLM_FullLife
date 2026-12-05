@@ -104,6 +104,7 @@ class LCORepository:
         name: str | None = None,
         context_mode: ContextMode = "full",
         eval_tag: EvalTag | None = None,
+        project_id: str | None = None,
     ) -> str:
         run_id = run_id or new_uuid()
         lco = LifecycleContext(
@@ -111,6 +112,7 @@ class LCORepository:
             name=name,
             context_mode=context_mode,
             eval_tag=eval_tag,
+            project_id=project_id,
             created_at=utcnow(),
             user_intent=intent,
             stage_status={s: StageStatus.NOT_STARTED for s in StageId},
@@ -126,16 +128,20 @@ class LCORepository:
     def get_run(self, run_id: str) -> LifecycleContext:
         return self._load(run_id)[0]
 
-    def list_runs(self, limit: int = 50) -> list[RunSummary]:
+    def list_runs(self, limit: int | None = 50, project_id: str | None = None) -> list[RunSummary]:
+        """Newest first. ``project_id``: only runs of that project; ``""``: only runs without one."""
         summaries = []
         for run_id in self.documents.list_ids():
             lco = self.get_run(run_id)
+            if project_id is not None and (lco.project_id or "") != project_id:
+                continue
             summaries.append(
                 RunSummary(
                     run_id=run_id,
                     name=lco.name,
                     forked_from=lco.forked_from,
                     eval_tag=lco.eval_tag,
+                    project_id=lco.project_id,
                     created_at=lco.created_at,
                     stage_status=lco.stage_status,
                     intent_preview=lco.user_intent.text[:120],
@@ -144,7 +150,15 @@ class LCORepository:
                 )
             )
         summaries.sort(key=lambda s: s.created_at, reverse=True)
-        return summaries[:limit]
+        return summaries if limit is None else summaries[:limit]
+
+    def set_project(self, run_id: str, project_id: str | None) -> None:
+        """Move a run into a project (or out of every project); the run content is unchanged."""
+
+        def change(lco: LifecycleContext) -> None:
+            lco.project_id = project_id
+
+        self._mutate(run_id, change)
 
     def set_eval_settings(self, run_id: str, context_mode: ContextMode, eval_tag: EvalTag) -> None:
         """Tag a run as an evaluation run and set its context mode (WP7; used for branch runs)."""

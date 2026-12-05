@@ -260,7 +260,9 @@ frontend/src/routes/eval/…
   resumes). Units carry their current step and timing; the experiment keeps an activity log (steps, every model
   call with tokens and latency, scoring progress). Deployment uses `--no-cpu-throttling`.
   *Check:* unit tests for interruption, resume and the log; click-through of the progress view.
-- [ ] **M12 Projects (D-049).** A project groups runs and their branches; created first, runs are started in it.
+- [x] **M12 Projects (D-049).** A project groups runs and their branches; created first, runs are started in it.
+  Branches inherit the project; runs can be moved; evaluation experiments get their own project. The project
+  never enters context. *Check:* `tests/unit/test_projects.py`; click-through of the runs page.
 - [ ] **M13 Case descriptions and downloadable sources.** Every case explains its purpose, sources and
   references; source documents and references can be downloaded (single files and a zip per case).
 - [ ] **M14 Process documentation.** `docs/evaluation.md` describes the evaluation as a process (from case to

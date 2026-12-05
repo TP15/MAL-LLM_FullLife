@@ -58,6 +58,7 @@ from mal_copilot.lco.models import EvalTag, LifecycleContext, StageId, TokenLedg
 from mal_copilot.llm.base import LLMClient
 from mal_copilot.llm.factory import build_provider
 from mal_copilot.pipeline import Copilots
+from mal_copilot.projects import ProjectStore, evaluation_project_id
 from mal_copilot.stages.stage1_dsl.service import Stage1Service
 from mal_copilot.stages.stage2_instance.service import Stage2Service
 from mal_copilot.stages.stage3_sim.service import Stage3Service
@@ -168,6 +169,7 @@ class ExperimentEngine:
         self.repo = repo
         self.blobs = blobs
         self.store = store
+        self.projects = ProjectStore(store.kv)  # D-049: one project per experiment
         self.eval_dir = settings.evaluation_dir()
         self.cases = cases or CaseRegistry(self.eval_dir / "cases")
         self.client_factory = client_factory
@@ -244,7 +246,19 @@ class ExperimentEngine:
         manifest = self.manifest(spec, exp_id)
         doc = ExperimentDoc(id=exp_id, manifest=manifest, units=self.plan_units(spec, manifest.conditions))
         self.store.put(doc)
+        self.project_of(exp_id)
         return doc
+
+    def project_of(self, experiment_id: str) -> str:
+        """Project that holds the runs of an experiment, created on first use (D-049)."""
+        spec = self.get(experiment_id).manifest.spec
+        project = self.projects.ensure(
+            evaluation_project_id(experiment_id),
+            f"Evaluation {experiment_id}: {spec.title}"[:120],
+            f"Runs of evaluation experiment {experiment_id}. {spec.question}",
+            "evaluation",
+        )
+        return project.project_id
 
     def get(self, experiment_id: str) -> ExperimentDoc:
         doc = self.store.get(experiment_id)
@@ -795,7 +809,11 @@ class ExperimentEngine:
         self.store.update(experiment_id, change)
 
     def _new_run(self, copilots: Copilots, prompt: str, cond: Condition, tag: EvalTag) -> str:
-        run_id = copilots.dsl.create_run(prompt, name=f"eval {tag.experiment_id} {tag.unit_id}")
+        run_id = copilots.dsl.create_run(
+            prompt,
+            name=f"eval {tag.experiment_id} {tag.unit_id}",
+            project_id=self.project_of(tag.experiment_id),
+        )
         self.repo.set_eval_settings(run_id, cond.context_mode, tag)
         return run_id
 

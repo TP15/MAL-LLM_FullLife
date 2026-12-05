@@ -421,3 +421,14 @@ every model call (purpose, attempt, tokens, latency; never prompts, answers or k
 (3) The Cloud Run service is deployed with `--no-cpu-throttling` (instance-based billing). A durable job queue
 (Cloud Tasks / Cloud Run Jobs) would remove the dependency on one instance but is out of scope for the prototype.
 
+
+### D-049 Projects group runs and their branches — ACCEPTED (owner feedback, December 2026)
+Runs were one flat list, so branches and the runs of one study were hard to keep together. Decision: a project is
+one JSON document `projects/<id>.json` in the key-value store of the repository (same backends as the
+evaluation store: memory, local directory, GCS; D-015, no database). A run stores an optional `project_id` in its
+LCO and `RunSummary`; a branch inherits the project of its parent, so all branches of a run stay in one place.
+The project is organisational metadata only: it never enters assembled context (Tier 0/1/2) and never affects a
+gate. A run can be moved between projects; a project can only be deleted while it holds no runs. Every
+evaluation experiment gets its own project `eval-<experiment id>` (kind `evaluation`), so its many runs do not
+crowd the user's projects. Runs created before this change have no project and are listed under
+"Without project".

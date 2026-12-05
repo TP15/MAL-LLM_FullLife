@@ -226,6 +226,7 @@ export interface LCO {
   context_mode?: string;
   /** WP7: set on runs created by the evaluation (shown read-only). */
   eval_tag?: EvalTag | null;
+  project_id?: string | null;
 }
 
 export interface EvalTag {
@@ -236,11 +237,30 @@ export interface EvalTag {
   unit_id: string;
 }
 
+/** D-049: a project groups runs and their branches. */
+export interface Project {
+  project_id: string;
+  name: string;
+  description: string;
+  kind: "user" | "evaluation";
+  created_at: string;
+  updated_at: string;
+  run_count: number;
+  branch_count: number;
+  last_activity: string | null;
+}
+
+export interface ProjectList {
+  projects: Project[];
+  unassigned: { run_count: number; branch_count: number; last_activity: string | null };
+}
+
 export interface RunSummary {
   run_id: string;
   name: string | null;
   forked_from?: ForkOrigin | null;
   eval_tag?: EvalTag | null;
+  project_id?: string | null;
   created_at: string;
   stage_status: Record<StageId, StageStatus>;
   intent_preview: string;

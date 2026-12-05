@@ -63,7 +63,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from mal_copilot import __version__
 from mal_copilot.analysis.report import AnalysisOptions, analyse_files
-from mal_copilot.api import access, eval_routes
+from mal_copilot.api import access, eval_routes, project_routes
 from mal_copilot.api.llm_access import (
     LLMSelection,
     LLMSelectionRejected,
@@ -99,6 +99,7 @@ from mal_copilot.pipeline import (
     with_settings,
 )
 from mal_copilot.pipeline import reopen as pipeline_reopen
+from mal_copilot.projects import ProjectConflict, ProjectError, ProjectNotFound
 from mal_copilot.stages.common.images import ImageRejected
 from mal_copilot.stages.stage1_dsl.base_language import BaseLanguageError, preview_base_language
 
@@ -197,6 +198,9 @@ class AnswerBody(BaseModel):
 
 
 _STATUS = {
+    ProjectNotFound: 404,
+    ProjectConflict: 409,
+    ProjectError: 422,
     ExperimentNotFound: 404,
     ExperimentConflict: 409,
     ExperimentError: 422,
@@ -290,6 +294,7 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
     L = Depends(llm_copilots)
 
     eval_routes.install(app, copilots_dependency)  # WP7: /v1/eval/...
+    project_routes.install(app, copilots_dependency)  # D-049: /v1/projects/...
 
     @app.get("/health")
     def health() -> dict[str, str]:
@@ -334,8 +339,12 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
             default=None, description="GitHub link of an existing MAL language used as the base (D-042)"
         ),
         files: list[UploadFile] = File(default=[]),
+        project_id: str | None = Form(default=None, description="project the run belongs to (D-049)"),
         c: Copilots = C,
     ) -> dict[str, str]:
+        project_id = (project_id or "").strip() or None
+        if project_id:
+            project_routes.projects_for(c).get(project_id)  # 404 before any upload is stored
         uploads = [(f.filename or "upload", await f.read()) for f in files]
         run_id = await run_in_threadpool(  # the base-language import fetches from GitHub
             c.dsl.create_run,
@@ -343,6 +352,7 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
             uploads,
             name=(name or "").strip() or None,
             base_language_url=(base_language_url or "").strip() or None,
+            project_id=project_id,
         )
         return {"run_id": run_id}
 
@@ -352,16 +362,33 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
         return preview_base_language(body.url, c.dsl.settings)
 
     @app.get("/v1/runs")
-    def list_runs(c: Copilots = C) -> list[dict[str, Any]]:
-        return [s.model_dump(mode="json") for s in c.repo.list_runs()]
+    def list_runs(
+        project: str | None = Query(default=None, description="project id, or 'none' for runs without one"),
+        limit: int | None = Query(default=None, ge=1),
+        c: Copilots = C,
+    ) -> list[dict[str, Any]]:
+        project_id = None if project is None else ("" if project == "none" else project)
+        default = 200 if project_id is None else None
+        runs = c.repo.list_runs(limit=limit or default, project_id=project_id)
+        return [s.model_dump(mode="json") for s in runs]
 
     @app.post("/v1/runs/import")
-    async def runs_import(file: UploadFile = File(...), c: Copilots = C) -> dict[str, str]:
+    async def runs_import(
+        file: UploadFile = File(...), project_id: str | None = Form(default=None), c: Copilots = C
+    ) -> dict[str, str]:
         try:
             data = json.loads(await file.read())
         except json.JSONDecodeError as exc:
             raise HTTPException(422, f"not a JSON export: {exc}") from exc
-        return {"run_id": import_run(c.repo, c.blobs, data)}
+        projects = project_routes.projects_for(c)
+        project_id = (project_id or "").strip() or None
+        if project_id:
+            projects.get(project_id)
+        run_id = import_run(c.repo, c.blobs, data)
+        imported = c.repo.get_run(run_id).project_id
+        if project_id or (imported and not projects.exists(imported)):
+            c.repo.set_project(run_id, project_id)  # the project of another installation is unknown here
+        return {"run_id": run_id}
 
     @app.get("/v1/runs/{run_id}")
     def get_run(run_id: str, c: Copilots = C) -> dict[str, Any]:

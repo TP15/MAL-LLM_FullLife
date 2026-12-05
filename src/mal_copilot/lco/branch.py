@@ -84,6 +84,7 @@ def branch_run(
         run_id=new_id,
         name=name or (f"{parent.name} (branch)" if parent.name else None),
         context_mode=parent.context_mode,
+        project_id=parent.project_id,  # D-049: branches stay in the project of their parent
         created_at=utcnow(),
         user_intent=intent,
         stage_status={s: (parent.status(s) if s in keep else StageStatus.NOT_STARTED) for s in StageId},
