@@ -115,7 +115,7 @@ def prompt_hashes(eval_dir: Path) -> dict[str, str]:
     """Hashes of every prompt that can shape an evaluation result (FR-16)."""
     files = sorted(SRC.glob("stages/**/*.py")) + [SRC / "lco" / "digest.py"]
     hashes = {str(p.relative_to(SRC)): _sha(p.read_bytes()) for p in files}
-    hashes["baseline/mal_llm_2025"] = baseline.prompt_hash()
+    hashes["baseline/mal_llm_2025"] = baseline.prompt_hash(eval_dir)
     for path in sorted((eval_dir / "prompts").rglob("*.txt")):
         hashes[f"eval/prompts/{path.relative_to(eval_dir / 'prompts')}"] = _sha(path.read_bytes())
     return hashes

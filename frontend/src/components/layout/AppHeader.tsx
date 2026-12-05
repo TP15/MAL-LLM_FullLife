@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
-import { ChevronDown, Cpu, Plus, Settings } from "lucide-react";
+import { ChevronDown, Cpu, FlaskConical, Plus, Settings } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -60,6 +60,11 @@ export function AppHeader({ runId, runName, extra }: { runId?: string; runName?:
             <DropdownMenuItem onSelect={() => navigate("/")}>All runs</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <Button variant="ghost" size="sm" className="gap-1" asChild>
+          <Link to="/eval">
+            <FlaskConical className="h-4 w-4" /> Evaluation
+          </Link>
+        </Button>
         <div className="ml-auto flex items-center gap-2">
           {extra}
           <Button variant="outline" size="sm" className="gap-2" onClick={() => setOpen(true)} aria-label="Model settings">

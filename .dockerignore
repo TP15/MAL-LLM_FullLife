@@ -15,7 +15,8 @@ cases
 !cases/demo/fixtures
 MAL-LLM Frontend
 MAL-LLM Backend/deployment_folder/main.py
-eval
+eval/regression
+eval/tools
 frontend/node_modules
 frontend/dist
 frontend/test-results

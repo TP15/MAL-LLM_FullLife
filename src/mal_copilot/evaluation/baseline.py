@@ -28,18 +28,26 @@ from mal_copilot.lco.models import ArtifactKind, StageId, ValidationResult
 from mal_copilot.llm.base import CallContext
 from mal_copilot.stages.stage1_dsl.service import Stage1Service
 
-BASELINE_DIR = Path(__file__).resolve().parents[3] / "eval" / "baselines" / "mal_llm_2025"
 PURPOSE = "eval_baseline"
 
 
+def baseline_dir(eval_dir: Path) -> Path:
+    """Legacy prompt folder under the evaluation directory (``MALC_EVAL_DIR`` in the image)."""
+    return eval_dir / "baselines" / "mal_llm_2025"
+
+
+def system_prompt(eval_dir: Path) -> str:
+    return _read_prompt(baseline_dir(eval_dir))
+
+
 @lru_cache
-def system_prompt(directory: Path = BASELINE_DIR) -> str:
+def _read_prompt(directory: Path) -> str:
     return (directory / "system_prompt.txt").read_text(encoding="utf-8")
 
 
-def prompt_hash() -> str:
+def prompt_hash(eval_dir: Path) -> str:
     schema = json.dumps(baseline_legacy.MALModel.model_json_schema(), sort_keys=True)
-    return hashlib.sha256((system_prompt() + schema).encode()).hexdigest()
+    return hashlib.sha256((system_prompt(eval_dir) + schema).encode()).hexdigest()
 
 
 @dataclass
@@ -62,7 +70,7 @@ def run_baseline(service: Stage1Service, run_id: str, prompt: str, actor: str) -
     settings = service.settings
     try:
         answer = service.llm.generate_structured(
-            system=system_prompt(),
+            system=system_prompt(settings.evaluation_dir()),
             prompt=prompt,
             schema=baseline_legacy.MALModel,
             ctx=CallContext(run_id, StageId.DSL, PURPOSE, 1, settings.llm_max_output_tokens_language),

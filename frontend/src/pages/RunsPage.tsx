@@ -103,6 +103,11 @@ export default function RunsPage() {
                           (stage {r.forked_from.stage})
                         </span>
                       )}
+                      {r.eval_tag && (
+                        <span className="block text-xs text-muted-foreground" title={`unit ${r.eval_tag.unit_id}`}>
+                          evaluation: {r.eval_tag.experiment_id}
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-2 whitespace-nowrap text-muted-foreground">{formatTime(r.created_at)}</td>
                     <td className="max-w-xs truncate px-4 py-2">{r.intent_preview.split("\n")[0]}</td>
