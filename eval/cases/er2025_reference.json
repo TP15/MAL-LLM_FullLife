@@ -1,0 +1,179 @@
+{
+  "description": "Reference data of ER 2025 (read-only, FR-5); written by eval/tools/import_er2025.py.",
+  "source": {
+    "repository": "TP15/MAL-LLM",
+    "commit": "17d0e31a550a0b9bce48fcef6cf46536e6c26bab",
+    "folder": "EVAL_MAL"
+  },
+  "table1": {
+    "methods": [
+      {
+        "id": "base_llm",
+        "kind": "llm",
+        "label": "Base-LLM",
+        "output": "R/references/base_llm.mal",
+        "requirements_present": 14,
+        "semantic_errors": 6,
+        "items": {
+          "REQ-1": 1,
+          "REQ-2": 1,
+          "REQ-3": 1,
+          "REQ-4": 1,
+          "REQ-5": 1,
+          "REQ-6": 1,
+          "REQ-7": 1,
+          "REQ-8": 1,
+          "REQ-9": 1,
+          "REQ-10": 1,
+          "REQ-11": 0,
+          "REQ-12": 1,
+          "REQ-13": 1,
+          "REQ-14": 1,
+          "REQ-15": 0,
+          "REQ-16": 1,
+          "REQ-17": 0,
+          "REQ-18": 0,
+          "REQ-19": 0,
+          "REQ-20": 0
+        },
+        "syntax_errors": 25,
+        "time_seconds": 80,
+        "published": {
+          "syntax_errors": 25,
+          "semantic_errors": 6,
+          "time": "01:20"
+        }
+      },
+      {
+        "id": "mal_llm",
+        "kind": "llm",
+        "label": "MAL-LLM",
+        "output": "R/references/mal_llm.mal",
+        "requirements_present": 19,
+        "semantic_errors": 1,
+        "items": {
+          "REQ-1": 1,
+          "REQ-2": 1,
+          "REQ-3": 1,
+          "REQ-4": 1,
+          "REQ-5": 1,
+          "REQ-6": 1,
+          "REQ-7": 1,
+          "REQ-8": 1,
+          "REQ-9": 1,
+          "REQ-10": 1,
+          "REQ-11": 1,
+          "REQ-12": 1,
+          "REQ-13": 1,
+          "REQ-14": 1,
+          "REQ-15": 1,
+          "REQ-16": 1,
+          "REQ-17": 1,
+          "REQ-18": 1,
+          "REQ-19": 0,
+          "REQ-20": 1
+        },
+        "syntax_errors": 0,
+        "time_seconds": 255,
+        "published": {
+          "syntax_errors": 0,
+          "semantic_errors": 1,
+          "time": "04:15"
+        }
+      }
+    ],
+    "pending": [],
+    "source": "ER 2025 paper, Table 1",
+    "note": "Only the two LLM methods of ER 2025; the human participants are not part of this evaluation (D-046)."
+  },
+  "table2": {
+    "techniques": [
+      {
+        "case_id": "T1",
+        "er_id": "T0817",
+        "attack_id": "T1189",
+        "name": "Drive-by Compromise",
+        "matched": 60,
+        "reference_only": 4,
+        "generated_only": 43,
+        "content": "MEDIUM",
+        "style": "MEDIUM",
+        "published": {
+          "precision": 0.58,
+          "recall": 0.94,
+          "f1": 0.72,
+          "source": "ER 2025 paper, Table 2"
+        }
+      },
+      {
+        "case_id": "T2",
+        "er_id": "T0819",
+        "attack_id": "T1190",
+        "name": "Exploit Public-Facing Application",
+        "matched": 37,
+        "reference_only": 21,
+        "generated_only": 34,
+        "content": "MEDIUM",
+        "style": "MEDIUM",
+        "published": {
+          "precision": 0.52,
+          "recall": 0.64,
+          "f1": 0.57,
+          "source": "ER 2025 paper, Table 2"
+        }
+      },
+      {
+        "case_id": "T3",
+        "er_id": "T0862",
+        "attack_id": "T0862",
+        "name": "Supply Chain Compromise",
+        "matched": 84,
+        "reference_only": 8,
+        "generated_only": 61,
+        "content": "HIGH",
+        "style": "HIGH",
+        "published": {
+          "precision": 0.58,
+          "recall": 0.91,
+          "f1": 0.7,
+          "source": "ER 2025 paper, Table 2"
+        }
+      },
+      {
+        "case_id": "T4",
+        "er_id": "T0865",
+        "attack_id": "T1566.001",
+        "name": "Phishing: Spearphishing Attachment",
+        "matched": 58,
+        "reference_only": 14,
+        "generated_only": 22,
+        "content": "MEDIUM",
+        "style": "HIGH",
+        "published": {
+          "precision": 0.73,
+          "recall": 0.8,
+          "f1": 0.76,
+          "source": "ER 2025 paper, Table 2"
+        }
+      },
+      {
+        "case_id": "T5",
+        "er_id": "T0866",
+        "attack_id": "T1133",
+        "name": "External Remote Services",
+        "matched": 20,
+        "reference_only": 14,
+        "generated_only": 25,
+        "content": "MEDIUM",
+        "style": "MEDIUM",
+        "published": {
+          "precision": 0.44,
+          "recall": 0.59,
+          "f1": 0.5,
+          "source": "ER 2025 paper, Table 2"
+        }
+      }
+    ],
+    "note": "Published values are shown as the ER 2025 reference rows. Recomputed from the stored ExPerT counts they differ by 0.01 for T3 (F1 0.71), T4 (P 0.72 or 0.73, R 0.81) and T5 (F1 0.51): see recomputed vs published in table B."
+  }
+}

@@ -1,0 +1,17 @@
+id: T5
+title: "External Remote Services (T1133; T0866 in ER 2025)"
+kind: stage1_reference
+description: >
+  MITRE ATT&CK technique page as input; the enterpriseLang model of the technique is the reference
+  language for the ExPerT scorer. ER 2025 used the ID T0866; the actual ATT&CK ID is T1133.
+technique:
+  er_id: T0866
+  attack_id: T1133
+  name: "External Remote Services"
+inputs:
+  prompt: inputs/mitre_page.txt
+references:
+  reference_language: references/enterpriselang.mal
+  mal_llm_er2025: references/mal_llm_er2025.mal
+  expert_er2025: references/expert_er2025
+scorers: [compiler, expert, jaccard, cost]

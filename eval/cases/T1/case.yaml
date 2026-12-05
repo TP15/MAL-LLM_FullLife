@@ -1,0 +1,17 @@
+id: T1
+title: "Drive-by Compromise (T1189; T0817 in ER 2025)"
+kind: stage1_reference
+description: >
+  MITRE ATT&CK technique page as input; the enterpriseLang model of the technique is the reference
+  language for the ExPerT scorer. ER 2025 used the ID T0817; the actual ATT&CK ID is T1189.
+technique:
+  er_id: T0817
+  attack_id: T1189
+  name: "Drive-by Compromise"
+inputs:
+  prompt: inputs/mitre_page.txt
+references:
+  reference_language: references/enterpriselang.mal
+  mal_llm_er2025: references/mal_llm_er2025.mal
+  expert_er2025: references/expert_er2025
+scorers: [compiler, expert, jaccard, cost]

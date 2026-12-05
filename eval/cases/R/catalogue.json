@@ -1,0 +1,204 @@
+[
+  {
+    "id": "REQ-1",
+    "section": "Category",
+    "subsection": "—",
+    "item": "Infrastructure",
+    "description": "The affected infrastructure consists of interconnected components.",
+    "notes": "—",
+    "strict_name": false,
+    "strict_names": []
+  },
+  {
+    "id": "REQ-2",
+    "section": "Assets",
+    "subsection": "Infrastructure",
+    "item": "Operator",
+    "description": "Human users capable of launching social engineering attacks.",
+    "notes": "Actor who initiates attacks like phishing.",
+    "strict_name": false,
+    "strict_names": []
+  },
+  {
+    "id": "REQ-3",
+    "section": "Assets",
+    "subsection": "Infrastructure",
+    "item": "Credentials",
+    "description": "Authentication secrets shared between operators and machines.",
+    "notes": "Target of phishing; used for login.",
+    "strict_name": false,
+    "strict_names": []
+  },
+  {
+    "id": "REQ-4",
+    "section": "Assets",
+    "subsection": "Infrastructure",
+    "item": "Machine",
+    "description": "Compute units capable of authentication and connection activities.",
+    "notes": "Target for unauthorized access and lateral movement.",
+    "strict_name": false,
+    "strict_names": []
+  },
+  {
+    "id": "REQ-5",
+    "section": "Assets",
+    "subsection": "Infrastructure",
+    "item": "Gateway",
+    "description": "External-facing components that regulate entry to internal machines.",
+    "notes": "Enables lateral movement via link.",
+    "strict_name": false,
+    "strict_names": []
+  },
+  {
+    "id": "REQ-6",
+    "section": "AttackSteps",
+    "subsection": "Operator",
+    "item": "launchPhishing",
+    "description": "Initiated by Operator.",
+    "notes": "Leads to phishingHit.",
+    "strict_name": false,
+    "strict_names": []
+  },
+  {
+    "id": "REQ-7",
+    "section": "AttackSteps",
+    "subsection": "Operator",
+    "item": "phishingHit",
+    "description": "Result of launchPhishing.",
+    "notes": "Enables Credentials.extract.",
+    "strict_name": false,
+    "strict_names": []
+  },
+  {
+    "id": "REQ-8",
+    "section": "AttackSteps",
+    "subsection": "Credentials",
+    "item": "extract (compromise)",
+    "description": "Triggered by Operator.phishingHit.",
+    "notes": "Credentials become compromised.",
+    "strict_name": false,
+    "strict_names": []
+  },
+  {
+    "id": "REQ-9",
+    "section": "AttackSteps",
+    "subsection": "Machine",
+    "item": "login",
+    "description": "Requires compromised credentials.",
+    "notes": "Enables unauthorized access to Machine.",
+    "strict_name": false,
+    "strict_names": []
+  },
+  {
+    "id": "REQ-10",
+    "section": "AttackSteps",
+    "subsection": "Machine",
+    "item": "link",
+    "description": "Requires access to a Machine.",
+    "notes": "Enables lateral movement via Gateway.",
+    "strict_name": false,
+    "strict_names": []
+  },
+  {
+    "id": "REQ-11",
+    "section": "Probability",
+    "subsection": "phishingHit",
+    "item": "10% per attempt",
+    "description": "10% exponential probability per attempt.",
+    "notes": "Affects TTC (Time To Compromise) in MAL.",
+    "strict_name": false,
+    "strict_names": []
+  },
+  {
+    "id": "REQ-12",
+    "section": "Associations",
+    "subsection": "Gateway → Machine",
+    "item": "LinkAccess",
+    "description": "Gateways connected to multiple Machines.",
+    "notes": "providesLinkTo: set<Machine> field in Gateway asset.",
+    "strict_name": false,
+    "strict_names": []
+  },
+  {
+    "id": "REQ-13",
+    "section": "Associations",
+    "subsection": "Operator → Credentials",
+    "item": "targetsCredentials",
+    "description": "Operator targets Credentials via phishing.",
+    "notes": "Used to model attack goal.",
+    "strict_name": false,
+    "strict_names": []
+  },
+  {
+    "id": "REQ-14",
+    "section": "Associations",
+    "subsection": "Machine → Credentials",
+    "item": "authenticatesWith",
+    "description": "Machines use Credentials for authentication.",
+    "notes": "Login requires Credentials.extract as a condition.",
+    "strict_name": false,
+    "strict_names": []
+  },
+  {
+    "id": "REQ-15",
+    "section": "Associations",
+    "subsection": "General (AuthData)",
+    "item": "—",
+    "description": "Machines and Operators share credentials via AuthData relationships.",
+    "notes": "Represents context of credential sharing and compromise chain.",
+    "strict_name": true,
+    "strict_names": [
+      "AuthData"
+    ]
+  },
+  {
+    "id": "REQ-16",
+    "section": "Defenses",
+    "subsection": "Machine.login",
+    "item": "Multi-Factor Authentication (MFA)",
+    "description": "Enforce MFA for all Machine login attempts.",
+    "notes": "Adds an additional authentication layer; reduces probability of successful login.",
+    "strict_name": false,
+    "strict_names": []
+  },
+  {
+    "id": "REQ-17",
+    "section": "Defenses",
+    "subsection": "Operator",
+    "item": "Phishing Awareness Training",
+    "description": "Conduct phishing awareness training for all Operators.",
+    "notes": "Reduces success probability of phishingHit.",
+    "strict_name": false,
+    "strict_names": []
+  },
+  {
+    "id": "REQ-18",
+    "section": "Defenses",
+    "subsection": "Credentials",
+    "item": "Credential Rotation",
+    "description": "Rotate credentials regularly.",
+    "notes": "Limits the time compromised credentials remain valid.",
+    "strict_name": false,
+    "strict_names": []
+  },
+  {
+    "id": "REQ-19",
+    "section": "Defenses",
+    "subsection": "Machine.link",
+    "item": "Monitoring for Abnormal Link Behavior",
+    "description": "Monitor for unusual lateral movement between Machines.",
+    "notes": "Enables detection and response to anomalies; supports behavior-based intrusion detection.",
+    "strict_name": false,
+    "strict_names": []
+  },
+  {
+    "id": "REQ-20",
+    "section": "Defenses",
+    "subsection": "Gateway / Network",
+    "item": "Network Segmentation",
+    "description": "Segment internal networks to restrict lateral movement via Gateways.",
+    "notes": "Limits attack propagation; effective containment strategy.",
+    "strict_name": false,
+    "strict_names": []
+  }
+]

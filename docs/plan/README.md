@@ -7,6 +7,7 @@
 | 3 | `WP4_stage2_instance_copilot.md` | Stage 2: conformant instance models + gap reports |
 | 4 | `WP5_stage3_simulation_copilot.md` | Stage 3: config, simulation, metrics, cited report, E2E case study |
 | 5 | `WP4b_maltoolbox_analysis.md` | mal-toolbox: validation of model files, qualitative attack-graph analysis |
+| 6 | `WP7_evaluation_module.md` | Evaluation section: experiments Q1–Q10, scorers, LLM judges, paper tables |
 
 Supporting files: `DECISIONS.md` (read first, every session), `GCP_SETUP.md` (cloud resources).
 
