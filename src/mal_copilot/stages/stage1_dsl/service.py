@@ -237,7 +237,7 @@ class Stage1Service(StageService):
                 )
             )
         intent = UserIntent(text=prompt, attachments=attachments, base_language=base, created_at=utcnow())
-        return self.repo.create_run(intent, run_id=run_id, name=name)
+        return self.repo.create_run(intent, run_id=run_id, name=name, context_mode=self.settings.context_mode)
 
     def generate(
         self,

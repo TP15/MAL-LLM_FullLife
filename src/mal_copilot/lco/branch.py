@@ -83,6 +83,7 @@ def branch_run(
     branch = LifecycleContext(
         run_id=new_id,
         name=name or (f"{parent.name} (branch)" if parent.name else None),
+        context_mode=parent.context_mode,
         created_at=utcnow(),
         user_intent=intent,
         stage_status={s: (parent.status(s) if s in keep else StageStatus.NOT_STARTED) for s in StageId},

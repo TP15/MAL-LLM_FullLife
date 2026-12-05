@@ -95,6 +95,9 @@ class Settings(BaseSettings):
     # --- stage behaviour -------------------------------------------------------------------------
     max_retries: int = 3
     retry_strategy: Literal["patch", "full"] = "patch"
+    #: Context sections given to downstream copilots (D-045). Only evaluation runs use another mode;
+    #: the mode of a run is fixed when it is created and stored in its LCO.
+    context_mode: Literal["full", "artifact_only", "no_decisions"] = "full"
     patch_failures_before_full: int = 2
     malc_path: str | None = None
     malc_timeout_s: int = 60

@@ -212,7 +212,7 @@ frontend/src/routes/eval/…
 - [x] **M1 Reference data and cases R, T1–T5.** Import from TP15/MAL-LLM `EVAL_MAL` (catalogue, outputs,
   inputs, ExPerT results), pseudonymise, write `er2025_reference.json`. *Check:* recomputed precision / recall /
   F1 from the stored ExPerT counts equal table 2 of ER 2025 (to two decimals).
-- [ ] **M2 Context mode (I-1) and settings overrides.** *Check:* assembler tests per mode; normal runs unchanged
+- [x] **M2 Context mode (I-1) and settings overrides.** *Check:* assembler tests per mode; normal runs unchanged
   (demo regression byte-identical).
 - [ ] **M3 Experiment engine.** YAML, queue, idempotency, manifest, auto-approval, recording, dry run, budget.
   *Check:* fake-provider experiment over R with 2 conditions × 2 repetitions.

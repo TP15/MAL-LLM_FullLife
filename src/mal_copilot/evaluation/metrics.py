@@ -84,7 +84,7 @@ def krippendorff_alpha(
         {v for u in pairable for v in u}, key=lambda v: (order.index(v) if v in order else 0, str(v))
     )
     # coincidence matrix
-    coincidence: Counter[tuple[Hashable, Hashable]] = Counter()
+    coincidence: dict[tuple[Hashable, Hashable], float] = {}
     for u in pairable:
         m = len(u)
         counts = Counter(u)
@@ -92,8 +92,8 @@ def krippendorff_alpha(
             for k in counts:
                 pairs = counts[c] * (counts[k] - (1 if c == k else 0))
                 if pairs:
-                    coincidence[(c, k)] += pairs / (m - 1)
-    n_c = {c: sum(coincidence[(c, k)] for k in values) for c in values}
+                    coincidence[(c, k)] = coincidence.get((c, k), 0.0) + pairs / (m - 1)
+    n_c = {c: sum(coincidence.get((c, k), 0.0) for k in values) for c in values}
     n = sum(n_c.values())
     if n <= 1:
         return None
@@ -109,7 +109,7 @@ def krippendorff_alpha(
             return inner**2
         raise ValueError(f"unknown level {level!r}")
 
-    observed = sum(coincidence[(c, k)] * delta(c, k) for c in values for k in values)
+    observed = sum(coincidence.get((c, k), 0.0) * delta(c, k) for c in values for k in values)
     expected = sum(n_c[c] * n_c[k] * delta(c, k) for c in values for k in values) / (n - 1)
     if expected == 0:
         return 1.0
