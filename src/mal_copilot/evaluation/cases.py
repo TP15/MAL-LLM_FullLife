@@ -6,7 +6,9 @@ files. Cases are read-only for the tool: they change through the repository, nev
 
 from __future__ import annotations
 
+import io
 import json
+import zipfile
 from functools import cached_property
 from pathlib import Path
 from typing import Any, Literal
@@ -32,6 +34,18 @@ class Technique(BaseModel):
         return f"{self.attack_id} {self.name}"
 
 
+class CaseSource(BaseModel):
+    """A document a case is based on (shown in the UI, listed in the case README)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str
+    url: str | None = None
+    #: case files that were taken from or derived from this source
+    files: list[str] = Field(default_factory=list)
+    note: str = ""
+
+
 class CaseSpec(BaseModel):
     """Content of ``case.yaml``."""
 
@@ -41,6 +55,12 @@ class CaseSpec(BaseModel):
     title: str
     kind: CaseKind
     description: str = ""
+    #: what the case is for: the question it answers and what makes it hard
+    purpose: str = ""
+    #: documents the case is based on
+    sources: list[CaseSource] = Field(default_factory=list)
+    #: one line per input / reference name: what the file is and where it comes from
+    file_notes: dict[str, str] = Field(default_factory=dict)
     inputs: dict[str, str]
     references: dict[str, str] = Field(default_factory=dict)
     scorers: list[str] = Field(default_factory=list)
@@ -92,21 +112,85 @@ class Case:
         data: list[dict[str, Any]] = json.loads(self.reference_text("catalogue"))
         return data
 
-    def files(self) -> list[dict[str, Any]]:
-        """Preview of every input and reference file (FR-6): name, role, path, size."""
-        out = []
-        for role, mapping in (("input", self.spec.inputs), ("reference", self.spec.references)):
-            for name, rel in sorted(mapping.items()):
-                path = self.path(rel)
-                size = (
-                    sum(p.stat().st_size for p in path.rglob("*") if p.is_file())
-                    if path.is_dir()
-                    else (path.stat().st_size if path.exists() else None)
-                )
-                out.append(
-                    {"name": name, "role": role, "path": rel, "size_bytes": size, "dir": path.is_dir()}
-                )
+    def _entries(self) -> list[tuple[str, str, str]]:
+        """(role, name, relative path) of every downloadable file: inputs, references, probes."""
+        out = [("input", n, r) for n, r in sorted(self.spec.inputs.items())]
+        out += [("reference", n, r) for n, r in sorted(self.spec.references.items())]
+        if self.spec.probes:
+            out.append(("probes", "probes", self.spec.probes))
         return out
+
+    def files(self) -> list[dict[str, Any]]:
+        """Preview of every input, reference and probe file (FR-6): name, role, path, size, note."""
+        out = []
+        for role, name, rel in self._entries():
+            path = self.path(rel)
+            size = (
+                sum(p.stat().st_size for p in path.rglob("*") if p.is_file())
+                if path.is_dir()
+                else (path.stat().st_size if path.exists() else None)
+            )
+            out.append(
+                {
+                    "name": name,
+                    "role": role,
+                    "path": rel,
+                    "size_bytes": size,
+                    "dir": path.is_dir(),
+                    "note": self.spec.file_notes.get(name, ""),
+                }
+            )
+        return out
+
+    def file_path(self, name: str) -> Path:
+        """Path of a downloadable file or folder by its name (KeyError if the case has none)."""
+        for _, entry, rel in self._entries():
+            if entry == name:
+                return self.path(rel)
+        raise KeyError(name)
+
+    def readme(self) -> str:
+        """Markdown description of the case, put at the top of the case zip."""
+        s = self.spec
+        lines = [f"# Case {s.id}: {s.title}", "", f"Kind: {s.kind}", ""]
+        if s.purpose:
+            lines += ["## Purpose", "", s.purpose.strip(), ""]
+        if s.description:
+            lines += ["## Description", "", s.description.strip(), ""]
+        if s.sources:
+            lines += ["## Sources", ""]
+            for src in s.sources:
+                head = f"- [{src.title}]({src.url})" if src.url else f"- {src.title}"
+                tail = f" Files: {', '.join(src.files)}." if src.files else ""
+                lines.append(f"{head}. {src.note}{tail}".replace(". .", ".").rstrip())
+            lines.append("")
+        lines += ["## Files", ""]
+        for f in self.files():
+            note = f" {f['note']}" if f["note"] else ""
+            lines.append(f"- `{f['path']}` ({f['role']}, `{f['name']}`).{note}")
+        lines += ["", f"Scorers: {', '.join(s.scorers) or 'none'}.", ""]
+        return "\n".join(lines)
+
+    def zip_bytes(self, name: str | None = None) -> bytes:
+        """Zip of one folder (``name``) or of the whole case: README, case.yaml, inputs, references,
+        probes. Fake-provider fixtures are left out (they are test answers, not documents)."""
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+            if name is None:
+                zf.writestr(f"{self.id}/README.md", self.readme())
+                zf.write(self.root / "case.yaml", f"{self.id}/case.yaml")
+                roots = [self.path(rel) for _, _, rel in self._entries()]
+            else:
+                roots = [self.file_path(name)]
+            seen: set[Path] = set()
+            for root in roots:
+                paths = sorted(p for p in root.rglob("*") if p.is_file()) if root.is_dir() else [root]
+                for p in paths:
+                    if p in seen or not p.exists():
+                        continue
+                    seen.add(p)
+                    zf.write(p, f"{self.id}/{p.relative_to(self.root.resolve()).as_posix()}")
+        return buf.getvalue()
 
     def summary(self) -> dict[str, Any]:
         return {
@@ -114,6 +198,8 @@ class Case:
             "title": self.spec.title,
             "kind": self.spec.kind,
             "description": self.spec.description,
+            "purpose": self.spec.purpose,
+            "sources": [src.model_dump() for src in self.spec.sources],
             "scorers": self.spec.scorers,
             "inputs": sorted(self.spec.inputs),
             "references": sorted(self.spec.references),

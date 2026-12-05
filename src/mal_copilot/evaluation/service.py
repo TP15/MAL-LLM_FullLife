@@ -66,14 +66,20 @@ class EvaluationService:
         return [c for c in self.cases() if c["id"] == case_id][0] | {"files": case.files()}
 
     def case_file(self, case_id: str, name: str) -> str:
-        case = self.engine.cases.get(case_id)
-        rel = case.spec.inputs.get(name) or case.spec.references.get(name)
-        if rel is None:
-            raise KeyError(name)
-        path = case.path(rel)
+        path = self.engine.cases.get(case_id).file_path(name)
         if path.is_dir():
             return "\n".join(sorted(p.name for p in path.iterdir()))
         return path.read_text(encoding="utf-8")
+
+    def case_download(self, case_id: str, name: str | None = None) -> tuple[str, bytes]:
+        """(file name, bytes) of one case file, a zip of one folder, or a zip of the whole case."""
+        case = self.engine.cases.get(case_id)
+        if name is None:
+            return f"case_{case_id}.zip", case.zip_bytes()
+        path = case.file_path(name)
+        if path.is_dir():
+            return f"case_{case_id}_{name}.zip", case.zip_bytes(name)
+        return f"{case_id}_{path.name}", path.read_bytes()
 
     def templates(self) -> list[dict[str, Any]]:
         return [t.model_dump(mode="json") for t in self.engine.templates()]

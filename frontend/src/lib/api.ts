@@ -158,6 +158,8 @@ export function evalKeyHeaders(providers: Record<string, { apiKey: string }>): R
 export const evalApi = {
   cases: () => request<EvalCase[]>("/v1/eval/cases"),
   case: (id: string) => request<EvalCase>(`/v1/eval/cases/${encodeURIComponent(id)}`),
+  caseDownloadUrl: (id: string, name?: string) =>
+    `/v1/eval/cases/${encodeURIComponent(id)}/download${name ? `/${encodeURIComponent(name)}` : ""}`,
   caseFile: (id: string, name: string) => request<string>(`/v1/eval/cases/${encodeURIComponent(id)}/files/${encodeURIComponent(name)}`),
   templates: () => request<EvalTemplate[]>("/v1/eval/templates"),
   providers: (headers: Record<string, string>) => request<Record<string, boolean>>("/v1/eval/providers", { headers }),

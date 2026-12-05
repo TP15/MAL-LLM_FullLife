@@ -31,3 +31,9 @@ export function downloadText(filename: string, text: string, type = "text/plain"
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}

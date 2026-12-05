@@ -14,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { notifyError } from "@/hooks/useAction";
 import { useSettings } from "@/hooks/useSettings";
 import { evalApi, evalKeyHeaders } from "@/lib/api";
-import { formatElapsed, formatNumber } from "@/lib/format";
+import { formatBytes, formatElapsed, formatNumber } from "@/lib/format";
 import type { EvalDryRun, EvalExperiment, EvalTable } from "@/lib/types";
 
 const SELECT = "h-9 rounded-md border border-input bg-background px-2 text-sm";
@@ -99,14 +99,68 @@ function CasesTab() {
         {!open && <EmptyState>Select a case. Cases are read-only here; changes go through the repository.</EmptyState>}
         {detail.data && (
           <>
-            <p className="text-sm text-muted-foreground">{detail.data.description}</p>
-            <div className="flex flex-wrap gap-2">
-              {(detail.data.files ?? []).map((f) => (
-                <Button key={f.name} size="sm" variant={file === f.name ? "default" : "outline"} onClick={() => setFile(f.name)}>
-                  {f.role}: {f.name}
-                </Button>
-              ))}
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-semibold"><span className="font-mono">{detail.data.id}</span> {detail.data.title}</h2>
+                <p className="text-xs text-muted-foreground">
+                  {detail.data.kind} · scorers {detail.data.scorers.join(", ") || "–"} · used by {detail.data.used_by.join(", ") || "–"}
+                </p>
+              </div>
+              <a href={evalApi.caseDownloadUrl(detail.data.id)} download>
+                <Button size="sm"><Download className="mr-1 h-4 w-4" /> Download case {detail.data.id} (zip)</Button>
+              </a>
             </div>
+            {detail.data.purpose && (
+              <section aria-label="Purpose">
+                <h3 className="text-sm font-semibold">What the case tests</h3>
+                <p className="text-sm">{detail.data.purpose}</p>
+              </section>
+            )}
+            <section aria-label="Description">
+              <h3 className="text-sm font-semibold">Details</h3>
+              <p className="text-sm text-muted-foreground">{detail.data.description}</p>
+            </section>
+            {detail.data.sources.length > 0 && (
+              <section aria-label="Sources">
+                <h3 className="text-sm font-semibold">Based on</h3>
+                <ul className="list-disc space-y-1 pl-5 text-sm">
+                  {detail.data.sources.map((src) => (
+                    <li key={src.title}>
+                      {src.url ? <a className="underline" href={src.url} target="_blank" rel="noreferrer">{src.title}</a> : src.title}
+                      {src.note && <span className="text-muted-foreground"> {src.note}</span>}
+                      {src.files.length > 0 && <span className="text-xs text-muted-foreground"> Files: {src.files.join(", ")}.</span>}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            <section aria-label="Files">
+              <h3 className="text-sm font-semibold">Documents</h3>
+              <table className="w-full text-sm">
+                <thead className="text-left text-xs text-muted-foreground">
+                  <tr><th className="py-1">File</th><th>Role</th><th>What it is</th><th className="text-right">Size</th><th /></tr>
+                </thead>
+                <tbody>
+                  {(detail.data.files ?? []).map((f) => (
+                    <tr key={f.name} className={`border-t border-border ${file === f.name ? "bg-muted/50" : ""}`}>
+                      <td className="py-1 pr-2">
+                        <button className="font-mono text-left underline-offset-2 hover:underline" onClick={() => setFile(f.name)} title={`Preview ${f.path}`}>
+                          {f.path}{f.dir ? "/" : ""}
+                        </button>
+                      </td>
+                      <td className="pr-2"><Badge variant="outline">{f.role}</Badge></td>
+                      <td className="pr-2 text-muted-foreground">{f.note}</td>
+                      <td className="pr-2 text-right tabular-nums">{f.size_bytes == null ? "–" : formatBytes(f.size_bytes)}</td>
+                      <td className="text-right">
+                        <a href={evalApi.caseDownloadUrl(detail.data.id, f.name)} download aria-label={`Download ${f.path}`}>
+                          <Button size="sm" variant="ghost"><Download className="h-4 w-4" /></Button>
+                        </a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
             {file && (
               <pre className="max-h-[32rem] overflow-auto rounded-lg border border-border bg-card/60 p-3 text-xs whitespace-pre-wrap">
                 {preview.isLoading ? "Loading…" : preview.data}

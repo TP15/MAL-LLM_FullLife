@@ -263,8 +263,12 @@ frontend/src/routes/eval/…
 - [x] **M12 Projects (D-049).** A project groups runs and their branches; created first, runs are started in it.
   Branches inherit the project; runs can be moved; evaluation experiments get their own project. The project
   never enters context. *Check:* `tests/unit/test_projects.py`; click-through of the runs page.
-- [ ] **M13 Case descriptions and downloadable sources.** Every case explains its purpose, sources and
+- [x] **M13 Case descriptions and downloadable sources.** Every case explains its purpose, sources and
   references; source documents and references can be downloaded (single files and a zip per case).
+  `case.yaml` gains `purpose`, `sources` (title, URL, files, note) and `file_notes`; downloads at
+  `GET /v1/eval/cases/{id}/download[/{name}]` (a folder or the whole case as a zip with a generated README;
+  fake-provider fixtures are left out). *Check:* a unit test requires a purpose, sources and a note for every
+  file of every case; download test; click-through of the Cases tab.
 - [ ] **M14 Process documentation.** `docs/evaluation.md` describes the evaluation as a process (from case to
   table), with the states of an experiment and a unit.
 

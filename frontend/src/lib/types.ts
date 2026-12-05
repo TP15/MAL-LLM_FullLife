@@ -477,12 +477,14 @@ export interface EvalCase {
   title: string;
   kind: "stage1_requirements" | "stage1_reference" | "lifecycle";
   description: string;
+  purpose: string;
+  sources: { title: string; url: string | null; files: string[]; note: string }[];
   scorers: string[];
   inputs: string[];
   references: string[];
   probes_frozen: boolean | null;
   used_by: string[];
-  files?: { name: string; role: "input" | "reference"; path: string; size_bytes: number | null; dir: boolean }[];
+  files?: { name: string; role: "input" | "reference" | "probes"; path: string; size_bytes: number | null; dir: boolean; note: string }[];
 }
 
 export interface EvalTemplate {
