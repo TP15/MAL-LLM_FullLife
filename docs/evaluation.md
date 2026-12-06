@@ -15,7 +15,8 @@ the bridge between the code and the evaluation section of the paper.
 
 ## 2. Evaluation module (WP7)
 
-The quantitative evaluation of the paper runs in the evaluation module (`src/mal_copilot/evaluation/`,
+The process (steps, states of an experiment and a unit, progress view, resume) is described in
+`docs/evaluation_process.md`. The quantitative evaluation of the paper runs in the evaluation module (`src/mal_copilot/evaluation/`,
 spec `docs/plan/WP7_evaluation_module.md`). It compares the historical MAL-LLM process of ER 2025 (D-044) with the
 new copilots; the reference cases are the gold standard (D-046). Cases live in `eval/cases/` (R: incident report
 with the 20-requirement catalogue; T1–T5: MITRE techniques with enterpriseLang references; L1–L3: lifecycle

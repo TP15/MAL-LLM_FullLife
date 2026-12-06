@@ -401,6 +401,7 @@ class RunSummary(_Model):
     name: str | None = None
     forked_from: ForkOrigin | None = None
     eval_tag: EvalTag | None = None
+    project_id: str | None = None
     created_at: AwareDatetime
     stage_status: dict[StageId, StageStatus]
     intent_preview: str
@@ -433,6 +434,7 @@ class LifecycleContext(_Model):
     forked_from: ForkOrigin | None = None  # D-041
     context_mode: ContextMode = "full"  # D-045: evaluation ablation only
     eval_tag: EvalTag | None = None  # WP7: run created by an evaluation experiment
+    project_id: str | None = None  # D-049: organisational only; never part of a copilot context
 
     # ---- helpers -------------------------------------------------------------------------------
 

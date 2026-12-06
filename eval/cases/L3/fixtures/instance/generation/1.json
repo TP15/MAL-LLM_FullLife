@@ -1,0 +1,211 @@
+{
+ "assets": [
+  {
+   "id": "developer",
+   "name": "Developer",
+   "type": "Developer",
+   "source_component": "c-developer",
+   "defenses": []
+  },
+  {
+   "id": "dev-laptop",
+   "name": "Developer laptop",
+   "type": "Workstation",
+   "source_component": "c-dev-laptop",
+   "defenses": []
+  },
+  {
+   "id": "pat",
+   "name": "Personal access token",
+   "type": "AccessToken",
+   "source_component": "c-pat",
+   "defenses": []
+  },
+  {
+   "id": "scm",
+   "name": "Source code platform",
+   "type": "SourceCodePlatform",
+   "source_component": "c-scm",
+   "defenses": []
+  },
+  {
+   "id": "main-branch",
+   "name": "Main branch (protected)",
+   "type": "Branch",
+   "source_component": "c-main-branch",
+   "defenses": [
+    {
+     "name": "branchProtection",
+     "enabled": true
+    }
+   ]
+  },
+  {
+   "id": "feature-branches",
+   "name": "Feature branches",
+   "type": "Branch",
+   "source_component": "c-feature-branch",
+   "defenses": [
+    {
+     "name": "branchProtection",
+     "enabled": false
+    }
+   ]
+  },
+  {
+   "id": "build-script",
+   "name": "Build script",
+   "type": "BuildScript",
+   "source_component": "c-build-script",
+   "defenses": []
+  },
+  {
+   "id": "ci-runner",
+   "name": "CI runner",
+   "type": "CiRunner",
+   "source_component": "c-ci-runner",
+   "defenses": []
+  },
+  {
+   "id": "ci-service-account",
+   "name": "CI service account",
+   "type": "ServiceAccount",
+   "source_component": "c-service-account",
+   "defenses": []
+  },
+  {
+   "id": "signing-key",
+   "name": "Package-signing key",
+   "type": "SigningKey",
+   "source_component": "c-signing-key",
+   "defenses": [
+    {
+     "name": "hsm",
+     "enabled": false
+    }
+   ]
+  },
+  {
+   "id": "update-server",
+   "name": "Public update server",
+   "type": "UpdateServer",
+   "source_component": "c-update-server",
+   "defenses": []
+  },
+  {
+   "id": "customer-agents",
+   "name": "Customer agents",
+   "type": "CustomerAgent",
+   "source_component": "c-customer-agent",
+   "defenses": []
+  }
+ ],
+ "links": [
+  {
+   "source_id": "developer",
+   "field": "laptops",
+   "target_id": "dev-laptop"
+  },
+  {
+   "source_id": "developer",
+   "field": "ownedTokens",
+   "target_id": "pat"
+  },
+  {
+   "source_id": "dev-laptop",
+   "field": "storedTokens",
+   "target_id": "pat"
+  },
+  {
+   "source_id": "pat",
+   "field": "platforms",
+   "target_id": "scm"
+  },
+  {
+   "source_id": "scm",
+   "field": "branches",
+   "target_id": "main-branch"
+  },
+  {
+   "source_id": "scm",
+   "field": "branches",
+   "target_id": "feature-branches"
+  },
+  {
+   "source_id": "main-branch",
+   "field": "buildScripts",
+   "target_id": "build-script"
+  },
+  {
+   "source_id": "feature-branches",
+   "field": "buildScripts",
+   "target_id": "build-script"
+  },
+  {
+   "source_id": "build-script",
+   "field": "runners",
+   "target_id": "ci-runner"
+  },
+  {
+   "source_id": "ci-runner",
+   "field": "serviceAccount",
+   "target_id": "ci-service-account"
+  },
+  {
+   "source_id": "ci-runner",
+   "field": "environmentSecrets",
+   "target_id": "signing-key"
+  },
+  {
+   "source_id": "ci-service-account",
+   "field": "updateServers",
+   "target_id": "update-server"
+  },
+  {
+   "source_id": "signing-key",
+   "field": "updateServers",
+   "target_id": "update-server"
+  },
+  {
+   "source_id": "update-server",
+   "field": "agents",
+   "target_id": "customer-agents"
+  }
+ ],
+ "gaps": [
+  {
+   "component": "c-idp",
+   "reason": "the language has no asset type for identity providers",
+   "closest_type": null
+  },
+  {
+   "component": "c-ticketing",
+   "reason": "the language has no asset type for hosted business applications",
+   "closest_type": null
+  },
+  {
+   "component": "c-cdn",
+   "reason": "the language has no asset type for content delivery networks",
+   "closest_type": "UpdateServer"
+  },
+  {
+   "component": "c-badge",
+   "reason": "the language has no asset type for physical access control",
+   "closest_type": null
+  }
+ ],
+ "mapping_notes": [
+  {
+   "asset_id": "ci-runner",
+   "note": "One CiRunner executes the build script of both branches with the single CI service account and holds the signing key in its environment."
+  },
+  {
+   "asset_id": "feature-branches",
+   "note": "All feature branches are one Branch asset, because they share the same (missing) protection."
+  },
+  {
+   "asset_id": "main-branch",
+   "note": "The main branch has branchProtection enabled (two reviewers)."
+  }
+ ]
+}

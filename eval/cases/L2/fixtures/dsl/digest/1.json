@@ -1,0 +1,9 @@
+{
+ "intent_summary": "The language models remote access through a VPN gateway, routing between networks with segmentation as a defense, exploitation of unpatched hosts, credentials embedded in files and the exfiltration of stored data, with MFA, segmentation, patching and encryption as defenses.",
+ "key_decision_ids": [
+  "D-001",
+  "D-003"
+ ],
+ "open_question_ids": [],
+ "glossary_elements": []
+}

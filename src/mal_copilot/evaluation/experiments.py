@@ -18,11 +18,14 @@ import hashlib
 import json
 import logging
 import os
+import socket
 import subprocess
 import threading
+import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -45,6 +48,7 @@ from mal_copilot.evaluation.models import (
     Condition,
     ExperimentDoc,
     ExperimentSpec,
+    LogEntry,
     Manifest,
     Unit,
 )
@@ -54,6 +58,7 @@ from mal_copilot.lco.models import EvalTag, LifecycleContext, StageId, TokenLedg
 from mal_copilot.llm.base import LLMClient
 from mal_copilot.llm.factory import build_provider
 from mal_copilot.pipeline import Copilots
+from mal_copilot.projects import ProjectStore, evaluation_project_id
 from mal_copilot.stages.stage1_dsl.service import Stage1Service
 from mal_copilot.stages.stage2_instance.service import Stage2Service
 from mal_copilot.stages.stage3_sim.service import Stage3Service
@@ -65,6 +70,33 @@ log = logging.getLogger(__name__)
 ACTOR = "eval-auto"
 APPROVAL_COMMENT = "approved automatically: the independent validator passed (evaluation run, FR-12)"
 SRC = Path(__file__).resolve().parents[1]
+#: Identity of this process; stored in a running experiment to detect a vanished worker (D-048).
+WORKER_ID = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
+
+
+def _dead_on_this_host(worker: str) -> bool:
+    """The worker ran on this host and its process is gone (a restarted server; in a container the new
+    process may even get the same pid, then only the random part differs)."""
+    host, _, rest = worker.partition(":")
+    pid_text = rest.partition(":")[0]
+    if host != socket.gethostname() or not pid_text.isdigit():
+        return False
+    pid = int(pid_text)
+    if pid == os.getpid():
+        return True  # same pid, other random id: an earlier process of this host
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except PermissionError:
+        return False  # exists, owned by someone else
+    return False
+
+
+INTERRUPTED_MESSAGE = (
+    "interrupted: the worker stopped (server restart or instance shutdown). Finished units are kept; "
+    "press Start to resume the remaining ones."
+)
 
 #: Prior estimates per unit, used by the dry run only until a pilot exists (then the pilot's ledger
 #: is used). LLM calls and tokens per unit; rough by design - the dry run states which source it used.
@@ -158,11 +190,14 @@ class ExperimentEngine:
         self.repo = repo
         self.blobs = blobs
         self.store = store
+        self.projects = ProjectStore(store.kv)  # D-049: one project per experiment
         self.eval_dir = settings.evaluation_dir()
         self.cases = cases or CaseRegistry(self.eval_dir / "cases")
         self.client_factory = client_factory
         self._fixed_lock = threading.Lock()
         self._workers: dict[str, threading.Thread] = {}
+        self._active: set[str] = set()  # experiments whose run() is executing in this process
+        self._active_lock = threading.Lock()
 
     # ---- definitions ---------------------------------------------------------------------------
 
@@ -232,13 +267,88 @@ class ExperimentEngine:
         manifest = self.manifest(spec, exp_id)
         doc = ExperimentDoc(id=exp_id, manifest=manifest, units=self.plan_units(spec, manifest.conditions))
         self.store.put(doc)
+        self.project_of(exp_id)
         return doc
+
+    def project_of(self, experiment_id: str) -> str:
+        """Project that holds the runs of an experiment, created on first use (D-049)."""
+        spec = self.get(experiment_id).manifest.spec
+        project = self.projects.ensure(
+            evaluation_project_id(experiment_id),
+            f"Evaluation {experiment_id}: {spec.title}"[:120],
+            f"Runs of evaluation experiment {experiment_id}. {spec.question}",
+            "evaluation",
+        )
+        return project.project_id
 
     def get(self, experiment_id: str) -> ExperimentDoc:
         doc = self.store.get(experiment_id)
         if doc is None:
             raise ExperimentNotFound(f"unknown experiment {experiment_id!r}", "UNKNOWN_EXPERIMENT")
+        if doc.status == "running" and self._worker_gone(doc):
+            doc = self._mark_interrupted(experiment_id)
         return doc
+
+    # ---- liveness and activity log (D-048) ---------------------------------------------------------
+
+    def is_active(self, experiment_id: str) -> bool:
+        with self._active_lock:
+            return experiment_id in self._active
+
+    def _worker_gone(self, doc: ExperimentDoc) -> bool:
+        """A running experiment whose worker cannot be running any more (no endless "running")."""
+        if self.is_active(doc.id):
+            return False
+        if doc.worker == WORKER_ID or doc.worker is None:
+            return True  # this process owns it but no run() is executing: the thread died
+        if doc.heartbeat_at is None or _dead_on_this_host(doc.worker):
+            return True
+        age = utcnow() - doc.heartbeat_at
+        return age > timedelta(seconds=self.settings.eval_stale_after_s)
+
+    def _mark_interrupted(self, experiment_id: str) -> ExperimentDoc:
+        def change(d: ExperimentDoc) -> None:
+            if d.status != "running":
+                return
+            d.status = "interrupted"
+            d.message = INTERRUPTED_MESSAGE
+            d.phase = None
+            for u in d.units:
+                if u.status == "running":
+                    u.status, u.step, u.started_at = "pending", None, None
+            self._append_log(d, "warning", INTERRUPTED_MESSAGE, None)
+
+        log.warning("experiment %s: worker gone, marked interrupted", experiment_id)
+        return self.store.update(experiment_id, change)
+
+    def _append_log(self, doc: ExperimentDoc, level: str, message: str, unit_id: str | None) -> None:
+        doc.log.append(LogEntry(at=utcnow(), level=level, unit_id=unit_id, message=message[:500]))
+        if len(doc.log) > self.settings.eval_log_max:
+            del doc.log[: len(doc.log) - self.settings.eval_log_max]
+
+    def progress(
+        self,
+        experiment_id: str,
+        message: str,
+        unit_id: str | None = None,
+        level: str = "info",
+        step: bool = False,
+        keys: dict[str, SecretStr] | None = None,
+    ) -> None:
+        """Heartbeat plus one activity-log line; ``step`` also sets the unit's current step."""
+        message = redact(message, keys)
+
+        def change(d: ExperimentDoc) -> None:
+            d.heartbeat_at = utcnow()
+            self._append_log(d, level, message, unit_id)
+            unit = next((u for u in d.units if u.unit_id == unit_id), None) if step else None
+            if unit is not None:
+                unit.step = message
+
+        try:
+            self.store.update(experiment_id, change)
+        except Exception:  # progress is best effort; the run itself must continue
+            log.exception("progress update of %s failed", experiment_id)
 
     def plan_units(self, spec: ExperimentSpec, conditions: list[Condition]) -> list[Unit]:
         units: list[Unit] = []
@@ -317,15 +427,21 @@ class ExperimentEngine:
         return self.store.update(experiment_id, change)
 
     def pause(self, experiment_id: str) -> ExperimentDoc:
-        return self.set_status(experiment_id, "paused", "paused by the user")
+        def change(doc: ExperimentDoc) -> None:
+            doc.status, doc.message = "paused", "paused by the user (the unit in progress finishes first)"
+            self._append_log(doc, "warning", doc.message, None)
+
+        return self.store.update(experiment_id, change)
 
     def cancel(self, experiment_id: str) -> ExperimentDoc:
         def change(doc: ExperimentDoc) -> None:
             doc.status = "cancelled"
             doc.message = "cancelled by the user"
+            doc.phase = None
+            self._append_log(doc, "warning", doc.message, None)
             for u in doc.units:
                 if u.status in ("pending", "running"):
-                    u.status = "cancelled"
+                    u.status, u.step = "cancelled", None
 
         return self.store.update(experiment_id, change)
 
@@ -452,7 +568,16 @@ class ExperimentEngine:
                 target=self._run_safely, args=(experiment_id, pilot, budget, keys, score), daemon=True
             )
             self._workers[experiment_id] = worker
-            self.set_status(experiment_id, "running", "started")
+            with self._active_lock:  # before the status flips, so the liveness check never races
+                self._active.add(experiment_id)
+
+            def claim(d: ExperimentDoc) -> None:
+                d.status, d.message = "running", "started"
+                d.worker, d.heartbeat_at = WORKER_ID, utcnow()
+                d.last_start_pilot = pilot
+                self._append_log(d, "info", "pilot started" if pilot else "experiment started", None)
+
+            self.store.update(experiment_id, claim)
             worker.start()
             return self.get(experiment_id)
         return self.run(experiment_id, pilot, budget, keys, score)
@@ -463,7 +588,15 @@ class ExperimentEngine:
         except Exception as exc:  # the API shows the message; keys never appear in it
             log.exception("experiment failed")
             message = redact(f"stopped: {type(exc).__name__}: {str(exc)[:500]}", args[3])
-            self.set_status(args[0], "paused", message)
+
+            def stop(d: ExperimentDoc) -> None:
+                d.status, d.message, d.phase = "paused", message, None
+                self._append_log(d, "error", message, None)
+
+            self.store.update(args[0], stop)
+        finally:
+            with self._active_lock:
+                self._active.discard(args[0])
 
     def run(
         self,
@@ -472,6 +605,22 @@ class ExperimentEngine:
         budget: Budget | None = None,
         keys: dict[str, SecretStr] | None = None,
         score: bool = True,
+    ) -> ExperimentDoc:
+        with self._active_lock:
+            self._active.add(experiment_id)
+        try:
+            return self._run(experiment_id, pilot, budget, keys, score)
+        finally:
+            with self._active_lock:
+                self._active.discard(experiment_id)
+
+    def _run(
+        self,
+        experiment_id: str,
+        pilot: bool,
+        budget: Budget | None,
+        keys: dict[str, SecretStr] | None,
+        score: bool,
     ) -> ExperimentDoc:
         doc = self.get(experiment_id)
         spec = doc.manifest.spec
@@ -485,7 +634,10 @@ class ExperimentEngine:
         def begin(d: ExperimentDoc) -> None:
             d.manifest = manifest
             d.status = "running"
-            d.message = "pilot" if pilot else "running"
+            d.message = "pilot: generating" if pilot else "generating"
+            d.phase = "generating"
+            d.worker, d.heartbeat_at = WORKER_ID, utcnow()
+            d.last_start_pilot = pilot
 
         doc = self.store.update(experiment_id, begin)
         self._plan_dynamic(doc)
@@ -496,6 +648,12 @@ class ExperimentEngine:
             if missing:
                 self.store.update(experiment_id, lambda d: d.units.extend(missing))
         todo = [u for u in selected if not self._done(u, manifest.hash)]
+        skipped = len(selected) - len(todo)
+        self.progress(
+            experiment_id,
+            f"{len(todo)} unit(s) to run"
+            + (f", {skipped} already done with this manifest" if skipped else ""),
+        )
         conditions = {c.id: c for c in manifest.conditions}
         semaphores: dict[str, threading.Semaphore] = {}
         for c in manifest.conditions:
@@ -530,15 +688,24 @@ class ExperimentEngine:
 
         doc = self.get(experiment_id)
         if doc.status in ("paused", "cancelled"):
+            self.progress(experiment_id, f"stopped: {doc.status}", level="warning")
             return doc
         if score and spec.scorers:
             from mal_copilot.evaluation.scoring import score_experiment
 
+            def scoring(d: ExperimentDoc) -> None:
+                d.phase, d.message = "scoring", "pilot: scoring" if pilot else "scoring"
+
+            self.store.update(experiment_id, scoring)
+            self.progress(experiment_id, "scoring started")
             score_experiment(self, experiment_id, keys=keys, pilot=pilot)
 
         def finish(d: ExperimentDoc) -> None:
             d.status = "created" if pilot else "finished"
             d.message = "pilot finished" if pilot else "finished"
+            d.phase = None
+            d.heartbeat_at = utcnow()
+            self._append_log(d, "info", d.message, None)
             if not pilot:
                 d.manifest.finished_at = utcnow()
 
@@ -554,6 +721,8 @@ class ExperimentEngine:
             unit = doc.unit(unit_id)
             for key, value in fields.items():
                 setattr(unit, key, value)
+            if fields.get("status") not in (None, "running"):
+                unit.step, unit.finished_at = None, utcnow()
             if fields.get("status") == "error":
                 doc.failures.append({"unit_id": unit_id, "reason": str(fields.get("outcome", ""))})
 
@@ -561,9 +730,11 @@ class ExperimentEngine:
 
     # ---- one unit ---------------------------------------------------------------------------------
 
-    def copilots(self, settings: Settings) -> tuple[Copilots, CapturingLLMClient]:
+    def copilots(
+        self, settings: Settings, observer: Callable[[str, str], None] | None = None
+    ) -> tuple[Copilots, CapturingLLMClient]:
         capture = CapturingLLMClient(self.client_factory(settings))
-        client = EvalLedgerLLMClient(capture, self.repo)
+        client = EvalLedgerLLMClient(capture, self.repo, observer)
         args = (self.repo, self.blobs, client, settings)
         copilots = Copilots(
             settings,
@@ -585,7 +756,10 @@ class ExperimentEngine:
         manifest_hash: str,
     ) -> None:
         spec = self.get(experiment_id).manifest.spec
-        self._finish_unit(experiment_id, unit.unit_id, status="running")
+        self._finish_unit(
+            experiment_id, unit.unit_id, status="running", started_at=utcnow(), finished_at=None
+        )
+        self.progress(experiment_id, "unit started", unit.unit_id, step=True)
         if spec.generation in ("none", "derived"):
             # nothing to generate: the scorers read the reference artefact or the source run
             self._finish_unit(
@@ -606,7 +780,11 @@ class ExperimentEngine:
         assert cond is not None
         case = self.cases.get(unit.case_id)
         settings = settings_for_condition(self.settings, cond, keys, case.fixtures_dir())
-        copilots, capture = self.copilots(settings)
+
+        def observe(level: str, message: str) -> None:
+            self.progress(experiment_id, message, unit.unit_id, level, keys=keys)
+
+        copilots, capture = self.copilots(settings, observe)
         tag = EvalTag(
             experiment_id=experiment_id,
             case_id=unit.case_id,
@@ -637,27 +815,51 @@ class ExperimentEngine:
             u.status, u.outcome, u.run_id = status, outcome, run_id  # type: ignore[assignment]
             u.manifest_hash, u.tokens, u.cost = manifest_hash, tokens, cost
             u.recording_uri, u.recording_sha256 = ref.uri, ref.sha256
+            u.step, u.finished_at = None, utcnow()
             doc.tokens_used += tokens
             if cost is not None:
                 doc.cost_used = (doc.cost_used or 0.0) + cost
             if status == "error":
                 doc.failures.append({"unit_id": unit.unit_id, "reason": outcome})
+            level = {"done": "info", "failed_validation": "warning"}.get(status, "error")
+            self._append_log(
+                doc, level, f"unit finished: {status} ({outcome}), {tokens:,} tokens", unit.unit_id
+            )
+            doc.heartbeat_at = utcnow()
 
         self.store.update(experiment_id, change)
 
     def _new_run(self, copilots: Copilots, prompt: str, cond: Condition, tag: EvalTag) -> str:
-        run_id = copilots.dsl.create_run(prompt, name=f"eval {tag.experiment_id} {tag.unit_id}")
+        run_id = copilots.dsl.create_run(
+            prompt,
+            name=f"eval {tag.experiment_id} {tag.unit_id}",
+            project_id=self.project_of(tag.experiment_id),
+        )
         self.repo.set_eval_settings(run_id, cond.context_mode, tag)
         return run_id
+
+    def _step(self, tag: EvalTag | None, message: str) -> None:
+        if tag is not None:
+            self.progress(tag.experiment_id, message, tag.unit_id, step=True)
 
     def _stage1(self, copilots: Copilots, case: Case, cond: Condition, tag: EvalTag) -> tuple[str, str]:
         prompt = case.input_text("prompt")
         run_id = self._new_run(copilots, prompt, cond, tag)
         if cond.pipeline == "baseline":
+            self._step(
+                tag, f"stage 1: historical MAL-LLM prompt ({cond.provider} {cond.model}), run {run_id[:8]}"
+            )
             result = baseline.run_baseline(copilots.dsl, run_id, prompt, ACTOR)
+            self._step(tag, f"stage 1: validator {'passed' if result.passed else 'failed'}")
             return run_id, "passed" if result.passed else "failed_validation"
         # Stage-1 experiments end at the gate: no later stage needs the approval (FR-12 applies there).
+        self._step(
+            tag, f"stage 1: copilot generates the language ({cond.provider} {cond.model}), run {run_id[:8]}"
+        )
         res = copilots.dsl.generate(prompt, run_id=run_id, actor=ACTOR)
+        self._step(
+            tag, f"stage 1: validator {'passed' if res.passed else 'failed after all repair attempts'}"
+        )
         return run_id, "passed" if res.passed else "failed_validation"
 
     def fixed_stage1_run(self, experiment_id: str, case: Case, keys: dict[str, SecretStr] | None) -> str:
@@ -704,6 +906,7 @@ class ExperimentEngine:
     ) -> tuple[str, str]:
         spec = self.get(experiment_id).manifest.spec
         if spec.fixed_stage == "dsl":
+            self._step(tag, "stage 1: fixed language of the case (generated once, then branched)")
             parent = self.fixed_stage1_run(experiment_id, case, keys)
             run_id = branch_run(
                 self.repo,
@@ -717,26 +920,41 @@ class ExperimentEngine:
             self.repo.set_eval_settings(run_id, cond.context_mode, tag)
         else:
             run_id = self._new_run(copilots, case.input_text("cti"), cond, tag)
+            self._step(tag, f"stage 1: copilot generates the language, run {run_id[:8]}")
             if not copilots.dsl.generate(case.input_text("cti"), run_id=run_id, actor=ACTOR).passed:
+                self._step(tag, "stage 1: validator failed after all repair attempts; unit stops")
                 return run_id, "failed_validation"
+            self._step(tag, "gate 1: approved by eval-auto (validator passed)")
             copilots.dsl.approve(run_id, ACTOR, APPROVAL_COMMENT)
-        outcome = self.lifecycle_from_stage2(copilots, case, run_id, spec)
+        outcome = self.lifecycle_from_stage2(copilots, case, run_id, spec, tag)
         return run_id, outcome
 
-    def lifecycle_from_stage2(self, copilots: Copilots, case: Case, run_id: str, spec: ExperimentSpec) -> str:
+    def lifecycle_from_stage2(
+        self, copilots: Copilots, case: Case, run_id: str, spec: ExperimentSpec, tag: EvalTag | None = None
+    ) -> str:
+        self._step(tag, "stage 2: copilot builds the instance model")
         if not copilots.instance.generate(run_id, case.input_text("system"), actor=ACTOR).passed:
+            self._step(tag, "stage 2: conformance check failed after all repair attempts; unit stops")
             return "failed_validation"
+        self._step(tag, "gate 2: approved by eval-auto (conformance check passed)")
         copilots.instance.approve(run_id, ACTOR, APPROVAL_COMMENT)
         analysis = case.input_text("analysis")
+        self._step(tag, "stage 3: copilot writes the simulation config")
         if not copilots.simulation.configure(run_id, analysis, actor=ACTOR).passed:
+            self._step(tag, "stage 3: sim-config validator failed after all repair attempts; unit stops")
             return "failed_validation"
+        self._step(tag, "gate 3: approved by eval-auto (sim-config validator passed)")
         copilots.simulation.approve(run_id, ACTOR, APPROVAL_COMMENT)
+        self._step(tag, "stage 3: running the Monte Carlo simulation")
         copilots.simulation.run_simulation(run_id)
+        self._step(tag, "stage 3: copilot writes the analyst report")
         if not copilots.simulation.write_report(run_id).passed:
+            self._step(tag, "stage 3: report check failed; unit stops")
             return "failed_validation"
         if spec.perturbation == "override_probe_decision":
             from mal_copilot.evaluation.perturbation import override_and_regenerate
 
+            self._step(tag, "perturbation: overriding a probe decision and regenerating stages 2-3")
             return override_and_regenerate(self, copilots, case, run_id)
         return "passed"
 

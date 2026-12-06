@@ -150,6 +150,10 @@ class Settings(BaseSettings):
     eval_expert_alignment: Literal["per_pair", "combined"] = "per_pair"
     #: API: run experiments in the request instead of a worker thread (tests; small offline experiments).
     eval_synchronous: bool = False
+    #: An experiment run by another process counts as interrupted when its last heartbeat is older.
+    eval_stale_after_s: int = 600
+    #: Activity-log lines kept per experiment (oldest dropped).
+    eval_log_max: int = 1000
 
     # --- API -------------------------------------------------------------------------------------
     cors_origins: list[str] = Field(default_factory=lambda: ["*"])

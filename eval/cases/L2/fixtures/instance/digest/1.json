@@ -1,0 +1,8 @@
+{
+ "intent_summary": "The instance model represents the VPN gateway and pool, the unfiltered route to the clinical server network, the unpatched file server with the deployment script, the domain controller, the HIS server with the patient database and the relevant accounts. Medical devices, building control, the e-health connector and the tape backups could not be represented.",
+ "key_decision_ids": [
+  "D-007"
+ ],
+ "open_question_ids": [],
+ "glossary_elements": []
+}

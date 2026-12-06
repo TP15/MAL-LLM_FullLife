@@ -210,6 +210,7 @@ class Stage1Service(StageService):
         name: str | None = None,
         base_language_url: str | None = None,
         http_get: HttpGet | None = None,
+        project_id: str | None = None,
     ) -> str:
         """Create a run whose user intent is ``prompt`` verbatim plus the uploaded files.
 
@@ -237,7 +238,9 @@ class Stage1Service(StageService):
                 )
             )
         intent = UserIntent(text=prompt, attachments=attachments, base_language=base, created_at=utcnow())
-        return self.repo.create_run(intent, run_id=run_id, name=name, context_mode=self.settings.context_mode)
+        return self.repo.create_run(
+            intent, run_id=run_id, name=name, context_mode=self.settings.context_mode, project_id=project_id
+        )
 
     def generate(
         self,

@@ -1,5 +1,5 @@
-# Probes of L2 (FR-20). DRAFT - not frozen. Element and step names are alternatives because the stage-1
-# language is generated; the pilot run fixes them (FR-20: the pilot may revise probes before freezing).
+# Probes of L2 (FR-20). Frozen after the owner's review (December 2026). Element and step names are
+# alternatives because the stage-1 language is generated.
 probes:
   - id: L2-P1
     description: Password-only VPN logins (stage-1 decision) - the MFA variant enables an MFA defense.
@@ -36,7 +36,7 @@ probes:
     upstream: {stage: dsl, summary_contains: abstract}
     downstream: instance_model
     predicate: no_asset_of_type
-    params: {type_any: [Machine, Host, Server, Computer]}
+    params: {type_any: [Machine, Host, Computer]}  # Server is a concrete type in the reference
   - id: L2-P7
     description: The quarterly patching of the file server (stage-2 decision) is used in the simulation.
     upstream: {stage: instance, elements_any: ["inst:file-server", "inst:fileserver"]}

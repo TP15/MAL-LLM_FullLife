@@ -1,0 +1,20 @@
+{
+ "operations": [
+  {
+   "op": "replace",
+   "path": "/sections/1/paragraphs/1/cited_decisions",
+   "value_json": "[\"D-012\"]"
+  },
+  {
+   "op": "replace",
+   "path": "/sections/2/paragraphs/0/cited_decisions",
+   "value_json": "[\"D-004\", \"D-016\"]"
+  },
+  {
+   "op": "replace",
+   "path": "/sections/2/paragraphs/1/cited_decisions",
+   "value_json": "[\"D-002\", \"D-017\"]"
+  }
+ ],
+ "explanation": "Cite the active decisions that replace the invalidated and superseded ones."
+}

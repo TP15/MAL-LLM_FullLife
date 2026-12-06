@@ -8,6 +8,33 @@ technique:
   er_id: T0817
   attack_id: T1189
   name: "Drive-by Compromise"
+purpose: 'Tests stage 1 on a public threat description: can a copilot turn the MITRE ATT&CK page of "Drive-by Compromise"
+  into a compilable MAL language that covers the same assets, attack steps and defenses as the hand-made enterpriseLang
+  model of the technique? Used by Q2 (ExPerT per provider), Q2b (judge calibration on the stored ER 2025 output),
+  Q3 (repair loop) and Q4 (retrieval). The difficulty is abstraction: the page is prose about adversary behaviour,
+  the reference is a small typed model.'
+sources:
+- title: MITRE ATT&CK Enterprise, technique Drive-by Compromise
+  url: https://attack.mitre.org/techniques/T1189/
+  files:
+  - prompt
+  note: Page text as copied for ER 2025 (ATT&CK v17), with the MAL-LLM instruction line on top.
+- title: enterpriseLang (MAL language for enterprise IT, mal-lang)
+  url: https://github.com/mal-lang/enterpriseLang
+  files:
+  - reference_language
+  note: Excerpt of enterpriseLang that models this technique; the gold standard for ExPerT.
+- title: 'ER 2025 paper (MAL-LLM: text to compilable MAL) and its quantitative-evaluation material; TP15/MAL-LLM
+    repository (EVAL_MAL, commit 17d0e31a)'
+  files:
+  - mal_llm_er2025
+  - expert_er2025
+  note: Historical MAL-LLM output and the ExPerT step results of ER 2025 (reference rows only).
+file_notes:
+  prompt: 'Input: the MITRE page text exactly as given to MAL-LLM in ER 2025.'
+  reference_language: 'Reference: enterpriseLang excerpt for the technique (gold standard).'
+  mal_llm_er2025: 'Reference row: the language MAL-LLM generated in ER 2025 (Jaccard and Q2b).'
+  expert_er2025: 'Reference row: ExPerT steps 3a-3d of ER 2025 (aspects, matching, scores) as JSON.'
 inputs:
   prompt: inputs/mitre_page.txt
 references:

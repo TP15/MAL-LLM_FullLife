@@ -1,0 +1,442 @@
+{
+ "language_id": "org.mal-lang.cicdlang",
+ "version": "1.0.0",
+ "categories": [
+  {
+   "name": "Development",
+   "description": "Development",
+   "assets": [
+    {
+     "name": "Developer",
+     "description": "A developer of the vendor.",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "targeted",
+       "step_type": "or",
+       "description": "The developer is lured into installing a malicious IDE extension.",
+       "ttc": null,
+       "reaches": [
+        "laptops.installExtension"
+       ],
+       "append_reaches": false
+      }
+     ]
+    },
+    {
+     "name": "Workstation",
+     "description": "A developer laptop.",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "installExtension",
+       "step_type": "or",
+       "description": "A malicious IDE extension runs with the developer's rights.",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         1.0
+        ]
+       },
+       "reaches": [
+        "compromise"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "compromise",
+       "step_type": "or",
+       "description": "The attacker controls the developer session on the laptop.",
+       "ttc": null,
+       "reaches": [
+        "storedTokens.steal"
+       ],
+       "append_reaches": false
+      }
+     ]
+    },
+    {
+     "name": "AccessToken",
+     "description": "A personal access token for the source code platform.",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "steal",
+       "step_type": "or",
+       "description": "The attacker obtains the token.",
+       "ttc": null,
+       "reaches": [
+        "use"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "use",
+       "step_type": "or",
+       "description": "The attacker authenticates to the platform with the token.",
+       "ttc": {
+        "distribution": "EasyAndCertain",
+        "parameters": []
+       },
+       "reaches": [
+        "platforms.authenticate"
+       ],
+       "append_reaches": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SourceAndBuild",
+   "description": "SourceAndBuild",
+   "assets": [
+    {
+     "name": "SourceCodePlatform",
+     "description": "Hosted platform with the vendor's repositories.",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "authenticate",
+       "step_type": "or",
+       "description": "The attacker acts as an authenticated developer.",
+       "ttc": null,
+       "reaches": [
+        "branches.push"
+       ],
+       "append_reaches": false
+      }
+     ]
+    },
+    {
+     "name": "Branch",
+     "description": "A branch of the agent software repository.",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "push",
+       "step_type": "or",
+       "description": "The attacker can push commits to the branch.",
+       "ttc": null,
+       "reaches": [
+        "pushBuildScript"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "pushBuildScript",
+       "step_type": "and",
+       "description": "A commit that modifies the build script reaches the branch.",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         1.0
+        ]
+       },
+       "reaches": [
+        "buildScripts.modify"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "branchProtection",
+       "step_type": "defense",
+       "description": "Changes need review before they reach the branch.",
+       "ttc": {
+        "distribution": "Disabled",
+        "parameters": []
+       },
+       "reaches": [
+        "pushBuildScript"
+       ],
+       "append_reaches": false
+      }
+     ]
+    },
+    {
+     "name": "BuildScript",
+     "description": "The build script of a branch, executed by the CI runner.",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "modify",
+       "step_type": "or",
+       "description": "The build script contains attacker code.",
+       "ttc": null,
+       "reaches": [
+        "runners.executeCode"
+       ],
+       "append_reaches": false
+      }
+     ]
+    },
+    {
+     "name": "CiRunner",
+     "description": "Self-hosted runner that executes build scripts.",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "executeCode",
+       "step_type": "or",
+       "description": "Attacker code runs in a build job.",
+       "ttc": null,
+       "reaches": [
+        "serviceAccount.abuse",
+        "environmentSecrets.read"
+       ],
+       "append_reaches": false
+      }
+     ]
+    },
+    {
+     "name": "ServiceAccount",
+     "description": "The account under which the runner builds and uploads releases.",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "abuse",
+       "step_type": "or",
+       "description": "The attacker acts with the rights of the service account.",
+       "ttc": null,
+       "reaches": [
+        "updateServers.uploadRelease"
+       ],
+       "append_reaches": false
+      }
+     ]
+    },
+    {
+     "name": "SigningKey",
+     "description": "The private key that signs release packages.",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "read",
+       "step_type": "and",
+       "description": "The key is read from the runner environment.",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         2.0
+        ]
+       },
+       "reaches": [
+        "updateServers.signMaliciousRelease"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "hsm",
+       "step_type": "defense",
+       "description": "The key is held in a hardware security module and cannot be read.",
+       "ttc": {
+        "distribution": "Disabled",
+        "parameters": []
+       },
+       "reaches": [
+        "read"
+       ],
+       "append_reaches": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Distribution",
+   "description": "Distribution",
+   "assets": [
+    {
+     "name": "UpdateServer",
+     "description": "Public server from which customer agents fetch updates.",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "uploadRelease",
+       "step_type": "or",
+       "description": "A release package is uploaded to the server.",
+       "ttc": null,
+       "reaches": [
+        "publishMaliciousUpdate"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "signMaliciousRelease",
+       "step_type": "or",
+       "description": "A backdoored release is built and signed with the stolen key.",
+       "ttc": {
+        "distribution": "Exponential",
+        "parameters": [
+         1.0
+        ]
+       },
+       "reaches": [
+        "publishMaliciousUpdate"
+       ],
+       "append_reaches": false
+      },
+      {
+       "name": "publishMaliciousUpdate",
+       "step_type": "and",
+       "description": "A signed backdoored release is offered to the agents.",
+       "ttc": null,
+       "reaches": [
+        "agents.installUpdate"
+       ],
+       "append_reaches": false
+      }
+     ]
+    },
+    {
+     "name": "CustomerAgent",
+     "description": "Vendor software at customers that installs updates automatically.",
+     "is_abstract": false,
+     "extends": null,
+     "attack_steps": [
+      {
+       "name": "installUpdate",
+       "step_type": "or",
+       "description": "The agent installs the backdoored release after a valid signature check.",
+       "ttc": null,
+       "reaches": [],
+       "append_reaches": false
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "associations": [
+  {
+   "name": "Usage",
+   "description": "Usage",
+   "left_asset": "Developer",
+   "left_field": "developers",
+   "left_multiplicity": "*",
+   "right_asset": "Workstation",
+   "right_field": "laptops",
+   "right_multiplicity": "*"
+  },
+  {
+   "name": "TokenOwnership",
+   "description": "TokenOwnership",
+   "left_asset": "Developer",
+   "left_field": "owners",
+   "left_multiplicity": "*",
+   "right_asset": "AccessToken",
+   "right_field": "ownedTokens",
+   "right_multiplicity": "*"
+  },
+  {
+   "name": "TokenStorage",
+   "description": "TokenStorage",
+   "left_asset": "Workstation",
+   "left_field": "laptops",
+   "left_multiplicity": "*",
+   "right_asset": "AccessToken",
+   "right_field": "storedTokens",
+   "right_multiplicity": "*"
+  },
+  {
+   "name": "TokenAccess",
+   "description": "TokenAccess",
+   "left_asset": "AccessToken",
+   "left_field": "tokens",
+   "left_multiplicity": "*",
+   "right_asset": "SourceCodePlatform",
+   "right_field": "platforms",
+   "right_multiplicity": "*"
+  },
+  {
+   "name": "Hosting",
+   "description": "Hosting",
+   "left_asset": "SourceCodePlatform",
+   "left_field": "platform",
+   "left_multiplicity": "1",
+   "right_asset": "Branch",
+   "right_field": "branches",
+   "right_multiplicity": "*"
+  },
+  {
+   "name": "BranchContent",
+   "description": "BranchContent",
+   "left_asset": "Branch",
+   "left_field": "branches",
+   "left_multiplicity": "*",
+   "right_asset": "BuildScript",
+   "right_field": "buildScripts",
+   "right_multiplicity": "*"
+  },
+  {
+   "name": "Execution",
+   "description": "Execution",
+   "left_asset": "BuildScript",
+   "left_field": "buildScripts",
+   "left_multiplicity": "*",
+   "right_asset": "CiRunner",
+   "right_field": "runners",
+   "right_multiplicity": "*"
+  },
+  {
+   "name": "RunsAs",
+   "description": "RunsAs",
+   "left_asset": "CiRunner",
+   "left_field": "runners",
+   "left_multiplicity": "*",
+   "right_asset": "ServiceAccount",
+   "right_field": "serviceAccount",
+   "right_multiplicity": "1"
+  },
+  {
+   "name": "EnvironmentSecret",
+   "description": "EnvironmentSecret",
+   "left_asset": "CiRunner",
+   "left_field": "runners",
+   "left_multiplicity": "*",
+   "right_asset": "SigningKey",
+   "right_field": "environmentSecrets",
+   "right_multiplicity": "*"
+  },
+  {
+   "name": "UploadPermission",
+   "description": "UploadPermission",
+   "left_asset": "ServiceAccount",
+   "left_field": "uploaders",
+   "left_multiplicity": "*",
+   "right_asset": "UpdateServer",
+   "right_field": "updateServers",
+   "right_multiplicity": "*"
+  },
+  {
+   "name": "ReleaseSigning",
+   "description": "ReleaseSigning",
+   "left_asset": "SigningKey",
+   "left_field": "signingKeys",
+   "left_multiplicity": "*",
+   "right_asset": "UpdateServer",
+   "right_field": "updateServers",
+   "right_multiplicity": "*"
+  },
+  {
+   "name": "UpdateChannel",
+   "description": "UpdateChannel",
+   "left_asset": "UpdateServer",
+   "left_field": "updateServers",
+   "left_multiplicity": "*",
+   "right_asset": "CustomerAgent",
+   "right_field": "agents",
+   "right_multiplicity": "*"
+  }
+ ]
+}

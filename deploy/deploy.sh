@@ -65,8 +65,11 @@ esac
 # max-instances=1: run documents are additionally protected by GCS generation preconditions, but a
 # single instance keeps the in-process run lock authoritative (D-015). Long timeout: a stage call
 # may include several LLM calls and repairs (the UI waits for the synchronous request).
+# --no-cpu-throttling: evaluation experiments run in a worker thread after the start request has
+# returned; with request-based CPU the thread is starved between requests and an experiment never
+# finishes (D-048). CPU is then billed for the lifetime of the instance, not only per request.
 "${DEPLOY[@]}" "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --image "$IMAGE" \
-  --service-account "$SA" --memory 2Gi --cpu 2 --timeout 3600 --max-instances 1 \
+  --service-account "$SA" --memory 2Gi --cpu 2 --timeout 3600 --max-instances 1 --no-cpu-throttling \
   --set-env-vars "^@^${ENV_VARS//,/@}" \
   ${SECRETS} "${AUTH_FLAGS[@]}"
 

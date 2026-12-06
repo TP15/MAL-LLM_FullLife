@@ -33,7 +33,7 @@ export function Logo() {
 export function AppHeader({ runId, runName, extra }: { runId?: string; runName?: string; extra?: ReactNode }) {
   const { settings, provider, mainModel, setOpen } = useSettings();
   const navigate = useNavigate();
-  const { data: runs } = useQuery({ queryKey: ["runs"], queryFn: api.runs });
+  const { data: runs } = useQuery({ queryKey: ["runs"], queryFn: () => api.runs() });
   return (
     <header className="sticky top-0 z-30 border-b border-border/50 bg-background/90 backdrop-blur">
       <div className="mx-auto flex max-w-workspace flex-wrap items-center gap-3 px-4 py-3">

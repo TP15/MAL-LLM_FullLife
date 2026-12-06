@@ -1,0 +1,100 @@
+{
+ "components": [
+  {
+   "component_id": "c-vpn-gateway",
+   "name": "VPN gateway",
+   "description": "VPN gateway",
+   "source_quote": "Remote users connect through a VPN gateway"
+  },
+  {
+   "component_id": "c-vpn-pool",
+   "name": "VPN address pool",
+   "description": "VPN address pool",
+   "source_quote": "places them in the VPN address pool"
+  },
+  {
+   "component_id": "c-server-net",
+   "name": "Clinical server network",
+   "description": "Clinical server network",
+   "source_quote": "this pool is routed to the clinical server network without filtering"
+  },
+  {
+   "component_id": "c-contractor-account",
+   "name": "Radiology contractor account",
+   "description": "Radiology contractor account",
+   "source_quote": "the account of the radiology contractor"
+  },
+  {
+   "component_id": "c-it-admin-account",
+   "name": "IT administrator account",
+   "description": "IT administrator account",
+   "source_quote": "the account of an internal IT administrator"
+  },
+  {
+   "component_id": "c-file-server",
+   "name": "File server",
+   "description": "File server",
+   "source_quote": "the file server (Windows Server, SMB shares for all departments, updated quarterly)"
+  },
+  {
+   "component_id": "c-dc",
+   "name": "Domain controller",
+   "description": "Domain controller",
+   "source_quote": "the domain controller (Active Directory, holds the domain administrator account)"
+  },
+  {
+   "component_id": "c-domain-admin",
+   "name": "Domain administrator account",
+   "description": "Domain administrator account",
+   "source_quote": "holds the domain administrator account"
+  },
+  {
+   "component_id": "c-his-server",
+   "name": "HIS server",
+   "description": "HIS server",
+   "source_quote": "the HIS server, which runs the hospital information system and its patient database"
+  },
+  {
+   "component_id": "c-patient-db",
+   "name": "Patient database",
+   "description": "Patient database",
+   "source_quote": "its patient database"
+  },
+  {
+   "component_id": "c-deploy-script",
+   "name": "Deployment script with password",
+   "description": "Deployment script with password",
+   "source_quote": "A deployment script on the file server contains the domain administrator password"
+  },
+  {
+   "component_id": "c-nurse-ws",
+   "name": "Ward nurse workstations",
+   "description": "Ward nurse workstations",
+   "source_quote": "The workstations of the ward nurses are domain members"
+  },
+  {
+   "component_id": "c-infusion-pumps",
+   "name": "Infusion pumps (wireless, vendor-operated)",
+   "description": "Infusion pumps (wireless, vendor-operated)",
+   "source_quote": "infusion pumps on the wards"
+  },
+  {
+   "component_id": "c-hvac",
+   "name": "Heating and ventilation control",
+   "description": "Heating and ventilation control",
+   "source_quote": "the building's heating and ventilation control"
+  },
+  {
+   "component_id": "c-ehealth-connector",
+   "name": "E-health connector appliance",
+   "description": "E-health connector appliance",
+   "source_quote": "a national e-health connector appliance"
+  },
+  {
+   "component_id": "c-tape-backup",
+   "name": "Off-site tape backups",
+   "description": "Off-site tape backups",
+   "source_quote": "Backups are written weekly to tapes that are stored off-site"
+  }
+ ]
+}

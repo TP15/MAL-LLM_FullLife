@@ -18,6 +18,8 @@ import type {
   LCO,
   Metrics,
   ModelCatalogue,
+  Project,
+  ProjectList,
   RunSummary,
   SendBackPreview,
   SimulationStatus,
@@ -33,6 +35,9 @@ export const ERROR_MESSAGES: Record<string, string> = {
   PROVIDER_NOT_CONFIGURED: "A provider of this experiment has no key: enter one in the settings (gear icon).",
   EXPERIMENT_EXISTS: "An experiment with this ID exists already.",
   EXPERIMENT_RUNNING: "The experiment is already running.",
+  PROJECT_NOT_EMPTY: "The project still contains runs. Move them to another project first.",
+  UNKNOWN_PROJECT: "This project does not exist (any more).",
+  PROJECT_NAME_REQUIRED: "A project needs a name.",
   NO_PRICES: "A currency budget needs prices on the server (MALC_EVAL_PRICES).",
   PREV_STAGE_NOT_APPROVED: "Approve the previous gate first.",
   DIGEST_MISSING: "The previous stage has no digest yet. Regenerate it at its gate.",
@@ -153,6 +158,8 @@ export function evalKeyHeaders(providers: Record<string, { apiKey: string }>): R
 export const evalApi = {
   cases: () => request<EvalCase[]>("/v1/eval/cases"),
   case: (id: string) => request<EvalCase>(`/v1/eval/cases/${encodeURIComponent(id)}`),
+  caseDownloadUrl: (id: string, name?: string) =>
+    `/v1/eval/cases/${encodeURIComponent(id)}/download${name ? `/${encodeURIComponent(name)}` : ""}`,
   caseFile: (id: string, name: string) => request<string>(`/v1/eval/cases/${encodeURIComponent(id)}/files/${encodeURIComponent(name)}`),
   templates: () => request<EvalTemplate[]>("/v1/eval/templates"),
   providers: (headers: Record<string, string>) => request<Record<string, boolean>>("/v1/eval/providers", { headers }),
@@ -183,19 +190,29 @@ export const api = {
   checkKey: (headers: Record<string, string>) =>
     request<{ ok: boolean; provider: string; model: string; message: string }>("/v1/llm/check", { method: "POST", headers }),
 
-  runs: () => request<RunSummary[]>("/v1/runs"),
-  createRun: (name: string, prompt: string, files: File[], baseLanguageUrl = "") => {
+  runs: (project?: string) => request<RunSummary[]>(project ? `/v1/runs?project=${encodeURIComponent(project)}` : "/v1/runs"),
+  projects: () => request<ProjectList>("/v1/projects"),
+  project: (id: string) => request<Project>(`/v1/projects/${encodeURIComponent(id)}`),
+  createProject: (name: string, description: string) => request<Project>("/v1/projects", { json: { name, description } }),
+  updateProject: (id: string, name: string, description: string) =>
+    request<Project>(`/v1/projects/${encodeURIComponent(id)}`, { method: "PATCH", json: { name, description } }),
+  deleteProject: (id: string) => request<string>(`/v1/projects/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  moveRun: (runId: string, projectId: string | null) =>
+    request<{ run_id: string; project_id: string | null }>(`${run(runId)}/project`, { method: "PUT", json: { project_id: projectId } }),
+  createRun: (name: string, prompt: string, files: File[], baseLanguageUrl = "", projectId = "") => {
     const form = new FormData();
     form.append("prompt", prompt);
     if (name) form.append("name", name);
+    if (projectId) form.append("project_id", projectId);
     if (baseLanguageUrl.trim()) form.append("base_language_url", baseLanguageUrl.trim());
     files.forEach((f) => form.append("files", f));
     return request<{ run_id: string }>("/v1/runs", { form });
   },
   previewBaseLanguage: (url: string) => request<BaseLanguagePreview>("/v1/base-languages/preview", { json: { url } }),
-  importRun: (file: File) => {
+  importRun: (file: File, projectId = "") => {
     const form = new FormData();
     form.append("file", file);
+    if (projectId) form.append("project_id", projectId);
     return request<{ run_id: string }>("/v1/runs/import", { form });
   },
   run: (id: string) => request<LCO>(run(id)),

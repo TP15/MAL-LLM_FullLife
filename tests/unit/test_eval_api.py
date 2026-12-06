@@ -54,6 +54,48 @@ def test_cases_templates_and_providers(client):
     assert providers["fake"] is True and providers["openai"] is True
 
 
+def test_every_case_is_described_and_its_files_exist():
+    from mal_copilot.evaluation.cases import CaseRegistry
+
+    for case in CaseRegistry().all():
+        assert case.spec.purpose.strip(), case.id
+        assert case.spec.sources, case.id
+        names = {f["name"] for f in case.files()}
+        for f in case.files():
+            assert f["size_bytes"], (case.id, f["name"])  # the file exists and is not empty
+            assert f["note"], (case.id, f["name"])  # every downloadable file is explained
+        for src in case.spec.sources:
+            assert set(src.files) <= names, (case.id, src.title)
+        assert set(case.spec.file_notes) <= names | {"probes"}, case.id
+
+
+def test_case_downloads(client):
+    detail = client.get("/v1/eval/cases/L2").json()
+    assert detail["purpose"] and detail["sources"]
+    assert {f["role"] for f in detail["files"]} == {"input", "reference", "probes"}
+
+    one = client.get("/v1/eval/cases/L2/download/cti")
+    assert one.status_code == 200
+    assert one.headers["content-disposition"] == 'attachment; filename="L2_cti.md"'
+    assert one.text.startswith("Incident report")
+
+    folder = client.get("/v1/eval/cases/T1/download/expert_er2025")
+    assert folder.headers["content-type"] == "application/zip"
+    members = zipfile.ZipFile(io.BytesIO(folder.content)).namelist()
+    assert members and all(n.startswith("T1/references/expert_er2025/") for n in members)
+
+    whole = client.get("/v1/eval/cases/L2/download")
+    names = zipfile.ZipFile(io.BytesIO(whole.content)).namelist()
+    assert "L2/README.md" in names and "L2/case.yaml" in names and "L2/probes.yaml" in names
+    assert "L2/inputs/cti.md" in names and "L2/references/language.mal" in names
+    assert not any("/fixtures/" in n for n in names)  # fake-provider answers are not documents
+    readme = zipfile.ZipFile(io.BytesIO(whole.content)).read("L2/README.md").decode()
+    assert "## Purpose" in readme and "## Sources" in readme
+
+    assert client.get("/v1/eval/cases/L2/download/../../x").status_code == 404
+    assert client.get("/v1/eval/cases/L2/download/nope").json()["code"] == "UNKNOWN_FILE"
+
+
 def test_experiment_lifecycle_over_the_api(client):
     r = client.post(
         "/v1/eval/experiments", json={"template": "Q1", "experiment_id": "api-q1", "overrides": FAKE}

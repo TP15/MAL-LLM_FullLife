@@ -226,6 +226,7 @@ export interface LCO {
   context_mode?: string;
   /** WP7: set on runs created by the evaluation (shown read-only). */
   eval_tag?: EvalTag | null;
+  project_id?: string | null;
 }
 
 export interface EvalTag {
@@ -236,11 +237,30 @@ export interface EvalTag {
   unit_id: string;
 }
 
+/** D-049: a project groups runs and their branches. */
+export interface Project {
+  project_id: string;
+  name: string;
+  description: string;
+  kind: "user" | "evaluation";
+  created_at: string;
+  updated_at: string;
+  run_count: number;
+  branch_count: number;
+  last_activity: string | null;
+}
+
+export interface ProjectList {
+  projects: Project[];
+  unassigned: { run_count: number; branch_count: number; last_activity: string | null };
+}
+
 export interface RunSummary {
   run_id: string;
   name: string | null;
   forked_from?: ForkOrigin | null;
   eval_tag?: EvalTag | null;
+  project_id?: string | null;
   created_at: string;
   stage_status: Record<StageId, StageStatus>;
   intent_preview: string;
@@ -457,12 +477,14 @@ export interface EvalCase {
   title: string;
   kind: "stage1_requirements" | "stage1_reference" | "lifecycle";
   description: string;
+  purpose: string;
+  sources: { title: string; url: string | null; files: string[]; note: string }[];
   scorers: string[];
   inputs: string[];
   references: string[];
   probes_frozen: boolean | null;
   used_by: string[];
-  files?: { name: string; role: "input" | "reference"; path: string; size_bytes: number | null; dir: boolean }[];
+  files?: { name: string; role: "input" | "reference" | "probes"; path: string; size_bytes: number | null; dir: boolean; note: string }[];
 }
 
 export interface EvalTemplate {
@@ -488,6 +510,16 @@ export interface EvalUnit {
   tokens: number;
   cost: number | null;
   pilot: boolean;
+  step?: string | null;
+  started_at?: string | null;
+  finished_at?: string | null;
+}
+
+export interface EvalLogEntry {
+  at: string;
+  level: "info" | "warning" | "error";
+  unit_id: string | null;
+  message: string;
 }
 
 export interface EvalExperiment {
@@ -495,8 +527,13 @@ export interface EvalExperiment {
   title: string;
   question: string;
   generation: string;
-  status: "created" | "running" | "paused" | "cancelled" | "finished";
+  status: "created" | "running" | "paused" | "interrupted" | "cancelled" | "finished";
   message: string;
+  phase?: "generating" | "scoring" | null;
+  heartbeat_at?: string | null;
+  worker_alive?: boolean;
+  last_start_pilot?: boolean;
+  log?: EvalLogEntry[];
   units: Record<string, number>;
   pilot_units: Record<string, number>;
   tokens_used: number;

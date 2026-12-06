@@ -48,7 +48,10 @@ def service_for(c: Copilots) -> EvaluationService:
     """One service (and engine with its worker threads) per repository."""
     svc = _SERVICES.get(c.repo)
     if svc is None:
-        svc = EvaluationService(c.settings, c.repo, c.blobs)
+        from mal_copilot.api.project_routes import kv_for
+        from mal_copilot.evaluation.store import EvalStore
+
+        svc = EvaluationService(c.settings, c.repo, c.blobs, EvalStore(kv_for(c)))
         _SERVICES[c.repo] = svc
     return svc
 
@@ -77,6 +80,21 @@ def install(app: FastAPI, copilots_dependency: Any) -> None:
             return s.case_file(case_id, name)
         except KeyError as exc:
             raise ExperimentNotFound(f"case {case_id} has no file {name!r}", "UNKNOWN_FILE") from exc
+
+    @app.get("/v1/eval/cases/{case_id}/download")
+    def eval_case_zip(case_id: str, s: EvaluationService = S) -> Response:
+        _known_case(s, case_id)
+        filename, data = s.case_download(case_id)
+        return _attachment(filename, data)
+
+    @app.get("/v1/eval/cases/{case_id}/download/{name}")
+    def eval_case_download(case_id: str, name: str, s: EvaluationService = S) -> Response:
+        _known_case(s, case_id)
+        try:
+            filename, data = s.case_download(case_id, name)
+        except KeyError as exc:
+            raise ExperimentNotFound(f"case {case_id} has no file {name!r}", "UNKNOWN_FILE") from exc
+        return _attachment(filename, data)
 
     @app.get("/v1/eval/templates")
     def eval_templates(s: EvaluationService = S) -> list[dict[str, Any]]:
@@ -153,6 +171,16 @@ def install(app: FastAPI, copilots_dependency: Any) -> None:
         data = s.export(experiment_id)
         headers = {"Content-Disposition": f'attachment; filename="{experiment_id}.zip"'}
         return Response(data, media_type="application/zip", headers=headers)
+
+
+def _attachment(filename: str, data: bytes) -> Response:
+    suffix = filename.rsplit(".", 1)[-1]
+    media = {"zip": "application/zip", "json": "application/json", "md": "text/markdown"}.get(
+        suffix, "text/plain; charset=utf-8"
+    )
+    return Response(
+        data, media_type=media, headers={"Content-Disposition": f'attachment; filename="{filename}"'}
+    )
 
 
 def _known_case(s: EvaluationService, case_id: str) -> None:

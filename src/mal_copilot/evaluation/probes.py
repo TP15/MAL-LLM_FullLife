@@ -92,8 +92,9 @@ def subtypes(language: str | None) -> dict[str, set[str]]:
     parents = {a["name"]: a.get("superAsset") for a in (spec or {}).get("assets", [])}
     out: dict[str, set[str]] = {}
     for name in parents:
-        parent = parents.get(name)
-        while parent:
+        parent, seen = parents.get(name), {name}
+        while parent and parent not in seen:  # a cyclic hierarchy must not loop forever
+            seen.add(parent)
             out.setdefault(parent, set()).add(name)
             parent = parents.get(parent)
     return out

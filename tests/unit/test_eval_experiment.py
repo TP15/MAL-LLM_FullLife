@@ -139,3 +139,97 @@ def test_offline_rescoring_uses_stored_answers(engine, q1):
         assert r.error is None
         assert r.values == before[r.record_id].values
         assert all(u.cached for u in r.usage)
+
+
+def test_activity_log_shows_steps_and_model_calls(engine, q1):
+    """D-048: the progress view sees the steps of a unit and every model call."""
+    doc = engine.get("q1-test")
+    messages = [e.message for e in doc.log]
+    assert any(m.startswith("stage 1: copilot generates the language") for m in messages)
+    assert any(m.startswith("calling fake") for m in messages)
+    assert any(m.startswith("model answered (dsl/generation") for m in messages)
+    assert any(m.startswith("scoring unit 1/") for m in messages)
+    assert messages[-1] == "finished" and doc.phase is None and doc.heartbeat_at is not None
+    unit = next(u for u in doc.units if u.status == "done")
+    assert unit.step is None and unit.started_at and unit.finished_at and unit.finished_at >= unit.started_at
+
+
+def test_log_is_capped(engine, settings):
+    engine.settings = settings.model_copy(update={"eval_log_max": 5})
+    engine.create("Q1", OVERRIDES | {"repetitions": 1}, "q1-cap")
+    engine.run("q1-cap")
+    assert len(engine.get("q1-cap").log) == 5
+
+
+def test_dead_worker_is_marked_interrupted_and_resumes(engine):
+    """D-048: a "running" experiment without a live worker never stays running (no endless polling)."""
+    from datetime import timedelta
+
+    from mal_copilot.evaluation.experiments import WORKER_ID
+    from mal_copilot.lco.models import utcnow
+
+    engine.create("Q1", OVERRIDES | {"repetitions": 1}, "q1-dead")
+
+    def crashed(d):  # what a killed worker leaves behind
+        d.status, d.worker, d.heartbeat_at = "running", WORKER_ID, utcnow()
+        d.units[0].status, d.units[0].step = "running", "stage 1: copilot generates the language"
+        d.units[0].started_at = utcnow()
+
+    engine.store.update("q1-dead", crashed)
+    doc = engine.get("q1-dead")
+    assert doc.status == "interrupted" and "Start" in doc.message
+    assert doc.units[0].status == "pending" and doc.units[0].step is None
+    assert doc.units[0].started_at is None  # no ever-growing duration for a reset unit
+    assert doc.log[-1].level == "warning"
+
+    # another process with a fresh heartbeat still counts as running; a stale one does not
+    def elsewhere(d, age):
+        d.status, d.worker, d.heartbeat_at = "running", "other-host:1:abc", utcnow() - age
+
+    engine.store.update("q1-dead", lambda d: elsewhere(d, timedelta(seconds=30)))
+    assert engine.get("q1-dead").status == "running"
+    stale = timedelta(seconds=engine.settings.eval_stale_after_s + 1)
+    engine.store.update("q1-dead", lambda d: elsewhere(d, stale))
+    assert engine.get("q1-dead").status == "interrupted"
+
+    # a restarted server on the same host (other pid, or the same pid in a container) does not wait
+    import os
+    import socket
+    import subprocess
+    import sys
+
+    gone = subprocess.run(
+        [sys.executable, "-c", "import os; print(os.getpid())"], capture_output=True, text=True
+    )
+    host = socket.gethostname()
+    for worker in (f"{host}:{gone.stdout.strip()}:dead0001", f"{host}:{os.getpid()}:dead0002"):
+
+        def restarted(d, w=worker):
+            d.status, d.worker, d.heartbeat_at = "running", w, utcnow()
+
+        engine.store.update("q1-dead", restarted)
+        assert engine.get("q1-dead").status == "interrupted", worker
+
+    resumed = engine.run("q1-dead")
+    assert resumed.status == "finished"
+    assert all(u.status in ("done", "failed_validation") for u in resumed.units)
+
+
+def test_background_start_is_running_until_the_worker_ends(engine, monkeypatch):
+    import threading
+
+    gate = threading.Event()
+    original = engine._run
+
+    def slow(*args):
+        gate.wait(10)
+        return original(*args)
+
+    monkeypatch.setattr(engine, "_run", slow)
+    engine.create("Q1", OVERRIDES | {"repetitions": 1}, "q1-bg")
+    started = engine.start("q1-bg", background=True)
+    assert started.status == "running" and engine.is_active("q1-bg")
+    assert engine.get("q1-bg").status == "running"  # the liveness check sees the live worker
+    gate.set()
+    engine._workers["q1-bg"].join(30)
+    assert engine.get("q1-bg").status == "finished" and not engine.is_active("q1-bg")

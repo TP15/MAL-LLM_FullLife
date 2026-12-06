@@ -1,0 +1,6 @@
+{
+ "intent_summary": "An attacker holding the contractor's VPN password targets the exfiltration of patient records; the baseline is compared with MFA on the VPN gateway and with segmentation of the server network.",
+ "key_decision_ids": [],
+ "open_question_ids": [],
+ "glossary_elements": []
+}

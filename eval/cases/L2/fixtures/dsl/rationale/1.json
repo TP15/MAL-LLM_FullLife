@@ -1,0 +1,68 @@
+{
+ "decisions": [
+  {
+   "summary": "Password-only VPN logins are modelled on a VpnGateway asset with an mfa defense.",
+   "rationale": "The incident starts with bought VPN credentials that the gateway accepted without a second factor; login is an AND step so that the mfa defense can block it.",
+   "assumptions": [
+    "The attacker already holds a valid VPN password."
+   ],
+   "elements": [
+    "VpnGateway",
+    "VpnGateway.login",
+    "VpnGateway.#mfa"
+   ]
+  },
+  {
+   "summary": "Stolen credential use authenticates to machines and to the VPN gateway.",
+   "rationale": "The same Credentials asset type serves VPN accounts and domain accounts; use is an OR step that reaches every machine and gateway that accepts the credentials.",
+   "assumptions": [],
+   "elements": [
+    "Credentials",
+    "Credentials.use"
+   ]
+  },
+  {
+   "summary": "A password in a script is Data that contains Credentials (EmbeddedCredentials).",
+   "rationale": "Reading the deployment script on the compromised file server revealed the domain administrator password; reading Data therefore leads to stealing the contained credentials.",
+   "assumptions": [],
+   "elements": [
+    "Data",
+    "Data.read",
+    "assoc:EmbeddedCredentials"
+   ]
+  },
+  {
+   "summary": "Patient-record exfiltration is the exfiltrate step of Data.",
+   "rationale": "The attacker copied patient records from the HIS database before the encryption; exfiltrate follows read.",
+   "assumptions": [
+    "The ransomware encryption itself is not a target of the analysis."
+   ],
+   "elements": [
+    "Data.exfiltrate"
+   ]
+  },
+  {
+   "summary": "Network segmentation is a defense of a network against traffic routed from others.",
+   "rationale": "The VPN pool was routed to the server network without filtering; the routed traffic enters through an AND step that the segmented defense blocks.",
+   "assumptions": [],
+   "elements": [
+    "Network",
+    "Network.receiveRoutedTraffic",
+    "Network.#segmented",
+    "assoc:Routing"
+   ]
+  },
+  {
+   "summary": "Machine is an abstract parent of Server, DomainController and Workstation.",
+   "rationale": "All hosts share connect, login, exploitation and compromise; the subtypes only name their roles.",
+   "assumptions": [],
+   "elements": [
+    "Machine",
+    "Server",
+    "DomainController",
+    "Workstation"
+   ]
+  }
+ ],
+ "open_questions": []
+}

@@ -38,7 +38,10 @@ chosen branch and redeploys the service.
 4. Service name `mal-copilot`, region `europe-west1`.
 5. Authentication: **allow public access** (unauthenticated invocations). The access code protects
    the API; only the static UI files and `/health` are reachable without it.
-6. Billing *request-based*, minimum instances `0`, **maximum instances `1`**.
+6. Billing **instance-based** (CPU always allocated), minimum instances `0`, **maximum instances `1`**.
+   Evaluation experiments run in a worker thread after the start request has returned; with
+   request-based billing Cloud Run throttles the CPU between requests and an experiment never
+   finishes (D-048).
 7. Container (*Edit container*):
    * port `8080`, **memory 2 GiB, CPU 2**, **request timeout 3600** seconds;
    * *Variables*: `MALC_GCS_BUCKET` = your bucket name. `MALC_GEMINI_USE_VERTEX` is `false` in the
@@ -117,6 +120,10 @@ and deploys it with:
 * `--max-instances 1` (the in-process run lock is then authoritative; concurrent writers from other
   instances would additionally be stopped by the bucket's generation preconditions),
 * `--timeout 3600` (a stage call may contain several LLM calls and repairs),
+* `--no-cpu-throttling` (instance-based billing): evaluation experiments run in a background worker
+  thread, which request-based CPU would starve between requests (D-048). An experiment whose worker
+  disappears (new revision, instance shutdown) is shown as *interrupted* and resumes with Start,
+  because finished units are kept,
 * `ACCESS=token` (default): `--allow-unauthenticated` plus the secret `mal-copilot-access-token`
   as `MALC_ACCESS_TOKEN`. The UI asks for the code once and keeps an HttpOnly session cookie for 30
   days; scripts send `X-Access-Token: <code>` (D-033).
