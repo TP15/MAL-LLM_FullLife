@@ -17,6 +17,7 @@ import { useArtifactContent } from "@/hooks/useRun";
 import { api } from "@/lib/api";
 import { attributeArtifact } from "@/lib/attribution";
 import { matches } from "@/lib/elements";
+import { PromptButton } from "@/components/common/PromptView";
 import { formatNumber, formatTime, shortSha } from "@/lib/format";
 import { STAGE_LABEL, STAGES, type LCO, type StageArtifact, type StageId } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -343,7 +344,7 @@ function Tokens({ lco }: { lco: LCO }) {
     }
     return [...map.values()];
   }, [lco.token_ledger]);
-  if (!lco.token_ledger.length) return <EmptyState>Every LLM call is recorded here (provider, model, tokens, latency).</EmptyState>;
+  if (!lco.token_ledger.length) return <EmptyState>Every LLM call is recorded here (provider, model, tokens, latency, and the prompt as sent).</EmptyState>;
   const sum = (k: "input_tokens" | "output_tokens" | "cached_tokens") => lco.token_ledger.reduce((s, e) => s + e[k], 0);
   return (
     <div className="space-y-3">
@@ -382,6 +383,7 @@ function Tokens({ lco }: { lco: LCO }) {
               <th className="px-2 py-1 text-right">ms</th>
               <th className="px-2 py-1">Try</th>
               <th className="px-2 py-1">OK</th>
+              <th className="px-2 py-1">Prompt</th>
             </tr>
           </thead>
           <tbody>
@@ -396,6 +398,15 @@ function Tokens({ lco }: { lco: LCO }) {
                 <td className="px-2 py-1 text-right">{e.latency_ms}</td>
                 <td className="px-2 py-1">{e.attempt}</td>
                 <td className="px-2 py-1">{e.succeeded ? "✓" : "✗"}</td>
+                <td className="px-1 py-0.5">
+                  <PromptButton
+                    queryKey={["ledger", lco.run_id, i, e.call_sha256]}
+                    load={() => api.ledgerCall(lco.run_id, i)}
+                    title={`${e.stage ?? "run"} · ${e.purpose} · attempt ${e.attempt}`}
+                    disabled={!e.call_sha256}
+                    label="View"
+                  />
+                </td>
               </tr>
             ))}
           </tbody>

@@ -16,6 +16,8 @@ Endpoints (synchronous, D-012; handlers stay thin so they can move behind a queu
     GET  /v1/runs/{run_id}/context?stage=&task=    assembled context as sections (tier, tokens)
     GET  /v1/runs/{run_id}/context/{stage}         assembled context as text (debugging, evaluation)
     GET  /v1/runs/{run_id}/ledger[?format=csv]     token ledger
+    GET  /v1/runs/{run_id}/ledger/{index}/call     one model call as sent and answered (D-050)
+    GET  /v1/prompts                               catalogue of all system prompts and templates
     GET  /v1/runs/{run_id}/export                  complete run export (LCO + blobs)
     GET  /v1/runs/{run_id}/handoff/{stage}         hand-over package of a stage (zip)
     POST /v1/runs/{run_id}/dsl/generate | refine | edit | apply-change-request
@@ -88,6 +90,7 @@ from mal_copilot.lco.assembler import assemble
 from mal_copilot.lco.export import export_run, import_run
 from mal_copilot.lco.models import ArtifactKind, StageId
 from mal_copilot.llm.base import CallContext
+from mal_copilot.llm.call_record import read_record
 from mal_copilot.llm.factory import LLMNotConfigured
 from mal_copilot.pipeline import (
     Copilots,
@@ -100,6 +103,7 @@ from mal_copilot.pipeline import (
 )
 from mal_copilot.pipeline import reopen as pipeline_reopen
 from mal_copilot.projects import ProjectConflict, ProjectError, ProjectNotFound
+from mal_copilot.prompt_catalog import prompt_catalog
 from mal_copilot.stages.common.images import ImageRejected
 from mal_copilot.stages.stage1_dsl.base_language import BaseLanguageError, preview_base_language
 
@@ -143,6 +147,11 @@ class EditBody(BaseModel):
     content: dict[str, Any]
     rationale: str | None = None
     actor: str = "user"
+
+
+class ReferenceRunBody(BaseModel):
+    actor: str
+    project_id: str | None = None
 
 
 class TextBody(BaseModel):
@@ -422,6 +431,47 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
     @app.get("/v1/runs/{run_id}/context/{stage}", response_class=PlainTextResponse)
     def get_context(run_id: str, stage: StageId, task: str = "", c: Copilots = C) -> str:
         return assemble(c.repo.get_run(run_id), c.blobs, stage, task).render()
+
+    @app.get("/v1/runs/{run_id}/ledger/{index}/call")
+    def get_ledger_call(run_id: str, index: int, c: Copilots = C) -> dict[str, Any]:
+        ledger = c.repo.get_run(run_id).token_ledger
+        if not 0 <= index < len(ledger):
+            raise RunNotFound(f"run {run_id} has no ledger entry {index}")
+        entry = ledger[index]
+        if not entry.call_blob_uri or not entry.call_sha256:
+            raise RunNotFound(
+                f"ledger entry {index} of run {run_id} has no stored prompt (recorded before D-050 or "
+                "with MALC_RECORD_PROMPTS=false)",
+                "NO_CALL_RECORD",
+            )
+        return read_record(c.blobs, entry.call_blob_uri, entry.call_sha256).model_dump(mode="json")
+
+    @app.post("/v1/eval/cases/{case_id}/open-as-run", status_code=201)
+    def open_case_reference(case_id: str, body: ReferenceRunBody, c: Copilots = L) -> dict[str, Any]:
+        """The reference model of a lifecycle case as an ordinary run (D-050)."""
+        from mal_copilot.evaluation.cases import CaseRegistry
+        from mal_copilot.evaluation.reference_run import REFERENCE_PROJECT, open_reference_run
+
+        registry = CaseRegistry(c.settings.evaluation_dir() / "cases")
+        if case_id not in registry.ids():
+            raise RunNotFound(f"unknown case {case_id!r}", "UNKNOWN_CASE")
+        projects = project_routes.projects_for(c)
+        if body.project_id:
+            projects.get(body.project_id)  # 404 for an unknown project
+            project_id = body.project_id
+        else:
+            project_id = projects.ensure(
+                REFERENCE_PROJECT,
+                "Reference models",
+                "Reference models of the evaluation cases, opened as runs (validated, approved on opening).",
+                "user",
+            ).project_id
+        ref = open_reference_run(c, registry.get(case_id), body.actor, project_id)
+        return {"run_id": ref.run_id, "project_id": ref.project_id}
+
+    @app.get("/v1/prompts")
+    def get_prompts(c: Copilots = C) -> dict[str, Any]:
+        return prompt_catalog(c.settings)
 
     @app.get("/v1/runs/{run_id}/ledger", response_model=None)
     def get_ledger(run_id: str, format: str = "json", c: Copilots = C) -> Any:

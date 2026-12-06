@@ -81,7 +81,7 @@ def test_allow_list_comes_from_settings(tmp_path: Path) -> None:
 def test_client_key_is_used_for_the_request_only(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     seen: dict[str, Any] = {}
 
-    def fake_build_llm(settings: Settings, repo: Any = None) -> FakeLLMClient:
+    def fake_build_llm(settings: Settings, repo: Any = None, blobs: Any = None) -> FakeLLMClient:
         seen.update(
             provider=settings.llm_provider,
             model=settings.main_model(),
@@ -289,7 +289,7 @@ def test_server_starts_without_server_side_llm_credentials(
 
     seen: dict[str, Any] = {}
 
-    def fake_build_llm(s: Settings, repo: Any = None) -> FakeLLMClient:
+    def fake_build_llm(s: Settings, repo: Any = None, blobs: Any = None) -> FakeLLMClient:
         seen["key"] = s.gemini_api_key.get_secret_value() if s.gemini_api_key else None
         return FakeLLMClient(fixtures_dir=DEMO / "fixtures")
 

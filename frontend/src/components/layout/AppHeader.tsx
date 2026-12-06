@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
-import { ChevronDown, Cpu, FlaskConical, Plus, Settings } from "lucide-react";
+import { ChevronDown, Cpu, FlaskConical, MessageSquareText, Plus, Settings } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -63,6 +63,11 @@ export function AppHeader({ runId, runName, extra }: { runId?: string; runName?:
         <Button variant="ghost" size="sm" className="gap-1" asChild>
           <Link to="/eval">
             <FlaskConical className="h-4 w-4" /> Evaluation
+          </Link>
+        </Button>
+        <Button variant="ghost" size="sm" className="gap-1" asChild>
+          <Link to="/prompts">
+            <MessageSquareText className="h-4 w-4" /> Prompts
           </Link>
         </Button>
         <div className="ml-auto flex items-center gap-2">

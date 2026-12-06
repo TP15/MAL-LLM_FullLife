@@ -166,6 +166,21 @@ def install(app: FastAPI, copilots_dependency: Any) -> None:
     def eval_judges(experiment_id: str, s: EvaluationService = S) -> dict[str, Any]:
         return s.judges(experiment_id)
 
+    @app.get("/v1/eval/experiments/{experiment_id}/judge-calls")
+    def eval_judge_calls(experiment_id: str, s: EvaluationService = S) -> list[dict[str, Any]]:
+        s.engine.get(experiment_id)
+        return s.judge_calls(experiment_id)
+
+    @app.get("/v1/eval/experiments/{experiment_id}/judge-calls/{sha256}")
+    def eval_judge_call(experiment_id: str, sha256: str, s: EvaluationService = S) -> dict[str, Any]:
+        s.engine.get(experiment_id)
+        try:
+            return s.judge_call(experiment_id, sha256)
+        except KeyError as exc:
+            raise ExperimentNotFound(
+                f"no judge call {sha256[:12]} in {experiment_id}", "UNKNOWN_CALL"
+            ) from exc
+
     @app.get("/v1/eval/experiments/{experiment_id}/export")
     def eval_export(experiment_id: str, s: EvaluationService = S) -> Response:
         data = s.export(experiment_id)

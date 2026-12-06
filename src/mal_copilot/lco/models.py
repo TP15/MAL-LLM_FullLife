@@ -373,6 +373,9 @@ class TokenLedgerEntry(_Model):
     attempt: int = 1
     succeeded: bool
     timestamp: AwareDatetime
+    #: the call as sent and answered (system prompt, prompt, schema, answer) as a blob (D-050)
+    call_blob_uri: str | None = None
+    call_sha256: str | None = None
 
 
 class ForkOrigin(_Model):

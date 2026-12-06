@@ -273,6 +273,15 @@ frontend/src/routes/eval/…
   evaluation as a process (from case to table), with the states of an experiment and a unit, the progress view
   and resuming.
 
+### Follow-up 2 (owner feedback, 6 December 2026)
+- [x] **M15 Prompt transparency (D-050).** Every model call of a run and every judge call is stored as sent and
+  answered and can be opened from the token ledger and the Judges tab; a Prompts page lists every system prompt
+  and template of the copilots, the shared steps, the MAL-LLM baseline and the judges.
+  *Check:* `tests/unit/test_prompt_transparency.py`; click-through of the ledger, Judges tab and Prompts page.
+- [ ] **M16 Reference models as runs (D-051).** "Open as run" for L1–L3 creates a validated, approved and
+  simulated run from the reference. The L1–L3 file notes no longer claim that Q6 uses the reference language.
+  *Check:* `tests/unit/test_reference_run.py`; click-through of the Cases tab.
+
 ## 8. Definition of done
 M1–M9 ticked; Q1–Q10 runnable from UI and CLI with the fake provider; tables A–C reproduce the ER 2025
 reference rows exactly; normal runs unchanged. (M10 dropped by the owner.)

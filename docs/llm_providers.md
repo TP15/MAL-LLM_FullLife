@@ -94,6 +94,15 @@ Fixtures are stored as `<stage>/<purpose>/<attempt>.json`. The replay reproduces
 artifact byte for byte because all non-LLM steps (transpiler, validators, simulation with seed,
 metrics, rendering) are deterministic.
 
+## 5a. Prompt transparency (D-050)
+
+Every call of a run is stored as one JSON blob and linked from its token-ledger entry: system prompt, prompt,
+the response schema as sent, image types and sizes (never the bytes), the raw answer or the error. Open it
+in the UI (context panel → Tokens → View) or with `GET /v1/runs/{run_id}/ledger/{index}/call`. Judge calls of
+the evaluation: Judges tab, `GET /v1/eval/experiments/{id}/judge-calls[/{sha256}]`. All templates:
+Prompts page, `GET /v1/prompts` (read from the code and `eval/prompts`, so they cannot drift).
+`MALC_RECORD_PROMPTS=false` switches the recording off.
+
 ## 6. Adding a provider
 
 Subclass `ProviderClient`, implement `_call` and `_is_transient`, add a branch in

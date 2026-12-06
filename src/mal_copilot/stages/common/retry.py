@@ -44,6 +44,15 @@ from mal_copilot.llm.base import CallContext, LLMClient
 from mal_copilot.storage.base import sha256_hex
 
 T = TypeVar("T", bound=BaseModel)
+
+#: repair prompts (shown in the prompt catalogue, D-050); the system prompt stays the one of the stage
+PATCH_INSTRUCTION = (
+    "The artifact below failed deterministic validation. Return JSON-Patch operations "
+    "(add/remove/replace, JSON Pointer paths, values as JSON-encoded strings in value_json) that "
+    "fix ALL listed problems. Change nothing else."
+)
+FULL_RETRY_HEADER = "YOUR PREVIOUS ATTEMPT WAS REJECTED BY THE VALIDATOR."
+FULL_RETRY_FOOTER = "Return a complete corrected artifact."
 log = logging.getLogger(__name__)
 
 
@@ -162,9 +171,7 @@ class RepairLoop(Generic[T]):
     ) -> tuple[T | None, list[Diagnostic], PatchProposal | None]:
         document = last.model_dump(mode="json")
         prompt = (
-            "The artifact below failed deterministic validation. Return JSON-Patch operations "
-            "(add/remove/replace, JSON Pointer paths, values as JSON-encoded strings in value_json) that "
-            "fix ALL listed problems. Change nothing else.\n\n"
+            PATCH_INSTRUCTION + "\n\n"
             f"ARTIFACT (sha256 {sha256_hex(json.dumps(document, sort_keys=True).encode())}):\n"
             f"{json.dumps(document, indent=1)}\n\nDIAGNOSTICS:\n{_render(diagnostics)}\n"
         )
@@ -191,10 +198,10 @@ class RepairLoop(Generic[T]):
     def _full(
         self, original_prompt: str, last: T | None, diagnostics: list[Diagnostic], attempt: int
     ) -> tuple[T | None, list[Diagnostic]]:
-        prompt = original_prompt + "\n\nYOUR PREVIOUS ATTEMPT WAS REJECTED BY THE VALIDATOR.\n"
+        prompt = original_prompt + "\n\n" + FULL_RETRY_HEADER + "\n"
         if last is not None:
             prompt += f"PREVIOUS ATTEMPT:\n{last.model_dump_json(indent=1)}\n"
-        prompt += f"DIAGNOSTICS:\n{_render(diagnostics)}\nReturn a complete corrected artifact."
+        prompt += f"DIAGNOSTICS:\n{_render(diagnostics)}\n" + FULL_RETRY_FOOTER
         return self._generate(prompt, attempt, self.retry_purpose)
 
     def run(self, prompt: str, initial: T | None = None) -> RepairOutcome[T]:

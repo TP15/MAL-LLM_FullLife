@@ -179,15 +179,18 @@ def extract_rationale(
     return decisions, questions
 
 
+DRAFT_SYSTEM_PROMPT = (
+    "A human expert changed an artifact of a MAL threat-modelling pipeline without explaining "
+    "why. Draft a neutral, plausible rationale (<= {cap} characters) and the "
+    "assumptions it relies on. Mark uncertainty explicitly."
+)
+
+
 def draft_rationale(
     llm: LLMClient, settings: Settings, *, run_id: str, stage: StageId, change_description: str
 ) -> DraftedRationale:
     """Draft a rationale for a human edit that came without one (``rationale_drafted_by_llm``)."""
-    system = (
-        "A human expert changed an artifact of a MAL threat-modelling pipeline without explaining "
-        f"why. Draft a neutral, plausible rationale (<= {settings.caps.rationale} characters) and the "
-        "assumptions it relies on. Mark uncertainty explicitly."
-    )
+    system = DRAFT_SYSTEM_PROMPT.format(cap=settings.caps.rationale)
     return llm.generate_structured(
         system=system,
         prompt=change_description,

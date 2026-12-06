@@ -77,6 +77,8 @@ class Settings(BaseSettings):
     llm_max_output_tokens_language: int = 65536
     fake_fixtures_dir: str | None = None
     record_fixtures_dir: str | None = None
+    #: store every model call (system prompt, prompt, schema, answer) as a blob linked from the ledger (D-050)
+    record_prompts: bool = True
 
     # Gemini: either Vertex AI (service account / ADC, recommended on GCP) or an API key.
     gemini_use_vertex: bool = True

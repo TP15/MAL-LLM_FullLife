@@ -237,7 +237,23 @@ While an experiment runs, the **Progress** tab shows
 The runs of a unit are ordinary runs: the link opens the workspace with the LCO, artefacts, decisions and
 gates, and the project `eval-<experiment id>` on the Runs page lists all of them with their branches.
 
-## 6. Running it
+## 6. Using the reference models
+
+The reference models are the gold standard: the scorers compare every generated artefact with them
+automatically (R: requirement catalogue; T1–T5: enterpriseLang via ExPerT; L1–L3: language, instance model and
+metrics). You do not select them. To look at them, open a case in the **Cases** tab (read, download single files
+or the case as a zip). For L1–L3, **Open as run** creates an ordinary run from the reference in the project
+"Reference models": language, instance model and simulation config, each checked by its gate validator and
+approved in your name, then simulated (D-051). Use it to explore the reference in the workspace (graph,
+simulation results, report) and to compare it with a copilot run or branch from it.
+
+## 7. Seeing the prompts
+
+Every model call of a unit is an ordinary run call: open the unit's run, then context panel → Tokens → View
+shows system prompt, prompt, schema and answer. Judge calls are listed at the bottom of the **Judges** tab. The
+**Prompts** page lists all templates (copilots, shared steps, MAL-LLM baseline, judges) (D-050).
+
+## 8. Running it
 
 UI: **Evaluation** in the header. CLI (same engine):
 

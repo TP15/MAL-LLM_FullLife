@@ -35,8 +35,9 @@ from mal_copilot.llm.base import (
     TextResult,
     parse_structured,
 )
+from mal_copilot.llm.call_record import build_record, put_record
 from mal_copilot.llm.factory import build_provider
-from mal_copilot.storage.base import BlobStore
+from mal_copilot.storage.base import BlobRef, BlobStore
 
 T = TypeVar("T", bound=BaseModel)
 FAKE_JUDGES = ("fake-a", "fake-b", "fake-c")
@@ -113,6 +114,9 @@ class JudgeAnswer:
     usage: JudgeUsage
     blob_uri: str
     sha256: str
+    #: the whole call (system prompt, prompt, schema, answer) for the prompt viewer (D-050)
+    call_uri: str | None = None
+    call_sha256: str | None = None
 
 
 class JudgeCaller:
@@ -165,6 +169,7 @@ class JudgeCaller:
         return hashlib.sha256(body.encode()).hexdigest()
 
     def ask(self, scorer: str, system: str, prompt: str, schema: type[T], call: int = 1) -> JudgeAnswer:
+        call_no = call
         key = self.key(system, prompt, schema)
         purpose = f"eval_judge_{scorer}"
         cached = self.store.get_answer(key)
@@ -180,7 +185,9 @@ class JudgeCaller:
                 latency_ms=0,
                 cached=True,
             )
-            return JudgeAnswer(parse_structured(raw, schema), raw, usage, entry["uri"], entry["sha256"])
+            rec = self._call_record(purpose, call_no, system, prompt, schema, raw)
+            value = parse_structured(raw, schema)
+            return JudgeAnswer(value, raw, usage, entry["uri"], entry["sha256"], rec.uri, rec.sha256)
         if self.offline:
             raise LookupError(f"no stored answer of {self.judge} for this prompt (offline recompute)")
         result = self.client.generate_structured(
@@ -204,7 +211,26 @@ class JudgeCaller:
             output_tokens=u.output_tokens,
             latency_ms=u.latency_ms,
         )
-        return JudgeAnswer(result.value, result.raw_text, usage, ref.uri, ref.sha256)
+        rec = self._call_record(purpose, call_no, system, prompt, schema, result.raw_text)
+        return JudgeAnswer(result.value, result.raw_text, usage, ref.uri, ref.sha256, rec.uri, rec.sha256)
+
+    def _call_record(
+        self, purpose: str, call: int, system: str, prompt: str, schema: type[BaseModel], raw: str
+    ) -> BlobRef:
+        record = build_record(
+            provider=judge_provider(self.judge),
+            ctx=CallContext(None, None, purpose, call),
+            kwargs={
+                "system": system,
+                "prompt": prompt,
+                "schema": schema,
+                "model": self.model,
+                "temperature": self.temperature,
+            },
+            response=raw,
+            error=None,
+        )
+        return put_record(self.blobs, f"eval-{self.experiment_id}", record)
 
 
 # ---- offline judges ----------------------------------------------------------------------------------

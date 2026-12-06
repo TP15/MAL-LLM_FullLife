@@ -19,6 +19,8 @@ import { STAGE_LABEL, type BaseLanguageRef, type LCO, type StageId, type StageRu
 import { ApiError, api } from "@/lib/api";
 import { imageBlock, pendingChangeRequest, recalledInput, recalledTurn, rememberInput, rememberTurn, STAGE_TEXT, versions } from "./stageConfig";
 
+const STAGE_PROMPT: Record<StageId, string> = { dsl: "stage1.system", instance: "stage2.system", simulation: "stage3.config" };
+
 export function CopilotPanel({ lco, stage, onShowArtifact }: { lco: LCO; stage: StageId; onShowArtifact: () => void }) {
   const { ready, settings, setOpen } = useSettings();
   const refresh = useRefreshRun(lco.run_id);
@@ -106,6 +108,10 @@ export function CopilotPanel({ lco, stage, onShowArtifact }: { lco: LCO; stage: 
   return (
     <div className="space-y-5">
       {stage === "dsl" ? <IntentCard lco={lco} /> : <UpstreamCard lco={lco} stage={stage} />}
+      <p className="text-xs text-muted-foreground">
+        <Link to={`/prompts#${STAGE_PROMPT[stage]}`} className="underline-offset-2 hover:underline">System prompt of this copilot</Link>
+        {" · "}every call of this run with its prompt and answer: context panel → Tokens → View.
+      </p>
 
       {disabledReason && (
         <Banner tone={locked ? "info" : "warn"} title={disabledReason}>
