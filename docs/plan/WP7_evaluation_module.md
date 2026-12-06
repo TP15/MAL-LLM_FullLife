@@ -278,7 +278,7 @@ frontend/src/routes/eval/…
   answered and can be opened from the token ledger and the Judges tab; a Prompts page lists every system prompt
   and template of the copilots, the shared steps, the MAL-LLM baseline and the judges.
   *Check:* `tests/unit/test_prompt_transparency.py`; click-through of the ledger, Judges tab and Prompts page.
-- [ ] **M16 Reference models as runs (D-051).** "Open as run" for L1–L3 creates a validated, approved and
+- [x] **M16 Reference models as runs (D-051).** "Open as run" for L1–L3 creates a validated, approved and
   simulated run from the reference. The L1–L3 file notes no longer claim that Q6 uses the reference language.
   *Check:* `tests/unit/test_reference_run.py`; click-through of the Cases tab.
 
