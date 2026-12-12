@@ -309,6 +309,23 @@ frontend/src/routes/eval/…
   threshold, lenient/strict, uncertain, self vs. other family), Progress (unit states).
   *Check:* click-through of the three tabs.
 
+- [x] **M22 Study E5 support in the tool (D-054).** Analyst report as numbers only: metrics and attack paths
+  without explanations and linked decisions (checkbox "Numbers only", URL `?links=off`, `GET …/simulation/report?links=false`); time from
+  "ready for gate" to each gate decision, computed from LCO timestamps (gate log in the LCO panel,
+  `GET /v1/runs/{id}/gate-times[?format=csv]`).
+  *Check:* `tests/unit/test_gate_timing.py`; `test_api_full_flow` (report without links, gate times).
+- [x] **M23 Study E5 replay case (D-055).** `eval/study/E5/fixtures`, built from L3 by
+  `eval/study/E5/build_fixtures.py`: injected faults F1 (instance) and F2 (simulation) that pass every
+  validator, neutral copilot texts, a contested decision and an open question in stage 1, answers for the
+  covered interventions; fixture rounds in the fake provider serve the corrected artifact on a second call;
+  `check_replay.py` replays every covered path. L3 itself stays unchanged.
+  *Check:* `tests/unit/test_study_e5.py`; `uv run python eval/study/E5/check_replay.py`.
+- [x] **M24 Runs from a use case.** The New run dialog loads a lifecycle case (L1–L3): name and intent from
+  its threat report; the run remembers the case in the browser, and stages 2 and 3 offer "Insert … from
+  <case>" for its system description and analysis question. Inputs are pasted text as before (nothing new in the
+  LCO); with the study fixtures this starts the E5 run in two clicks.
+  *Check:* use-case tests in `frontend/src/lib/lib.test.ts`; click-through New run → L3 → stage 2 insert.
+
 ## 8. Definition of done
 M1–M9 ticked; Q1–Q10 runnable from UI and CLI with the fake provider; tables A–C reproduce the ER 2025
 reference rows exactly; normal runs unchanged. (M10 dropped by the owner.)

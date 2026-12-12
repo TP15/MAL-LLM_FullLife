@@ -16,7 +16,8 @@ import { useWorkspace } from "@/hooks/useWorkspace";
 import { attributeArtifact } from "@/lib/attribution";
 import { formatTime } from "@/lib/format";
 import { STAGE_LABEL, type BaseLanguageRef, type LCO, type StageId, type StageRunResult } from "@/lib/types";
-import { ApiError, api } from "@/lib/api";
+import { ApiError, api, evalApi } from "@/lib/api";
+import { useCaseOf, USE_CASE_INPUT } from "@/lib/useCase";
 import { imageBlock, pendingChangeRequest, recalledInput, recalledTurn, rememberInput, rememberTurn, STAGE_TEXT, versions } from "./stageConfig";
 
 const STAGE_PROMPT: Record<StageId, string> = { dsl: "stage1.system", instance: "stage2.system", simulation: "stage3.config" };
@@ -156,9 +157,12 @@ export function CopilotPanel({ lco, stage, onShowArtifact }: { lco: LCO; stage: 
 
       {(!hasArtifact || status === "stale") && stage !== "dsl" && (
         <div className="glass-card space-y-3 p-4">
-          <label htmlFor="stage-input" className="text-sm font-medium">
-            {text.inputLabel}
-          </label>
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="stage-input" className="text-sm font-medium">
+              {text.inputLabel}
+            </label>
+            <UseCaseButton runId={lco.run_id} stage={stage} onText={setInput} disabled={Boolean(disabledReason) || Boolean(running)} />
+          </div>
           <Textarea
             id="stage-input"
             rows={7}
@@ -338,5 +342,24 @@ function Conversation({ lco, stage, onShowArtifact }: { lco: LCO; stage: StageId
         })}
       </ol>
     </div>
+  );
+}
+
+/** Inserts the stage input of the run's use case (runs created with "Load use case"). */
+function UseCaseButton({ runId, stage, onText, disabled }: { runId: string; stage: StageId; onText: (t: string) => void; disabled: boolean }) {
+  const caseId = useCaseOf(runId);
+  const input = USE_CASE_INPUT[stage];
+  if (!caseId || !input) return null;
+  const insert = async () => {
+    try {
+      onText(await evalApi.caseFile(caseId, input.file));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error));
+    }
+  };
+  return (
+    <Button variant="outline" size="sm" onClick={insert} disabled={disabled}>
+      <FileText className="mr-1 h-3.5 w-3.5" /> Insert {input.label} from {caseId}
+    </Button>
   );
 }

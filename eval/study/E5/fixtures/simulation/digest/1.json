@@ -1,0 +1,6 @@
+{
+ "intent_summary": "The simulation targets the installation of a backdoored release by customer agents; the baseline is compared with the signing key in an HSM and with branch protection on all branches.",
+ "key_decision_ids": [],
+ "open_question_ids": [],
+ "glossary_elements": []
+}

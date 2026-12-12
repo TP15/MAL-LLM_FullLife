@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { USE_CASE_INPUT, useCaseRunName } from "./useCase";
 import { attributeArtifact } from "./attribution";
 import { cdf } from "./cdf";
 import { decisionsFor, matches, splitInstanceStep } from "./elements";
@@ -144,5 +145,15 @@ describe("evaluation context", () => {
   it("links to a tab and unit of an experiment", () => {
     expect(evalLink("Q1 a", "progress", "pilot|R|x|1")).toBe("/eval?exp=Q1+a&tab=progress&unit=pilot%7CR%7Cx%7C1");
     expect(evalLink("Q1")).toBe("/eval?exp=Q1&tab=progress");
+  });
+});
+
+describe("use case of a run", () => {
+  it("names the run after the case and the time", () => {
+    expect(useCaseRunName("L3", new Date(2026, 11, 12, 9, 5))).toBe("L3 09:05");
+  });
+  it("maps each stage to the case file that is its input", () => {
+    expect(USE_CASE_INPUT.instance?.file).toBe("system");
+    expect(USE_CASE_INPUT.simulation?.file).toBe("analysis");
   });
 });

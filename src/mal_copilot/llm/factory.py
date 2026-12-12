@@ -11,7 +11,7 @@ from typing import Any, NoReturn
 
 from mal_copilot.config import Settings
 from mal_copilot.errors import MalCopilotError
-from mal_copilot.llm.base import LLMClient
+from mal_copilot.llm.base import CallContext, LLMClient
 from mal_copilot.storage.base import BlobStore
 from mal_copilot.storage.repository import LCORepository
 
@@ -118,7 +118,22 @@ def build_llm(
 
         client = RecordingLLMClient(client, settings.record_fixtures_dir)
     if repo is not None:
+        from mal_copilot.llm.fake import FakeLLMClient
         from mal_copilot.llm.ledger import LedgerLLMClient
+
+        if isinstance(client, FakeLLMClient):
+            client.earlier_calls = lambda ctx: earlier_calls(repo, ctx)
 
         client = LedgerLLMClient(client, repo, blobs if settings.record_prompts else None)
     return client
+
+
+def earlier_calls(repo: LCORepository, ctx: CallContext) -> int:
+    """Successful ledger entries of the run with the same stage, purpose and attempt (D-055)."""
+    if ctx.run_id is None:
+        return 0
+    return sum(
+        1
+        for e in repo.get_run(ctx.run_id).token_ledger
+        if e.succeeded and e.stage == ctx.stage and e.purpose == ctx.purpose and e.attempt == ctx.attempt
+    )

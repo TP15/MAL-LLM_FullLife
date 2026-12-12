@@ -306,9 +306,32 @@ function Digests({ lco }: { lco: LCO }) {
   );
 }
 
+/** Seconds as "42 s" or "3 min 05 s". */
+export function formatDuration(seconds: number): string {
+  const s = Math.round(seconds);
+  if (s < 60) return `${s} s`;
+  return `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s`;
+}
+
 function GateLog({ lco }: { lco: LCO }) {
+  // Time from "ready for gate" to the decision is computed by the backend from LCO timestamps (D-054).
+  const timings = useQuery({
+    queryKey: ["gate-times", lco.run_id, lco.gate_events.length, lco.artifacts.length],
+    queryFn: () => api.gateTimes(lco.run_id),
+    enabled: lco.gate_events.length > 0,
+  });
   if (!lco.gate_events.length) return <EmptyState>Gate decisions appear here.</EmptyState>;
+  const seconds = new Map((timings.data ?? []).map((t) => [t.event_id, t.seconds]));
   return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span>Time to decision: from the last passing validation of the stage to the gate event.</span>
+        <Button asChild variant="outline" size="sm">
+          <a href={api.gateTimesCsvUrl(lco.run_id)} download>
+            <Download className="mr-1 h-3.5 w-3.5" /> Gate times CSV
+          </a>
+        </Button>
+      </div>
     <ol className="relative space-y-3 border-l border-border pl-4 text-sm">
       {[...lco.gate_events].reverse().map((e) => (
         <li key={e.event_id}>
@@ -318,6 +341,7 @@ function GateLog({ lco }: { lco: LCO }) {
           </p>
           <p className="text-xs text-muted-foreground">
             {e.event_id} · {formatTime(e.timestamp)}
+            {seconds.get(e.event_id) != null && <> · decided {formatDuration(seconds.get(e.event_id)!)} after ready</>}
           </p>
           {e.comment && <p className="text-xs">“{e.comment}”</p>}
           {e.invalidated_decision_ids.length > 0 && (
@@ -329,6 +353,7 @@ function GateLog({ lco }: { lco: LCO }) {
         </li>
       ))}
     </ol>
+    </div>
   );
 }
 

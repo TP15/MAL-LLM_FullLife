@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { BadgeCheck, Download, FileText, Play, ShieldX } from "lucide-react";
 import { toast } from "sonner";
@@ -28,13 +28,26 @@ export function ResultsView({ lco }: { lco: LCO }) {
   const refresh = useRefreshRun(lco.run_id);
   const { ready, setOpen } = useSettings();
   const { run, running, elapsed, cancel } = useAction();
+  // Study E5 (D-054): `?links=off` shows only the numbers: no explanations, no linked decisions.
+  const [params, setParams] = useSearchParams();
+  const links = params.get("links") !== "off";
+  const setLinks = (on: boolean) =>
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        if (on) next.delete("links");
+        else next.set("links", "off");
+        return next;
+      },
+      { replace: true },
+    );
   const status = useQuery({ queryKey: ["simstatus", lco.run_id, lco.artifacts.length], queryFn: () => api.simulationStatus(lco.run_id) });
   const done = status.data?.state === "done";
   const metricsQuery = useQuery({ queryKey: ["metrics", lco.run_id, status.data?.metrics?.artifact_id], queryFn: () => api.metrics(lco.run_id), enabled: done });
   const raw = useArtifactContent(lco.run_id, status.data?.sim_results?.artifact_id);
   const report = useQuery({
-    queryKey: ["report", lco.run_id, status.data?.report?.artifact_id],
-    queryFn: () => api.report(lco.run_id),
+    queryKey: ["report", lco.run_id, status.data?.report?.artifact_id, links],
+    queryFn: () => api.report(lco.run_id, links),
     enabled: Boolean(status.data?.report?.validation?.passed),
     retry: false,
   });
@@ -180,10 +193,12 @@ export function ResultsView({ lco }: { lco: LCO }) {
                           <span className="font-medium">{i + 1}.</span> <span className="text-muted-foreground">({formatNumber(p.frequency * 100, 1)} % of successful iterations)</span>
                           <span className="mt-1 block font-mono text-xs">{p.path.join(" → ")}</span>
                         </button>
-                        <span className="mt-1 flex flex-wrap items-center gap-1">
-                          <span className="text-xs text-muted-foreground">decisions:</span>
-                          {p.decisions.length ? p.decisions.map((d) => <DecisionChip key={d} id={d} />) : <span className="text-xs">–</span>}
-                        </span>
+                        {links && (
+                          <span className="mt-1 flex flex-wrap items-center gap-1">
+                            <span className="text-xs text-muted-foreground">decisions:</span>
+                            {p.decisions.length ? p.decisions.map((d) => <DecisionChip key={d} id={d} />) : <span className="text-xs">–</span>}
+                          </span>
+                        )}
                       </li>
                     );
                   })}
@@ -204,13 +219,17 @@ export function ResultsView({ lco }: { lco: LCO }) {
       <section className="space-y-2">
         <SectionTitle
           actions={
-            report.data && (
-              <div className="flex gap-1">
+            <div className="flex items-center gap-3">
+              <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground" title="Shows only the metrics table and the attack paths, without the copilot's explanations and without linked decisions (user study E5).">
+                <input type="checkbox" checked={!links} onChange={(e) => setLinks(!e.target.checked)} />
+                Numbers only
+              </label>
+              {report.data && (
                 <Button variant="outline" size="sm" onClick={() => downloadText(`report-${lco.run_id.slice(0, 8)}.md`, report.data!, "text/markdown")}>
                   <Download className="mr-1 h-3.5 w-3.5" /> .md
                 </Button>
-              </div>
-            )
+              )}
+            </div>
           }
         >
           Analyst report
@@ -219,7 +238,9 @@ export function ResultsView({ lco }: { lco: LCO }) {
           <p className={cn("flex items-center gap-1 text-xs", reportArtifact.validation.passed ? "text-ok" : "text-error")}>
             <BadgeCheck className="h-4 w-4" aria-hidden />
             {reportArtifact.validation.passed
-              ? "Report validation passed: every number comes from the metrics and every cited decision is active."
+              ? links
+                ? "Report validation passed: every number comes from the metrics and every cited decision is active."
+                : "Report validation passed. Numbers only: explanations and linked decisions are hidden."
               : `Report validation failed (${reportArtifact.validation.diagnostics.length} diagnostics).`}
           </p>
         )}

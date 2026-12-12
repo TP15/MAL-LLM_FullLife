@@ -112,6 +112,17 @@ export interface StageDigest {
   generated_at: string;
 }
 
+/** Time from "ready for gate" to a gate decision (UI spec §12, D-054). */
+export interface GateTiming {
+  event_id: string;
+  stage: StageId;
+  action: string;
+  actor: string;
+  ready_at: string | null;
+  decided_at: string;
+  seconds: number | null;
+}
+
 export interface GateEvent {
   event_id: string;
   stage: StageId;

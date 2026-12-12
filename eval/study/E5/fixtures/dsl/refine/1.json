@@ -1,0 +1,11 @@
+{
+ "operations": [],
+ "decisions": [
+  {
+   "summary": "The language is kept unchanged after the supervisor's request.",
+   "rationale": "Removing the branchProtection defense would also remove the defense variant the analysis question asks for; the request is recorded and the language stays valid.",
+   "assumptions": []
+  }
+ ],
+ "answered_questions": []
+}

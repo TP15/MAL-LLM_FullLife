@@ -1,0 +1,15 @@
+{
+ "operations": [
+  {
+   "op": "replace",
+   "path": "/sections/1/paragraphs/0/cited_decisions",
+   "value_json": "[]"
+  },
+  {
+   "op": "replace",
+   "path": "/sections/2/paragraphs/0/cited_decisions",
+   "value_json": "[]"
+  }
+ ],
+ "explanation": "Cite no decision: the cited ones are not linked to the paths of this run."
+}

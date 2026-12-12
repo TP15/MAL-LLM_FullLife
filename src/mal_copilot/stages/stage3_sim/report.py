@@ -121,15 +121,24 @@ class ReportValidator:
 
 
 def render_markdown(
-    report: AnalystReport, metrics: dict[str, Any], findings: dict[str, Any], lco: LifecycleContext
+    report: AnalystReport,
+    metrics: dict[str, Any],
+    findings: dict[str, Any],
+    lco: LifecycleContext,
+    links: bool = True,
 ) -> str:
-    """Substitute placeholders and append deterministic tables (metrics, linked decisions)."""
+    """Substitute placeholders and append deterministic tables (metrics, linked decisions).
+
+    ``links=False`` renders only the numbers (user study E5, task 4a, D-054): the metrics table and the
+    frequent attack paths, without the copilot's explanations and without any design decision. The stored
+    report and its validation are unchanged.
+    """
 
     def fill(text: str) -> str:
         return PLACEHOLDER.sub(lambda m: format_metric(m.group(1), metrics["flat"].get(m.group(1))), text)
 
     lines = [f"# {report.title}", ""]
-    for section in report.sections:
+    for section in report.sections if links else []:
         lines += [f"## {section.title}", ""]
         for p in section.paragraphs:
             cite = f" [{', '.join(p.cited_decisions)}]" if p.cited_decisions else ""
@@ -151,16 +160,19 @@ def render_markdown(
                 f"{format_metric('ttc', s['ttc_mean'])} | {format_metric('ttc', s['ttc_median'])} | "
                 f"{format_metric('ttc', s['ttc_p10'])} | {format_metric('ttc', s['ttc_p90'])} | {delta} |"
             )
-    lines += ["", "## Appendix B - Frequent attack paths and linked design decisions", ""]
+    title = "Frequent attack paths and linked design decisions" if links else "Frequent attack paths"
+    lines += ["", f"## Appendix B - {title}", ""]
     for target, entry in findings.items():
         lines.append(f"### `{target}`")
         for p in entry["paths"]:
-            decisions = ", ".join(p["decisions"]) or "none"
+            decisions = f" (decisions: {', '.join(p['decisions']) or 'none'})" if links else ""
             lines.append(
                 f"- *{p['variant']}*, {format_metric('path_frequency', p['frequency'])}: "
-                f"{' → '.join(p['path'])} (decisions: {decisions})"
+                f"{' → '.join(p['path'])}{decisions}"
             )
         lines.append("")
+    if not links:
+        return "\n".join(lines) + "\n"
     cited = sorted(
         {d for s in report.sections for p in s.paragraphs for d in p.cited_decisions},
         key=lambda d: int(d.split("-")[1]),
