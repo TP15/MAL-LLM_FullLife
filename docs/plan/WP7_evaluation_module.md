@@ -273,6 +273,28 @@ frontend/src/routes/eval/…
   evaluation as a process (from case to table), with the states of an experiment and a unit, the progress view
   and resuming.
 
+### Follow-up 2 (owner feedback, 6 December 2026)
+- [x] **M15 Prompt transparency (D-050).** Every model call of a run and every judge call is stored as sent and
+  answered and can be opened from the token ledger and the Judges tab; a Prompts page lists every system prompt
+  and template of the copilots, the shared steps, the MAL-LLM baseline and the judges.
+  *Check:* `tests/unit/test_prompt_transparency.py`; click-through of the ledger, Judges tab and Prompts page.
+- [x] **M16 Reference models as runs (D-051).** "Open as run" for L1–L3 creates a validated, approved and
+  simulated run from the reference. The L1–L3 file notes no longer claim that Q6 uses the reference language.
+  *Check:* `tests/unit/test_reference_run.py`; click-through of the Cases tab.
+
+### Follow-up 3 (owner feedback, 12 December 2026)
+- [x] **M17 Experiment settings as a form.** The JSON overrides field in the Experiments tab is replaced by a form
+  prefilled from the template: repetitions, cases, generator models, pipeline, repair loop, retrieval, context
+  mode and judges as checkboxes (models without a key are marked), buttons "As in the template" and "Offline
+  test (no cost)", and a live count of units. The form sends only what differs from the template, so the API
+  and the templates are unchanged; the sent changes stay visible as JSON under a collapsed details element.
+  *Check:* form tests in `frontend/src/lib/lib.test.ts`; click-through creating an offline Q1 experiment.
+- [x] **M18 Fixes from the first real Q1 pilot (D-052).** Claude: a schema too large for constrained decoding
+  is sent in the prompt instead (historical baseline); OpenAI light model `gpt-6.1-terra` (`gpt-5-mini` shut
+  down); pilot results can be shown in the Results tab ("Pilot results", marked in the footer).
+  *Check:* `tests/unit/test_providers_wire.py` (fallback and no retry on other 400s);
+  `test_pilot_runs_one_unit_per_condition` (pilot table).
+
 ## 8. Definition of done
 M1–M9 ticked; Q1–Q10 runnable from UI and CLI with the fake provider; tables A–C reproduce the ER 2025
 reference rows exactly; normal runs unchanged. (M10 dropped by the owner.)

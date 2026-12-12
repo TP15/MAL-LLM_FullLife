@@ -32,6 +32,12 @@ def _clip(text: str, cap: int) -> str:
     return text if len(text) <= cap else text[: cap - 1].rstrip() + "…"
 
 
+SYSTEM_PROMPT = (
+    "Write a one-sentence definition (max {cap} characters) for EACH listed element of a MAL threat "
+    "model. Return exactly the listed element names, no others."
+)
+
+
 def build_glossary(
     llm: LLMClient,
     settings: Settings,
@@ -47,11 +53,7 @@ def build_glossary(
     definitions = {name: _clip(desc, cap) for name, (_, desc) in elements.items() if desc}
     missing = sorted(name for name in elements if name not in definitions)
     if missing:
-        system = (
-            "Write a one-sentence definition (max "
-            f"{cap} characters) for EACH listed element of a MAL threat model. Return exactly the "
-            "listed element names, no others."
-        )
+        system = SYSTEM_PROMPT.format(cap=cap)
         prompt = f"{context}\n\nELEMENTS TO DEFINE:\n" + "\n".join(missing)
         for attempt in (1, 2):
             out = llm.generate_structured(

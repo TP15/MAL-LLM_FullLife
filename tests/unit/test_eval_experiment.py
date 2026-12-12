@@ -100,6 +100,15 @@ def test_pilot_runs_one_unit_per_condition(engine):
     assert len(pilots) == 2 and all(u.run_id for u in pilots)
     assert doc.status == "created"
     assert engine.dry_run("q1-pilot")["estimate_source"] == "pilot ledger"
+    # the pilot is scored and can be shown in the tables (marked), the main table stays empty
+    from mal_copilot.evaluation.tables import PILOT_NOTE, build_table
+
+    main = build_table(engine, "A", "q1-pilot")
+    pilot = build_table(engine, "A", "q1-pilot", pilot=True)
+    n = main.columns.index("n")
+    assert {r[n] for r in main.rows[2:]} == {"0"}
+    assert {r[n] for r in pilot.rows[2:]} == {"1"}
+    assert pilot.footer[0] == PILOT_NOTE and PILOT_NOTE not in main.footer
 
 
 def test_recording_replays_offline(engine, blobs, q1):

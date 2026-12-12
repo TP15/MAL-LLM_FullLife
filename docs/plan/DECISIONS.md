@@ -433,3 +433,41 @@ gate. A run can be moved between projects; a project can only be deleted while i
 evaluation experiment gets its own project `eval-<experiment id>` (kind `evaluation`), so its many runs do not
 crowd the user's projects. Runs created before this change have no project and are listed under
 "Without project".
+
+### D-050 Prompt transparency: every model call is stored, every prompt is listed — ACCEPTED (owner, December 2026)
+The owner asked to see the prompts and system prompts everywhere. Decision: (1) the token-ledger decorator
+stores every call of a run as one content-addressed JSON blob (system prompt, prompt, provider-portable response
+schema, media type and size of images, raw answer or error, provider, model, purpose, attempt, temperature) and
+links it from the `TokenLedgerEntry` (`call_blob_uri`, `call_sha256`; references + sha256 only, D-015). Image
+bytes and API keys are never part of a record. Evaluation generator calls go through the same decorator;
+judge calls store the same record and link it from the score record's `raw_answers`. (2) `GET /v1/prompts`
+lists every system prompt and prompt template by reading the constants and prompt files themselves (no copy that
+could drift); inline prompts of the glossary, the rationale draft and the repair loop became named constants
+with unchanged text. (3) The UI shows a call from the ledger ("View") and the Judges tab, and the catalogue on a
+Prompts page. Recording is on by default and can be switched off with `MALC_RECORD_PROMPTS=false`. Cost: one
+blob per call (prompts are typically 5–30 kB). Prompts contain the user's own case material, which already
+lives in the same blob store.
+
+### D-051 Reference models of the lifecycle cases can be opened as runs — ACCEPTED (owner, December 2026)
+"Open as run" in the Cases tab creates an ordinary run from the reference of L1–L3 (project "Reference models"):
+the reference language (converted to the copilot schema by the mal-toolbox compiler), the instance model and
+the simulation config are submitted as human edits of the supervisor who clicks, each with a rationale that
+names the reference file; each is checked by its gate validator and the gate is approved in that supervisor's
+name only if it passed (Validated Handoff Protocol unchanged); then the simulation runs. The approvals write the
+StageDigests with the configured model (offline: `eval/fixtures/reference_run`). The report is left to the
+supervisor. Cases R and T1–T5 have only a reference language and are not offered. Purpose: compare a copilot
+run with the reference in the same workspace and branch from the reference.
+
+### D-052 Claude: schema in the prompt when a response schema is too large; OpenAI light model updated — ACCEPTED (owner feedback, December 2026)
+On the first real Q1 pilot the Claude API rejected a response schema with HTTP 400 "The compiled grammar is too
+large" (constrained decoding has a complexity limit that the API does not publish), and OpenAI had shut down
+`gpt-5-mini` on 11 December 2026 (404 `model_not_found`). Decision: (1) the Anthropic provider repeats such a
+call once without `output_config.format` and appends the schema to the system prompt
+(`SCHEMA_IN_PROMPT_INSTRUCTION`, listed on the Prompts page); later calls with the same schema skip the
+rejected attempt. The answer is validated against the Pydantic schema in both cases (the validator is
+independent of the model, so no claim of correctness is trusted), and an invalid answer goes through the normal
+repair loop. Only this specific 400 triggers the repetition; every other error is raised as before. The token
+ledger records the call as usual; the rejected attempt consumes no tokens. (2) The default light model of
+OpenAI becomes `gpt-6.1-terra`, the replacement OpenAI names for `gpt-5-mini` on its deprecations page. Model
+IDs stay configurable (`MALC_OPENAI_LIGHT_MODEL` / settings dialog); the manifest pins the models of each
+experiment, so experiments before and after the change are distinguishable.

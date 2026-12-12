@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
-import { Download, FlaskConical, Pause, Play, Square } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Download, FlaskConical, FolderOpen, Pause, Play, Square } from "lucide-react";
 import { toast } from "sonner";
 import { AppHeader } from "@/components/layout/AppHeader";
+import { PromptButton } from "@/components/common/PromptView";
+import { ExperimentForm } from "@/components/eval/ExperimentForm";
 import { Banner, EmptyState } from "@/components/common/Feedback";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Textarea } from "@/components/ui/textarea";
 import { notifyError } from "@/hooks/useAction";
 import { useSettings } from "@/hooks/useSettings";
 import { evalApi, evalKeyHeaders } from "@/lib/api";
@@ -106,9 +107,12 @@ function CasesTab() {
                   {detail.data.kind} · scorers {detail.data.scorers.join(", ") || "–"} · used by {detail.data.used_by.join(", ") || "–"}
                 </p>
               </div>
-              <Button size="sm" asChild>
-                <a href={evalApi.caseDownloadUrl(detail.data.id)} download><Download className="mr-1 h-4 w-4" /> Download case {detail.data.id} (zip)</a>
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                {detail.data.kind === "lifecycle" && <OpenAsRunButton caseId={detail.data.id} />}
+                <Button size="sm" asChild>
+                  <a href={evalApi.caseDownloadUrl(detail.data.id)} download><Download className="mr-1 h-4 w-4" /> Download case {detail.data.id} (zip)</a>
+                </Button>
+              </div>
             </div>
             {detail.data.purpose && (
               <section aria-label="Purpose">
@@ -173,6 +177,41 @@ function CasesTab() {
   );
 }
 
+/** The reference model of a lifecycle case as an ordinary run (validated, approved by the supervisor). */
+function OpenAsRunButton({ caseId }: { caseId: string }) {
+  const { settings } = useSettings();
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const actor = settings.supervisor.trim();
+  const open = async () => {
+    if (!actor) {
+      toast.error("Enter your supervisor name in the settings first: you approve the three gates of the reference run.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await evalApi.openCaseAsRun(caseId, actor);
+      toast.success(`Reference model of ${caseId} opened as a run`);
+      navigate(`/runs/${res.run_id}/simulation`);
+    } catch (e) {
+      notifyError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      onClick={open}
+      disabled={busy}
+      title="Creates a run in the project 'Reference models': language, instance model and simulation config of the reference, each checked by its gate validator and approved in your name, then simulated. The approvals write the stage digests with your configured model."
+    >
+      <FolderOpen className="mr-1 h-4 w-4" /> {busy ? "Opening…" : "Open as run"}
+    </Button>
+  );
+}
+
 // ---- experiments (FR-13 - FR-15) ---------------------------------------------------------------------
 
 function ExperimentsTab({ current, onSelect, onProgress }: { current: string; onSelect: (id: string) => void; onProgress: () => void }) {
@@ -184,7 +223,6 @@ function ExperimentsTab({ current, onSelect, onProgress }: { current: string; on
   const providers = useQuery({ queryKey: ["eval", "providers", Object.keys(keyHeaders).join()], queryFn: () => evalApi.providers(keyHeaders) });
   const [template, setTemplate] = useState("Q1");
   const [expId, setExpId] = useState("");
-  const [overrides, setOverrides] = useState("");
   const [pilot, setPilot] = useState(true);
   const [budget, setBudget] = useState("");
   const [dry, setDry] = useState<EvalDryRun | null>(null);
@@ -192,16 +230,14 @@ function ExperimentsTab({ current, onSelect, onProgress }: { current: string; on
   const tpl = templates.data?.find((t) => t.id === template);
   const refresh = () => client.invalidateQueries({ queryKey: ["eval"] });
 
-  const create = async () => {
+  const create = async (overrides: Record<string, unknown>) => {
     try {
-      const parsed = overrides.trim() ? JSON.parse(overrides) : {};
-      const created = await evalApi.create(template, expId.trim() || null, parsed);
+      const created = await evalApi.create(template, expId.trim() || null, overrides);
       toast.success(`Experiment ${created.id} created`);
       onSelect(created.id);
       await refresh();
     } catch (error) {
-      if (error instanceof SyntaxError) toast.error("Overrides must be JSON");
-      else notifyError(error);
+      notifyError(error);
     }
   };
   const act = async (fn: () => Promise<unknown>, message: string) => {
@@ -230,14 +266,7 @@ function ExperimentsTab({ current, onSelect, onProgress }: { current: string; on
             {tpl.question} Cases {tpl.cases.join(", ") || "–"}; {tpl.repetitions} repetitions; scorers {tpl.scorers.join(", ")}; judges {tpl.judges.join(", ") || "none"}.
           </p>
         )}
-        <Textarea
-          aria-label="Overrides (JSON)"
-          placeholder='Overrides as JSON, e.g. {"repetitions": 1, "factors": {"provider": ["fake"]}, "judges": ["fake-a", "fake-b", "fake-c"]}'
-          value={overrides}
-          onChange={(e) => setOverrides(e.target.value)}
-          rows={3}
-        />
-        <Button onClick={create}>Create</Button>
+        {tpl && <ExperimentForm key={tpl.id} tpl={tpl} providers={providers.data ?? {}} onCreate={create} />}
         <div className="pt-2 text-sm">
           <p className="font-medium">Providers available for generators and judges</p>
           <div className="mt-1 flex flex-wrap gap-2">
@@ -448,7 +477,10 @@ function ResultsTab({ id, all }: { id: string; all: EvalExperiment[] }) {
   const [table, setTable] = useState<"A" | "B" | "C">("A");
   const [rescored, setRescored] = useState("");
   const [column, setColumn] = useState(-1);
-  const result = useQuery({ queryKey: ["eval", "table", id, table, rescored], queryFn: () => evalApi.table(id, table, rescored || null) });
+  const lastPilot = !!all.find((x) => x.id === id)?.last_start_pilot;
+  const [pilotChoice, setPilotChoice] = useState<{ id: string; on: boolean } | null>(null);
+  const pilot = pilotChoice?.id === id ? pilotChoice.on : lastPilot;
+  const result = useQuery({ queryKey: ["eval", "table", id, table, rescored, pilot], queryFn: () => evalApi.table(id, table, rescored || null, pilot) });
   const t = result.data;
   const numeric = useMemo(() => (t ? t.columns.map((_, i) => i).filter((i) => i > 0 && t.rows.some((r) => leadingNumber(r[i]) !== null)) : []), [t]);
   const chartColumn = column >= 0 && numeric.includes(column) ? column : numeric[0] ?? -1;
@@ -464,8 +496,11 @@ function ResultsTab({ id, all }: { id: string; all: EvalExperiment[] }) {
           <option value="">no re-scored ER rows</option>
           {all.filter((x) => x.generation === "none").map((x) => <option key={x.id} value={x.id}>re-scored: {x.id}</option>)}
         </select>
+        <label className="flex items-center gap-2 text-sm" title="Pilot units: one case, one repetition per condition (a smoke test)">
+          <input type="checkbox" checked={pilot} onChange={(e) => setPilotChoice({ id, on: e.target.checked })} /> Pilot results
+        </label>
         {(["csv", "md", "tex"] as const).map((f) => (
-          <a key={f} className="text-sm text-primary underline" href={evalApi.tableUrl(id, table, f, rescored || null)} download={`table_${table}_${id}.${f}`}>{f.toUpperCase()}</a>
+          <a key={f} className="text-sm text-primary underline" href={evalApi.tableUrl(id, table, f, rescored || null, pilot)} download={`table_${table}_${id}.${f}`}>{f.toUpperCase()}</a>
         ))}
       </div>
       {result.error && <Banner tone="error" title="The table could not be built">{String((result.error as Error).message)}</Banner>}
@@ -561,7 +596,44 @@ function JudgesTab({ id }: { id: string }) {
           />
         </>
       )}
+      <JudgeCalls id={id} />
     </div>
+  );
+}
+
+/** Every judge call with its prompt and answer (D-050). */
+function JudgeCalls({ id }: { id: string }) {
+  const calls = useQuery({ queryKey: ["eval", "judge-calls", id], queryFn: () => evalApi.judgeCalls(id) });
+  const [filter, setFilter] = useState("");
+  const rows = (calls.data ?? []).filter((c) => !filter || `${c.unit_id} ${c.scorer} ${c.judge} ${c.call}`.toLowerCase().includes(filter.toLowerCase()));
+  if (!calls.data?.length) return null;
+  return (
+    <section className="space-y-2" aria-label="Judge calls">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="font-semibold">Judge calls ({calls.data.length})</h2>
+        <span className="text-xs text-muted-foreground">System prompt, prompt and raw answer of every judge call. Templates: <Link to="/prompts#eval.expert.system" className="underline">Prompts</Link>.</span>
+        <Input aria-label="Filter judge calls" placeholder="Filter (unit, scorer, judge)…" className="glass-input ml-auto h-8 w-64" value={filter} onChange={(e) => setFilter(e.target.value)} />
+      </div>
+      <div className="max-h-96 overflow-auto rounded-lg border border-border">
+        <table className="w-full text-sm">
+          <thead className="sticky top-0 bg-card"><tr className="border-b border-border text-left text-muted-foreground"><th className="p-2">Unit</th><th className="p-2">Scorer</th><th className="p-2">Judge</th><th className="p-2">Call</th><th className="p-2" /></tr></thead>
+          <tbody>
+            {rows.slice(0, 300).map((c) => (
+              <tr key={`${c.unit_id}-${c.judge}-${c.call}-${c.call_sha256}`} className="border-b border-border/50">
+                <td className="p-2 font-mono text-xs">{c.unit_id}</td>
+                <td className="p-2">{c.scorer}</td>
+                <td className="p-2">{c.judge}</td>
+                <td className="p-2 font-mono text-xs">{c.call}</td>
+                <td className="p-1 text-right">
+                  <PromptButton queryKey={["judge", id, c.call_sha256]} load={() => evalApi.judgeCall(id, c.call_sha256)} title={`${c.scorer} · ${c.judge} · ${c.call} · ${c.unit_id}`} label="View" />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {rows.length > 300 && <p className="text-xs text-muted-foreground">First 300 of {rows.length}; use the filter.</p>}
+    </section>
   );
 }
 

@@ -734,7 +734,9 @@ class ExperimentEngine:
         self, settings: Settings, observer: Callable[[str, str], None] | None = None
     ) -> tuple[Copilots, CapturingLLMClient]:
         capture = CapturingLLMClient(self.client_factory(settings))
-        client = EvalLedgerLLMClient(capture, self.repo, observer)
+        client = EvalLedgerLLMClient(
+            capture, self.repo, observer, self.blobs if settings.record_prompts else None
+        )
         args = (self.repo, self.blobs, client, settings)
         copilots = Copilots(
             settings,

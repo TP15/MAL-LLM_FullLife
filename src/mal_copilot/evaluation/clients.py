@@ -20,6 +20,7 @@ from typing import Any
 from mal_copilot.llm.base import CallContext, LLMClient, LLMUsage, StructuredResult, TextResult
 from mal_copilot.llm.fake import fixture_path
 from mal_copilot.llm.ledger import LedgerLLMClient
+from mal_copilot.storage.base import BlobRef, BlobStore
 from mal_copilot.storage.repository import LCORepository
 
 #: ``(level, message)`` - receives one line per model call (activity log of the progress view).
@@ -82,8 +83,14 @@ class EvalLedgerLLMClient(LedgerLLMClient):
     shows which call a unit is waiting for (D-048). Prompts and answers never go to the observer.
     """
 
-    def __init__(self, inner: LLMClient, repo: LCORepository, observer: CallObserver | None = None) -> None:
-        super().__init__(inner, repo)
+    def __init__(
+        self,
+        inner: LLMClient,
+        repo: LCORepository,
+        observer: CallObserver | None = None,
+        blobs: BlobStore | None = None,
+    ) -> None:
+        super().__init__(inner, repo, blobs)
         self.observer = observer
 
     def _notify(self, level: str, message: str) -> None:
@@ -96,10 +103,21 @@ class EvalLedgerLLMClient(LedgerLLMClient):
         stage = getattr(ctx.stage, "value", ctx.stage)
         return f"{stage}/{ctx.purpose}, attempt {ctx.attempt}"
 
-    def _record(self, ctx: CallContext, usage: LLMUsage | None, model: str | None, ok: bool) -> None:
+    def _record(
+        self,
+        ctx: CallContext,
+        usage: LLMUsage | None,
+        model: str | None,
+        ok: bool,
+        call: BlobRef | None = None,
+    ) -> None:
         purpose = ctx.purpose if ctx.purpose.startswith("eval_") else f"eval_generate:{ctx.purpose}"
         super()._record(
-            CallContext(ctx.run_id, ctx.stage, purpose, ctx.attempt, ctx.max_output_tokens), usage, model, ok
+            CallContext(ctx.run_id, ctx.stage, purpose, ctx.attempt, ctx.max_output_tokens),
+            usage,
+            model,
+            ok,
+            call,
         )
         if usage is not None:
             done = f"{usage.input_tokens + usage.output_tokens:,} tokens, {usage.latency_ms / 1000:.1f} s"

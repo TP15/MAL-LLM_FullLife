@@ -153,18 +153,34 @@ def install(app: FastAPI, copilots_dependency: Any) -> None:
         table: Literal["A", "B", "C"] | None = None,
         format: Literal["json", "csv", "md", "tex"] = "json",
         rescored: str | None = Query(None, description="experiment with the re-scored ER 2025 outputs (Q2b)"),
+        pilot: bool = Query(False, description="show the pilot units instead of the main units"),
         s: EvaluationService = S,
     ) -> Any:
         if table is None:
             return {"records": s.records(experiment_id)}
         if format == "json":
-            return s.table(experiment_id, table, None, rescored)
-        text = s.table(experiment_id, table, format, rescored)
+            return s.table(experiment_id, table, None, rescored, pilot)
+        text = s.table(experiment_id, table, format, rescored, pilot)
         return Response(text, media_type=f"{MEDIA[format]}; charset=utf-8")
 
     @app.get("/v1/eval/experiments/{experiment_id}/judges")
     def eval_judges(experiment_id: str, s: EvaluationService = S) -> dict[str, Any]:
         return s.judges(experiment_id)
+
+    @app.get("/v1/eval/experiments/{experiment_id}/judge-calls")
+    def eval_judge_calls(experiment_id: str, s: EvaluationService = S) -> list[dict[str, Any]]:
+        s.engine.get(experiment_id)
+        return s.judge_calls(experiment_id)
+
+    @app.get("/v1/eval/experiments/{experiment_id}/judge-calls/{sha256}")
+    def eval_judge_call(experiment_id: str, sha256: str, s: EvaluationService = S) -> dict[str, Any]:
+        s.engine.get(experiment_id)
+        try:
+            return s.judge_call(experiment_id, sha256)
+        except KeyError as exc:
+            raise ExperimentNotFound(
+                f"no judge call {sha256[:12]} in {experiment_id}", "UNKNOWN_CALL"
+            ) from exc
 
     @app.get("/v1/eval/experiments/{experiment_id}/export")
     def eval_export(experiment_id: str, s: EvaluationService = S) -> Response:

@@ -40,12 +40,7 @@ class Recorder:
         return json.loads(self.requests[-1].content)
 
 
-def test_anthropic_wire_format() -> None:
-    import anthropic
-    import httpx2  # anthropic >= 1.0 uses the httpx2 fork for its HTTP layer
-
-    from mal_copilot.llm.providers.anthropic import AnthropicClient
-
+def _anthropic_sse() -> str:
     text = json.dumps(ANSWER)
     events = [
         (
@@ -88,7 +83,16 @@ def test_anthropic_wire_format() -> None:
         ),
         ("message_stop", {"type": "message_stop"}),
     ]
-    sse = "".join(f"event: {name}\ndata: {json.dumps(data)}\n\n" for name, data in events)
+    return "".join(f"event: {name}\ndata: {json.dumps(data)}\n\n" for name, data in events)
+
+
+def test_anthropic_wire_format() -> None:
+    import anthropic
+    import httpx2  # anthropic >= 1.0 uses the httpx2 fork for its HTTP layer
+
+    from mal_copilot.llm.providers.anthropic import AnthropicClient
+
+    sse = _anthropic_sse()
     recorder = Recorder(
         lambda r: httpx2.Response(200, headers={"content-type": "text/event-stream"}, text=sse)
     )
@@ -110,6 +114,56 @@ def test_anthropic_wire_format() -> None:
     assert body["output_config"]["format"]["schema"]["additionalProperties"] is False
     assert body["fallbacks"] == "default" and "temperature" not in body
     assert "server-side-fallback-2026-07-01" in recorder.requests[-1].headers.get("anthropic-beta", "")
+
+
+def test_anthropic_schema_too_large_falls_back_to_schema_in_prompt() -> None:
+    """D-052: a 400 'compiled grammar is too large' repeats the call once with the schema in the prompt."""
+    import anthropic
+    import httpx2
+
+    from mal_copilot.llm.providers.anthropic import AnthropicClient
+
+    def respond(request: Any) -> Any:
+        if "format" in json.loads(request.content)["output_config"]:
+            error = {
+                "type": "error",
+                "error": {"type": "invalid_request_error", "message": "The compiled grammar is too large."},
+            }
+            return httpx2.Response(400, json=error)
+        return httpx2.Response(200, headers={"content-type": "text/event-stream"}, text=_anthropic_sse())
+
+    recorder = Recorder(respond)
+    client = AnthropicClient("claude-opus-5-5", api_key="test", refusal_fallback=False)
+    client._client = anthropic.Anthropic(
+        api_key="test", http_client=httpx2.Client(transport=httpx2.MockTransport(recorder)), max_retries=0
+    )
+    for _ in range(2):
+        result = client.generate_structured(
+            system="sys", prompt="Capital of Sweden?", schema=Capital, ctx=CTX
+        )
+        assert result.value == Capital(**ANSWER)
+    # first call: rejected + repeated; second call skips the rejected attempt
+    assert len(recorder.requests) == 3
+    body = recorder.body
+    assert "format" not in body["output_config"]
+    assert body["system"].startswith("sys") and '"capital"' in body["system"]
+
+
+def test_anthropic_other_bad_request_is_not_retried() -> None:
+    import anthropic
+    import httpx2
+
+    from mal_copilot.llm.providers.anthropic import AnthropicClient
+
+    error = {"type": "error", "error": {"type": "invalid_request_error", "message": "something else"}}
+    recorder = Recorder(lambda r: httpx2.Response(400, json=error))
+    client = AnthropicClient("claude-opus-5-5", api_key="test", refusal_fallback=False)
+    client._client = anthropic.Anthropic(
+        api_key="test", http_client=httpx2.Client(transport=httpx2.MockTransport(recorder)), max_retries=0
+    )
+    with pytest.raises(anthropic.BadRequestError):
+        client.generate_structured(system="sys", prompt="q", schema=Capital, ctx=CTX)
+    assert len(recorder.requests) == 1
 
 
 def test_openai_wire_format() -> None:

@@ -2,6 +2,9 @@
 // serves API and UI (D-030); in development Vite proxies /v1 to the API.
 
 import type {
+  CallRecord,
+  JudgeCallRef,
+  PromptCatalog,
   AssembledContext,
   EvalCase,
   EvalDryRun,
@@ -35,6 +38,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   PROVIDER_NOT_CONFIGURED: "A provider of this experiment has no key: enter one in the settings (gear icon).",
   EXPERIMENT_EXISTS: "An experiment with this ID exists already.",
   EXPERIMENT_RUNNING: "The experiment is already running.",
+  NO_CALL_RECORD: "This call was recorded before prompts were stored, or prompt recording is switched off.",
+  NO_REFERENCE_MODEL: "Only the lifecycle cases L1–L3 have a complete reference model.",
   PROJECT_NOT_EMPTY: "The project still contains runs. Move them to another project first.",
   UNKNOWN_PROJECT: "This project does not exist (any more).",
   PROJECT_NAME_REQUIRED: "A project needs a name.",
@@ -158,6 +163,13 @@ export function evalKeyHeaders(providers: Record<string, { apiKey: string }>): R
 export const evalApi = {
   cases: () => request<EvalCase[]>("/v1/eval/cases"),
   case: (id: string) => request<EvalCase>(`/v1/eval/cases/${encodeURIComponent(id)}`),
+  openCaseAsRun: (id: string, actor: string) =>
+    request<{ run_id: string; project_id: string | null }>(`/v1/eval/cases/${encodeURIComponent(id)}/open-as-run`, {
+      json: { actor },
+      llm: true,
+    }),
+  judgeCalls: (id: string) => request<JudgeCallRef[]>(`${exp(id)}/judge-calls`),
+  judgeCall: (id: string, sha: string) => request<CallRecord>(`${exp(id)}/judge-calls/${encodeURIComponent(sha)}`),
   caseDownloadUrl: (id: string, name?: string) =>
     `/v1/eval/cases/${encodeURIComponent(id)}/download${name ? `/${encodeURIComponent(name)}` : ""}`,
   caseFile: (id: string, name: string) => request<string>(`/v1/eval/cases/${encodeURIComponent(id)}/files/${encodeURIComponent(name)}`),
@@ -174,10 +186,10 @@ export const evalApi = {
   status: (id: string) => request<EvalExperiment>(`${exp(id)}/status`),
   score: (id: string, headers: Record<string, string>, offline = false) =>
     request<{ records: number; errors: number; first_errors: string[] }>(`${exp(id)}/score`, { json: { offline, force: offline }, headers }),
-  table: (id: string, table: "A" | "B" | "C", rescored: string | null) =>
-    request<EvalTable>(`${exp(id)}/results?table=${table}${rescored ? `&rescored=${encodeURIComponent(rescored)}` : ""}`),
-  tableUrl: (id: string, table: "A" | "B" | "C", format: "csv" | "md" | "tex", rescored: string | null) =>
-    `${exp(id)}/results?table=${table}&format=${format}${rescored ? `&rescored=${encodeURIComponent(rescored)}` : ""}`,
+  table: (id: string, table: "A" | "B" | "C", rescored: string | null, pilot = false) =>
+    request<EvalTable>(`${exp(id)}/results?table=${table}${rescored ? `&rescored=${encodeURIComponent(rescored)}` : ""}${pilot ? "&pilot=true" : ""}`),
+  tableUrl: (id: string, table: "A" | "B" | "C", format: "csv" | "md" | "tex", rescored: string | null, pilot = false) =>
+    `${exp(id)}/results?table=${table}&format=${format}${rescored ? `&rescored=${encodeURIComponent(rescored)}` : ""}${pilot ? "&pilot=true" : ""}`,
   judges: (id: string) => request<EvalJudges>(`${exp(id)}/judges`),
   exportUrl: (id: string) => `${exp(id)}/export`,
 };
@@ -222,6 +234,8 @@ export const api = {
     request<AssembledContext>(`${run(id)}/context?stage=${stage}&task=${encodeURIComponent(task)}`),
   ledger: (id: string) => request<TokenLedgerEntry[]>(`${run(id)}/ledger`),
   ledgerCsvUrl: (id: string) => `${run(id)}/ledger?format=csv`,
+  ledgerCall: (id: string, index: number) => request<CallRecord>(`${run(id)}/ledger/${index}/call`),
+  prompts: () => request<PromptCatalog>("/v1/prompts"),
   exportUrl: (id: string, withBlobs = true) => `${run(id)}/export?with_blobs=${withBlobs}`,
   handoffUrl: (id: string, stage: StageId) => `${run(id)}/handoff/${stage}`,
 

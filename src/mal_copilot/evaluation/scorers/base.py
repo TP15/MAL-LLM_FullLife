@@ -74,7 +74,10 @@ class JudgeSession:
 
     def ask(self, system: str, prompt: str, schema: type[T], label: str) -> T:
         answer = self.caller.ask(self.scorer, system, prompt, schema, call=len(self.out.raw_answers) + 1)
-        self.out.raw_answers.append({"call": label, "uri": answer.blob_uri, "sha256": answer.sha256})
+        entry = {"call": label, "uri": answer.blob_uri, "sha256": answer.sha256}
+        if answer.call_uri and answer.call_sha256:
+            entry |= {"call_uri": answer.call_uri, "call_sha256": answer.call_sha256}
+        self.out.raw_answers.append(entry)
         self.out.usage.append(answer.usage)
         value: T = answer.value
         return value

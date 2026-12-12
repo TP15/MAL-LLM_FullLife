@@ -12,6 +12,7 @@ from typing import Any, NoReturn
 from mal_copilot.config import Settings
 from mal_copilot.errors import MalCopilotError
 from mal_copilot.llm.base import LLMClient
+from mal_copilot.storage.base import BlobStore
 from mal_copilot.storage.repository import LCORepository
 
 
@@ -108,7 +109,9 @@ def build_provider(settings: Settings) -> LLMClient:
     raise ValueError(f"unknown LLM provider {name!r}")
 
 
-def build_llm(settings: Settings, repo: LCORepository | None = None) -> LLMClient:
+def build_llm(
+    settings: Settings, repo: LCORepository | None = None, blobs: BlobStore | None = None
+) -> LLMClient:
     client: LLMClient = build_provider(settings)
     if settings.record_fixtures_dir:
         from mal_copilot.llm.recording import RecordingLLMClient
@@ -117,5 +120,5 @@ def build_llm(settings: Settings, repo: LCORepository | None = None) -> LLMClien
     if repo is not None:
         from mal_copilot.llm.ledger import LedgerLLMClient
 
-        client = LedgerLLMClient(client, repo)
+        client = LedgerLLMClient(client, repo, blobs if settings.record_prompts else None)
     return client

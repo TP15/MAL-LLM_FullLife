@@ -161,7 +161,7 @@ def test_legacy_api_key_is_used_for_the_request(client: TestClient, monkeypatch)
     """The old frontend sends a Gemini key; it is used for that request only (WP3 M2)."""
     seen = {}
 
-    def fake_build_llm(settings, repo=None):  # type: ignore[no-untyped-def]
+    def fake_build_llm(settings, repo=None, blobs=None):  # type: ignore[no-untyped-def]
         seen["provider"] = settings.llm_provider
         seen["key"] = settings.gemini_api_key.get_secret_value()
         return FakeLLMClient(fixtures_dir=DEMO / "fixtures")

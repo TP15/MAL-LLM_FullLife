@@ -139,6 +139,56 @@ export interface TokenLedgerEntry {
   attempt: number;
   succeeded: boolean;
   timestamp: string;
+  /** the stored call: system prompt, prompt, schema, answer (D-050) */
+  call_blob_uri?: string | null;
+  call_sha256?: string | null;
+}
+
+/** One model call as sent and answered (D-050). */
+export interface CallRecord {
+  kind: string;
+  provider: string;
+  model: string | null;
+  purpose: string;
+  stage: string | null;
+  attempt: number;
+  temperature: number | null;
+  max_output_tokens: number | null;
+  system: string;
+  prompt: string;
+  schema_name: string | null;
+  response_schema: Record<string, unknown> | null;
+  images: { media_type: string; size_bytes: number }[];
+  response: string | null;
+  error: string | null;
+}
+
+export interface PromptEntry {
+  id: string;
+  title: string;
+  used_for: string;
+  kind: "system" | "template" | "instruction" | "judge";
+  purposes: string[];
+  stage: string | null;
+  text: string;
+  placeholders: string[];
+  source: string;
+  note: string;
+}
+
+export interface PromptCatalog {
+  note: string;
+  recording: boolean;
+  groups: { id: string; title: string; description: string; prompts: PromptEntry[] }[];
+}
+
+export interface JudgeCallRef {
+  unit_id: string;
+  artefact: string;
+  scorer: string;
+  judge: string | null;
+  call: string;
+  call_sha256: string;
 }
 
 /** Existing MAL language the stage-1 language extends (D-042). */

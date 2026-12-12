@@ -81,8 +81,11 @@ judges. The predefined set:
 
 ### Step 1: create the experiment
 
-In **Experiments**, pick a template, optionally an id and JSON overrides (for example fewer repetitions), and
-create. The tool
+In **Experiments**, pick a template and optionally an id. The form below is prefilled from the template:
+repetitions, cases, generator models, pipeline, repair loop, retrieval, context mode and judges (models without
+an API key are marked "no key"). "Offline test (no cost)" switches to the fake generator, the fake judges and one
+repetition; "As in the template" resets. The form shows the number of units and sends only what differs from the
+template (visible as JSON under "Changes to the template"). Then create. The tool
 
 1. writes a **manifest**: commit, model per role, temperatures, retrieval and repair settings, caps, prompt
    hashes. The manifest hash identifies "the same experiment"; a unit counts as done only for the manifest hash
@@ -104,7 +107,8 @@ default estimates; after a pilot it uses the real token ledger of the pilot. No 
 
 The pilot runs one case and one repetition of every condition, then scores them with all judges. It shows
 whether keys, models and prompts work, and gives real numbers for the dry run. After the pilot the status is
-`created` again, and the pilot units are kept apart from the full batch (they never enter the tables).
+`created` again, and the pilot units are kept apart from the full batch: the tables show them only with
+"Pilot results" ticked in the Results tab (on by default after a pilot), marked as a smoke test in the footer.
 
 ### Step 4: full batch (phase "generating")
 
@@ -237,7 +241,23 @@ While an experiment runs, the **Progress** tab shows
 The runs of a unit are ordinary runs: the link opens the workspace with the LCO, artefacts, decisions and
 gates, and the project `eval-<experiment id>` on the Runs page lists all of them with their branches.
 
-## 6. Running it
+## 6. Using the reference models
+
+The reference models are the gold standard: the scorers compare every generated artefact with them
+automatically (R: requirement catalogue; T1–T5: enterpriseLang via ExPerT; L1–L3: language, instance model and
+metrics). You do not select them. To look at them, open a case in the **Cases** tab (read, download single files
+or the case as a zip). For L1–L3, **Open as run** creates an ordinary run from the reference in the project
+"Reference models": language, instance model and simulation config, each checked by its gate validator and
+approved in your name, then simulated (D-051). Use it to explore the reference in the workspace (graph,
+simulation results, report) and to compare it with a copilot run or branch from it.
+
+## 7. Seeing the prompts
+
+Every model call of a unit is an ordinary run call: open the unit's run, then context panel → Tokens → View
+shows system prompt, prompt, schema and answer. Judge calls are listed at the bottom of the **Judges** tab. The
+**Prompts** page lists all templates (copilots, shared steps, MAL-LLM baseline, judges) (D-050).
+
+## 8. Running it
 
 UI: **Evaluation** in the header. CLI (same engine):
 

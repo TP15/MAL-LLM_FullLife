@@ -9,6 +9,10 @@ Request settings
 * Current Claude models think adaptively; reasoning depth is controlled with
   ``output_config.effort`` (``MALC_ANTHROPIC_EFFORT``). They do not accept sampling parameters, so a
   configured temperature is ignored for this provider (documented in ``docs/llm_providers.md``).
+* If the API rejects a response schema as too complex for constrained decoding ("compiled grammar is
+  too large", HTTP 400), the call is repeated once without ``output_config.format``; the schema is then
+  appended to the system prompt (``SCHEMA_IN_PROMPT_INSTRUCTION``). The answer is validated against the
+  schema by the caller in either case (D-052).
 * Responses are streamed (long structured outputs would otherwise risk HTTP timeouts).
 * With ``MALC_ANTHROPIC_REFUSAL_FALLBACK=true`` (default, first-party API only) the server-side
   refusal fallback is enabled: if a safety classifier declines a request - which can happen for
@@ -19,6 +23,7 @@ Request settings
 from __future__ import annotations
 
 import base64
+import json
 from collections.abc import Sequence
 from typing import Any
 
@@ -26,6 +31,19 @@ from mal_copilot.errors import LLMOutputError
 from mal_copilot.llm.base import ImageInput, ProviderClient, RawResponse
 
 _FALLBACK_BETA = "server-side-fallback-2026-07-01"
+
+#: Appended to the system prompt when a schema is too large for constrained decoding (D-052).
+SCHEMA_IN_PROMPT_INSTRUCTION = (
+    "\n\nAnswer with one JSON object only (no prose, no Markdown fence) that conforms to this JSON "
+    "schema:\n{schema}"
+)
+
+
+def _grammar_too_large(exc: BaseException) -> bool:
+    """True for the 400 the API returns when a response schema is too complex to compile."""
+    import anthropic
+
+    return isinstance(exc, anthropic.BadRequestError) and "grammar is too large" in str(exc)
 
 
 class AnthropicClient(ProviderClient):
@@ -55,6 +73,8 @@ class AnthropicClient(ProviderClient):
             self._client = anthropic.Anthropic(api_key=api_key, timeout=self.timeout_s, max_retries=0)
         self.effort = effort
         self.refusal_fallback = refusal_fallback and not use_vertex
+        #: Schemas the API rejected as too large; later calls skip the rejected first attempt.
+        self._unconstrained: set[str] = set()
 
     def _call(
         self,
@@ -68,9 +88,33 @@ class AnthropicClient(ProviderClient):
         max_output_tokens: int,
         images: Sequence[ImageInput] = (),
     ) -> RawResponse:
+        if schema_name not in self._unconstrained:
+            try:
+                return self._send(
+                    system, prompt, json_schema, model, max_output_tokens, images, constrained=True
+                )
+            except Exception as exc:
+                if json_schema is None or not _grammar_too_large(exc):
+                    raise
+                self._unconstrained.add(schema_name)
+        return self._send(system, prompt, json_schema, model, max_output_tokens, images, constrained=False)
+
+    def _send(
+        self,
+        system: str,
+        prompt: str,
+        json_schema: dict[str, Any] | None,
+        model: str,
+        max_output_tokens: int,
+        images: Sequence[ImageInput],
+        *,
+        constrained: bool,
+    ) -> RawResponse:
         output_config: dict[str, Any] = {"effort": self.effort}
-        if json_schema is not None:
+        if json_schema is not None and constrained:
             output_config["format"] = {"type": "json_schema", "schema": json_schema}
+        elif json_schema is not None:
+            system = system + SCHEMA_IN_PROMPT_INSTRUCTION.format(schema=json.dumps(json_schema))
         request: dict[str, Any] = {
             "model": model,
             "max_tokens": max_output_tokens,

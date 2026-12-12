@@ -29,7 +29,7 @@ Provider = Literal["gemini", "anthropic", "openai", "fake"]
 DEFAULT_MODELS: dict[str, tuple[str, str]] = {
     "gemini": ("gemini-3.1-pro-preview", "gemini-3.1-flash-lite"),
     "anthropic": ("claude-opus-5-5", "claude-sonnet-5-5"),
-    "openai": ("gpt-5.5", "gpt-5-mini"),
+    "openai": ("gpt-5.5", "gpt-6.1-terra"),
     "fake": ("fake-main", "fake-cheap"),
 }
 
@@ -77,6 +77,8 @@ class Settings(BaseSettings):
     llm_max_output_tokens_language: int = 65536
     fake_fixtures_dir: str | None = None
     record_fixtures_dir: str | None = None
+    #: store every model call (system prompt, prompt, schema, answer) as a blob linked from the ledger (D-050)
+    record_prompts: bool = True
 
     # Gemini: either Vertex AI (service account / ADC, recommended on GCP) or an API key.
     gemini_use_vertex: bool = True

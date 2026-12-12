@@ -19,6 +19,7 @@ from mal_copilot.evaluation.models import Budget, ExperimentDoc
 from mal_copilot.evaluation.scoring import current_records, score_experiment
 from mal_copilot.evaluation.store import EvalStore, build_kv
 from mal_copilot.evaluation.tables import Format, TableId, build_table
+from mal_copilot.llm.call_record import read_record
 from mal_copilot.llm.factory import has_credentials
 from mal_copilot.storage.base import BlobStore
 from mal_copilot.storage.repository import LCORepository
@@ -182,8 +183,15 @@ class EvaluationService:
 
     # ---- results --------------------------------------------------------------------------------
 
-    def table(self, experiment_id: str, table: TableId, fmt: Format | None, rescored: str | None) -> Any:
-        t = build_table(self.engine, table, experiment_id, rescored)
+    def table(
+        self,
+        experiment_id: str,
+        table: TableId,
+        fmt: Format | None,
+        rescored: str | None,
+        pilot: bool = False,
+    ) -> Any:
+        t = build_table(self.engine, table, experiment_id, rescored, pilot)
         if fmt is None:
             return {"id": t.id, "title": t.title, "columns": t.columns, "rows": t.rows, "footer": t.footer}
         return t.render(fmt)
@@ -193,6 +201,33 @@ class EvaluationService:
             r.model_dump(mode="json", exclude={"raw_answers", "usage"})
             for r in current_records(self.engine, experiment_id)
         ]
+
+    def judge_calls(self, experiment_id: str) -> list[dict[str, Any]]:
+        """Every judge call of the experiment with the reference of its call record (D-050)."""
+        out = []
+        for r in current_records(self.engine, experiment_id):
+            for a in r.raw_answers:
+                if a.get("call_sha256"):
+                    out.append(
+                        {
+                            "unit_id": r.unit_id,
+                            "artefact": r.artefact,
+                            "scorer": r.scorer,
+                            "judge": r.judge,
+                            "call": a.get("call", ""),
+                            "call_sha256": a["call_sha256"],
+                        }
+                    )
+        return out
+
+    def judge_call(self, experiment_id: str, sha256: str) -> dict[str, Any]:
+        """One judge call record; only references of this experiment's records can be read."""
+        for r in current_records(self.engine, experiment_id):
+            for a in r.raw_answers:
+                if a.get("call_sha256") == sha256 and a.get("call_uri"):
+                    record = read_record(self.engine.blobs, a["call_uri"], sha256)
+                    return record.model_dump(mode="json")
+        raise KeyError(sha256)
 
     def judges(self, experiment_id: str) -> dict[str, Any]:
         """Agreement per decision type, uncertain decisions with the answers side by side, self vs. other."""
