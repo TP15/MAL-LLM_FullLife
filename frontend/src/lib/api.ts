@@ -236,6 +236,8 @@ export const api = {
     request<AssembledContext>(`${run(id)}/context?stage=${stage}&task=${encodeURIComponent(task)}`),
   ledger: (id: string) => request<TokenLedgerEntry[]>(`${run(id)}/ledger`),
   ledgerCsvUrl: (id: string) => `${run(id)}/ledger?format=csv`,
+  gateTimes: (id: string) => request<import("./types").GateTiming[]>(`${run(id)}/gate-times`),
+  gateTimesCsvUrl: (id: string) => `${run(id)}/gate-times?format=csv`,
   ledgerCall: (id: string, index: number) => request<CallRecord>(`${run(id)}/ledger/${index}/call`),
   prompts: () => request<PromptCatalog>("/v1/prompts"),
   exportUrl: (id: string, withBlobs = true) => `${run(id)}/export?with_blobs=${withBlobs}`,
@@ -297,5 +299,5 @@ export const api = {
   metrics: (id: string) => request<{ metrics: Metrics; findings: Findings }>(`${run(id)}/simulation/metrics`),
   writeReport: (id: string, signal?: AbortSignal) =>
     request<StageRunResult>(`${run(id)}/simulation/report`, { method: "POST", llm: true, signal }),
-  report: (id: string) => request<string>(`${run(id)}/simulation/report`),
+  report: (id: string, links = true) => request<string>(`${run(id)}/simulation/report${links ? "" : "?links=false"}`),
 };

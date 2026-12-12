@@ -16,6 +16,7 @@ Endpoints (synchronous, D-012; handlers stay thin so they can move behind a queu
     GET  /v1/runs/{run_id}/context?stage=&task=    assembled context as sections (tier, tokens)
     GET  /v1/runs/{run_id}/context/{stage}         assembled context as text (debugging, evaluation)
     GET  /v1/runs/{run_id}/ledger[?format=csv]     token ledger
+    GET  /v1/runs/{run_id}/gate-times[?format=csv] time from "ready for gate" to each gate decision
     GET  /v1/runs/{run_id}/ledger/{index}/call     one model call as sent and answered (D-050)
     GET  /v1/prompts                               catalogue of all system prompts and templates
     GET  /v1/runs/{run_id}/export                  complete run export (LCO + blobs)
@@ -89,6 +90,7 @@ from mal_copilot.lco import protocol
 from mal_copilot.lco.assembler import assemble
 from mal_copilot.lco.export import export_run, import_run
 from mal_copilot.lco.models import ArtifactKind, StageId
+from mal_copilot.lco.timing import gate_timings, gate_timings_csv
 from mal_copilot.llm.base import CallContext
 from mal_copilot.llm.call_record import read_record
 from mal_copilot.llm.factory import LLMNotConfigured
@@ -483,6 +485,17 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
             )
         return [e.model_dump(mode="json") for e in c.repo.get_run(run_id).token_ledger]
 
+    @app.get("/v1/runs/{run_id}/gate-times", response_model=None)
+    def get_gate_times(run_id: str, format: str = "json", c: Copilots = C) -> Any:
+        lco = c.repo.get_run(run_id)
+        if format == "csv":
+            return PlainTextResponse(
+                gate_timings_csv(lco),
+                media_type="text/csv",
+                headers={"Content-Disposition": f'attachment; filename="gate-times-{run_id}.csv"'},
+            )
+        return [t.model_dump(mode="json") for t in gate_timings(lco)]
+
     @app.get("/v1/runs/{run_id}/export")
     def get_export(run_id: str, with_blobs: bool = True, c: Copilots = C) -> dict[str, Any]:
         return export_run(c.repo, c.blobs, run_id, with_blobs)
@@ -684,8 +697,8 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
         return c.simulation.write_report(run_id).model_dump(mode="json")
 
     @app.get("/v1/runs/{run_id}/simulation/report", response_class=PlainTextResponse)
-    def sim_report_text(run_id: str, c: Copilots = C) -> str:
-        return c.simulation.render_report(run_id)
+    def sim_report_text(run_id: str, links: bool = True, c: Copilots = C) -> str:
+        return c.simulation.render_report(run_id, links=links)
 
     # ---- gates -------------------------------------------------------------------------------
 

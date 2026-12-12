@@ -356,8 +356,8 @@ class Stage3Service(StageService):
             diagnostics=outcome.diagnostics,
         )
 
-    def render_report(self, run_id: str) -> str:
-        """Markdown of the latest *validated* report."""
+    def render_report(self, run_id: str, links: bool = True) -> str:
+        """Markdown of the latest *validated* report (``links=False``: without linked decisions, D-054)."""
         lco = self.lco(run_id)
         reports = [
             a
@@ -367,4 +367,4 @@ class Stage3Service(StageService):
         if not reports:
             raise StageFailed("no validated report yet")
         report = AnalystReport.model_validate_json(self.read(max(reports, key=lambda a: a.version)))
-        return render_markdown(report, self.metrics(run_id), self.findings(run_id), lco)
+        return render_markdown(report, self.metrics(run_id), self.findings(run_id), lco, links=links)

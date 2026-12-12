@@ -386,4 +386,4 @@ on the current WP5 metrics; it will follow if D-010 changes.
 Acceptance (§13) is automated in `frontend/e2e/demo.spec.ts`: the demo case is completed from intent to report in
 the UI, one decision is overridden at gate 2 and is shown to be absent from "Next context", and the LCO export and
 token ledger CSV are downloaded. Not implemented (not in the milestones): research instrumentation of §12
-(gate-decision timing, `no_lco` condition) and server-reported progress steps (WP6).
+(`no_lco` condition). Gate-decision timing was added for study E5 from LCO timestamps (D-054, WP7 M22) and server-reported progress steps (WP6).

@@ -484,3 +484,16 @@ project is organisational metadata as before: it never enters assembled context 
 (3) The stored activity log keeps 5000 lines (`MALC_EVAL_LOG_MAX`, was 1000), the Progress tab shows the newest
 1000 below the unit table at full width, and `GET /v1/eval/experiments/{id}/log` downloads it.
 
+### D-054 Tool support for user study E5: report without linked decisions, gate times — ACCEPTED (owner, December 2026)
+The owner's study plan E5 (replay of case L3 with injected faults) needs (a) the analyst report without the
+links to design decisions (task 4a) and (b) the time from "ready for gate" to the gate decision (UI spec §12).
+Decision: (a) the report can be rendered with `links=false`: no citations in the text, attack paths without
+decisions, no appendix C. It is a view only: the stored report, its validation (numbers from metrics, cited
+decisions active and linked) and the LCO are unchanged; the UI keeps the choice in the URL (`?links=off`) so
+the study leader can open a run in that condition. (b) Gate times are computed by deterministic code from
+timestamps the LCO records anyway: ready = `checked_at` of the last passing validation of the stage before the
+event (for a send-back, of the stage it came from); duration = gate event timestamp minus ready. A new
+validated version (edit, regeneration) restarts the clock. No client instrumentation and no extra stored data,
+so any exported run can be measured afterwards. Neither change touches assembled context, a gate condition or
+a validator.
+
