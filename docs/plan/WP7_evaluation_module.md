@@ -309,15 +309,17 @@ frontend/src/routes/eval/…
   threshold, lenient/strict, uncertain, self vs. other family), Progress (unit states).
   *Check:* click-through of the three tabs.
 
-- [x] **M22 Study E5 support in the tool (D-054).** Analyst report and attack paths without linked decisions
-  (checkbox "Hide linked decisions", URL `?links=off`, `GET …/simulation/report?links=false`); time from
+- [x] **M22 Study E5 support in the tool (D-054).** Analyst report as numbers only: metrics and attack paths
+  without explanations and linked decisions (checkbox "Numbers only", URL `?links=off`, `GET …/simulation/report?links=false`); time from
   "ready for gate" to each gate decision, computed from LCO timestamps (gate log in the LCO panel,
   `GET /v1/runs/{id}/gate-times[?format=csv]`).
   *Check:* `tests/unit/test_gate_timing.py`; `test_api_full_flow` (report without links, gate times).
-- [ ] **M23 Study E5 replay case (D-054).** `eval/study/E5/fixtures`: copy of L3 with the injected faults F1
-  (instance) and F2 (simulation), neutral accompanying texts, an open question and a contested decision in
-  stage 1, answers for the participants' interventions; a check script that replays every intervention path.
-  L3 itself stays unchanged.
+- [x] **M23 Study E5 replay case (D-055).** `eval/study/E5/fixtures`, built from L3 by
+  `eval/study/E5/build_fixtures.py`: injected faults F1 (instance) and F2 (simulation) that pass every
+  validator, neutral copilot texts, a contested decision and an open question in stage 1, answers for the
+  covered interventions; fixture rounds in the fake provider serve the corrected artifact on a second call;
+  `check_replay.py` replays every covered path. L3 itself stays unchanged.
+  *Check:* `tests/unit/test_study_e5.py`; `uv run python eval/study/E5/check_replay.py`.
 
 ## 8. Definition of done
 M1–M9 ticked; Q1–Q10 runnable from UI and CLI with the fake provider; tables A–C reproduce the ER 2025

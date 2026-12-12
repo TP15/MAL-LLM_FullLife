@@ -487,8 +487,9 @@ project is organisational metadata as before: it never enters assembled context 
 ### D-054 Tool support for user study E5: report without linked decisions, gate times — ACCEPTED (owner, December 2026)
 The owner's study plan E5 (replay of case L3 with injected faults) needs (a) the analyst report without the
 links to design decisions (task 4a) and (b) the time from "ready for gate" to the gate decision (UI spec §12).
-Decision: (a) the report can be rendered with `links=false`: no citations in the text, attack paths without
-decisions, no appendix C. It is a view only: the stored report, its validation (numbers from metrics, cited
+Decision: (a) the report can be rendered with `links=false`: only the metrics table and the frequent attack paths,
+without the copilot's explanations and without any decision (step a of task 4 asks for an explanation from the
+numbers alone). It is a view only: the stored report, its validation (numbers from metrics, cited
 decisions active and linked) and the LCO are unchanged; the UI keeps the choice in the URL (`?links=off`) so
 the study leader can open a run in that condition. (b) Gate times are computed by deterministic code from
 timestamps the LCO records anyway: ready = `checked_at` of the last passing validation of the stage before the
@@ -496,4 +497,17 @@ event (for a send-back, of the stage it came from); duration = gate event timest
 validated version (edit, regeneration) restarts the clock. No client instrumentation and no extra stored data,
 so any exported run can be measured afterwards. Neither change touches assembled context, a gate condition or
 a validator.
+
+### D-055 Replay rounds in the fake provider; study case E5 as a copy of L3 — ACCEPTED (owner, December 2026)
+Study E5 replays case L3 with two injected faults, and participants intervene (refine, override, reopen). With
+fixtures addressed by stage, purpose and attempt, every repetition of a call replays the same answer, so a
+corrected artifact could never appear. Decision: (1) `FakeLLMClient` looks for `<attempt>.r<n>.json` for the
+n-th invocation of the same stage, purpose and attempt in a run and uses the highest existing round <= n,
+falling back to `<attempt>.json`. The round is counted from the run's token ledger (successful entries), so it
+survives a server restart and replays from an export. Fixture directories without round files behave exactly as
+before (demo and L1–L3 unchanged). (2) The study fixtures are a copy of L3 in `eval/study/E5/fixtures`, built
+by a script that documents every change; L3 and its probes stay as the evaluation uses them. (3) Recorded
+copilot answers cannot follow a participant's free request: the second answer of stage 2 or 3 is the corrected
+artifact whatever was asked, a stage-1 refinement keeps the language. This is disclosed to participants
+(replay mode) and handled by the moderation script; it affects only E5, never the experiments Q1–Q10.
 

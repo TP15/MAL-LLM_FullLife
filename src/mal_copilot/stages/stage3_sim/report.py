@@ -129,19 +129,19 @@ def render_markdown(
 ) -> str:
     """Substitute placeholders and append deterministic tables (metrics, linked decisions).
 
-    ``links=False`` renders the same report without any reference to design decisions: no citations in the
-    text, no decisions in the path appendix, no appendix C (user study E5, D-054). The stored report and its
-    validation are unchanged.
+    ``links=False`` renders only the numbers (user study E5, task 4a, D-054): the metrics table and the
+    frequent attack paths, without the copilot's explanations and without any design decision. The stored
+    report and its validation are unchanged.
     """
 
     def fill(text: str) -> str:
         return PLACEHOLDER.sub(lambda m: format_metric(m.group(1), metrics["flat"].get(m.group(1))), text)
 
     lines = [f"# {report.title}", ""]
-    for section in report.sections:
+    for section in report.sections if links else []:
         lines += [f"## {section.title}", ""]
         for p in section.paragraphs:
-            cite = f" [{', '.join(p.cited_decisions)}]" if links and p.cited_decisions else ""
+            cite = f" [{', '.join(p.cited_decisions)}]" if p.cited_decisions else ""
             lines += [fill(p.text) + cite, ""]
 
     lines += [

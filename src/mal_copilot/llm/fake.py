@@ -9,12 +9,19 @@
   call order.
 
 Every call is recorded in :attr:`FakeLLMClient.calls` so tests can assert on prompts.
+
+**Rounds (D-055).** A fixture directory answers every repetition of a call with the same file, because
+the attempt counter starts at 1 in each repair loop. A replay case can give a *later* invocation of the
+same stage, purpose and attempt another answer: ``<attempt>.r<n>.json`` answers the n-th invocation
+(n >= 2) in a run, and the highest round <= n that exists is used, falling back to ``<attempt>.json``.
+The round comes from :attr:`FakeLLMClient.earlier_calls` (set by the factory from the run's token
+ledger), so it survives a server restart and a run replays the same way from its export.
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, TypeVar
@@ -44,9 +51,14 @@ class RecordedCall:
     images: int = 0  # number of images sent with the call
 
 
-def fixture_path(root: Path, ctx: CallContext, structured: bool) -> Path:
+def fixture_path(root: Path, ctx: CallContext, structured: bool, round_: int = 1) -> Path:
     stage = ctx.stage.value if ctx.stage else "_run"
-    return root / stage / ctx.purpose / f"{ctx.attempt}.{'json' if structured else 'txt'}"
+    ext = "json" if structured else "txt"
+    for n in range(round_, 1, -1):
+        later = root / stage / ctx.purpose / f"{ctx.attempt}.r{n}.{ext}"
+        if later.exists():
+            return later
+    return root / stage / ctx.purpose / f"{ctx.attempt}.{ext}"
 
 
 @dataclass
@@ -56,6 +68,8 @@ class FakeLLMClient:
     model_name: str = "fake-model"
     provider: str = "fake"
     calls: list[RecordedCall] = field(default_factory=list)
+    #: Number of earlier successful calls with the same run, stage, purpose and attempt (rounds, D-055).
+    earlier_calls: Callable[[CallContext], int] | None = None
 
     def _next(self, ctx: CallContext, structured: bool) -> str:
         if self.script:
@@ -66,7 +80,8 @@ class FakeLLMClient:
                 return item.model_dump_json()
             return item if isinstance(item, str) else json.dumps(item)
         if self.fixtures_dir is not None:
-            path = fixture_path(Path(self.fixtures_dir), ctx, structured)
+            round_ = self.earlier_calls(ctx) + 1 if self.earlier_calls and ctx.run_id else 1
+            path = fixture_path(Path(self.fixtures_dir), ctx, structured, round_)
             if path.exists():
                 return path.read_text(encoding="utf-8")
             raise FixtureMissing(f"no fixture at {path}")

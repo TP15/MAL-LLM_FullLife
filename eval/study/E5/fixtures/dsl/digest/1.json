@@ -1,0 +1,9 @@
+{
+ "intent_summary": "The language models a software supply chain: a malicious IDE extension on a developer laptop, stolen access tokens, pushes of build scripts to branches, a shared CI runner with secrets in its environment, and the publication of signed updates to customer agents, with branch protection and an HSM as defenses.",
+ "key_decision_ids": [
+  "D-001",
+  "D-003"
+ ],
+ "open_question_ids": [],
+ "glossary_elements": []
+}

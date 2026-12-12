@@ -1,0 +1,64 @@
+{
+ "decisions": [
+  {
+   "summary": "The malicious IDE extension is an installExtension step on the developer laptop.",
+   "rationale": "The incident starts with a malicious extension that ran with the developer's rights and stole the stored access token.",
+   "assumptions": [
+    "The extension runs as soon as it is installed."
+   ],
+   "elements": [
+    "Workstation",
+    "Workstation.installExtension",
+    "Workstation.compromise"
+   ]
+  },
+  {
+   "summary": "Branch protection guards pushes of build scripts (AND step pushBuildScript).",
+   "rationale": "Feature branches were unprotected, so a stolen token could change the build script; branchProtection blocks the AND step.",
+   "assumptions": [
+    "A review by two developers before a change reaches a branch is modelled as the same defense as technical branch protection."
+   ],
+   "elements": [
+    "Branch",
+    "Branch.pushBuildScript",
+    "Branch.#branchProtection"
+   ]
+  },
+  {
+   "summary": "The CI runner executes build scripts of all branches with one service account.",
+   "rationale": "The runner is shared between branches; a modified script executes with the service account and sees the runner's environment variables.",
+   "assumptions": [],
+   "elements": [
+    "CiRunner",
+    "CiRunner.executeCode",
+    "assoc:RunsAs",
+    "assoc:EnvironmentSecret"
+   ]
+  },
+  {
+   "summary": "The signing key in environment variables can be read unless it is held in an HSM.",
+   "rationale": "The modified build script read the package-signing key from the environment; the hsm defense blocks the AND step read.",
+   "assumptions": [],
+   "elements": [
+    "SigningKey",
+    "SigningKey.read",
+    "SigningKey.#hsm"
+   ]
+  },
+  {
+   "summary": "A backdoored update needs an upload and a valid signature before agents install it.",
+   "rationale": "Customer agents check the signature, so publishing is an AND step over the upload (service account) and the signature (stolen key).",
+   "assumptions": [],
+   "elements": [
+    "UpdateServer.publishMaliciousUpdate",
+    "CustomerAgent.installUpdate"
+   ]
+  }
+ ],
+ "open_questions": [
+  {
+   "text": "Does every developer laptop store a personal access token, or only the laptop of the developer who installed the extension?",
+   "target_stage": "instance"
+  }
+ ]
+}

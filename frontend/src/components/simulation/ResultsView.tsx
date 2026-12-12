@@ -28,7 +28,7 @@ export function ResultsView({ lco }: { lco: LCO }) {
   const refresh = useRefreshRun(lco.run_id);
   const { ready, setOpen } = useSettings();
   const { run, running, elapsed, cancel } = useAction();
-  // Study E5 (D-054): `?links=off` shows the report and the attack paths without linked decisions.
+  // Study E5 (D-054): `?links=off` shows only the numbers: no explanations, no linked decisions.
   const [params, setParams] = useSearchParams();
   const links = params.get("links") !== "off";
   const setLinks = (on: boolean) =>
@@ -220,9 +220,9 @@ export function ResultsView({ lco }: { lco: LCO }) {
         <SectionTitle
           actions={
             <div className="flex items-center gap-3">
-              <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground" title="Shows the report and the attack paths without any reference to design decisions (user study E5).">
+              <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground" title="Shows only the metrics table and the attack paths, without the copilot's explanations and without linked decisions (user study E5).">
                 <input type="checkbox" checked={!links} onChange={(e) => setLinks(!e.target.checked)} />
-                Hide linked decisions
+                Numbers only
               </label>
               {report.data && (
                 <Button variant="outline" size="sm" onClick={() => downloadText(`report-${lco.run_id.slice(0, 8)}.md`, report.data!, "text/markdown")}>
@@ -240,7 +240,7 @@ export function ResultsView({ lco }: { lco: LCO }) {
             {reportArtifact.validation.passed
               ? links
                 ? "Report validation passed: every number comes from the metrics and every cited decision is active."
-                : "Report validation passed: every number comes from the metrics. Linked decisions are hidden."
+                : "Report validation passed. Numbers only: explanations and linked decisions are hidden."
               : `Report validation failed (${reportArtifact.validation.diagnostics.length} diagnostics).`}
           </p>
         )}

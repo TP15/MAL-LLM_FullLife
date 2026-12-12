@@ -192,9 +192,10 @@ def test_api_full_flow(client: TestClient) -> None:
     assert client.post(f"/v1/runs/{run_id}/simulation/report").json()["passed"]
     report = client.get(f"/v1/runs/{run_id}/simulation/report").text
     assert report == (DEMO / "expected/report.md").read_text()
-    # Study E5 (D-054): the same report without linked decisions.
+    # Study E5 (D-054): only the numbers, without explanations and linked decisions.
     plain = client.get(f"/v1/runs/{run_id}/simulation/report?links=false").text
-    assert "decisions" not in plain.lower() and "D-0" not in plain
+    assert "decisions" not in plain.lower() and "D-0" not in plain and "## Summary" not in plain
+    assert len(plain) < len(report) and "## Appendix A" in plain
     assert plain.split("## Appendix A")[1].split("## Appendix B")[0] in report  # same numbers
     # Gate times (UI spec §12): one row per gate event, measured from the last passing validation.
     times = client.get(f"/v1/runs/{run_id}/gate-times").json()
