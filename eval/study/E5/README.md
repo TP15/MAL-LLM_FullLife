@@ -12,8 +12,9 @@ MALC_LLM_PROVIDER=fake MALC_FAKE_FIXTURES_DIR=eval/study/E5/fixtures \
   uv run uvicorn mal_copilot.api.app:app
 ```
 
-Open the UI, create a new run per participant (one project per session keeps the runs apart) and paste the
-inputs from `cti.md`, `system.md` and `analysis.md` (the case sheet). Each run is independent: the replay counts
+Open the UI, create a new run per participant (one project per session keeps the runs apart): New run →
+Use case "L3" → Load use case fills name and intent; stages 2 and 3 then offer "Insert … from L3". Participants
+can also paste the inputs from the case sheet (`cti.md`, `system.md`, `analysis.md`; identical to L3). Each run is independent: the replay counts
 the copilot calls per run in its token ledger.
 
 ## What the run contains

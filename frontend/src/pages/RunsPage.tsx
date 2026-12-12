@@ -23,10 +23,11 @@ import { StageStatusChip } from "@/components/common/StatusChip";
 import { Banner, EmptyState } from "@/components/common/Feedback";
 import { FileDropzone } from "@/components/common/FileDropzone";
 import { notifyError } from "@/hooks/useAction";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, evalApi } from "@/lib/api";
 import { formatNumber, formatTime } from "@/lib/format";
+import { rememberUseCase, useCaseRunName, USE_CASE_INPUT } from "@/lib/useCase";
 import { STAGE_LABEL, STAGE_NUMBER, STAGES } from "@/lib/types";
-import type { BaseLanguagePreview, Project, RunSummary } from "@/lib/types";
+import type { BaseLanguagePreview, EvalCase, Project, RunSummary } from "@/lib/types";
 
 const SELECT = "h-9 rounded-md border border-input bg-background px-2 text-sm";
 const NEW_PROJECT = "__new__";
@@ -459,12 +460,26 @@ function NewRunDialog({
   const [basePreview, setBasePreview] = useState<BaseLanguagePreview | null>(null);
   const [checking, setChecking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [useCase, setUseCase] = useState("");
+  const [loadedCase, setLoadedCase] = useState<string | null>(null);
   const navigate = useNavigate();
   const client = useQueryClient();
+  const cases = useQuery({ queryKey: ["eval-cases"], queryFn: () => evalApi.cases(), enabled: open });
+  const lifecycle: EvalCase[] = (cases.data ?? []).filter((c: EvalCase) => c.kind === "lifecycle");
 
   useEffect(() => {
     if (open) setProjectId(defaultProject);
   }, [open, defaultProject]);
+
+  const loadUseCase = async () => {
+    try {
+      setIntent(await evalApi.caseFile(useCase, USE_CASE_INPUT.dsl!.file));
+      setName(useCaseRunName(useCase));
+      setLoadedCase(useCase);
+    } catch (error) {
+      notifyError(error);
+    }
+  };
 
   const create = async () => {
     setBusy(true);
@@ -472,6 +487,7 @@ function NewRunDialog({
       let target = projectId === NEW_PROJECT ? "" : projectId;
       if (projectId === NEW_PROJECT) target = (await api.createProject(newProject.trim(), "")).project_id;
       const { run_id } = await api.createRun(name.trim(), intent, files, baseUrl, target);
+      if (loadedCase) rememberUseCase(run_id, loadedCase);
       await client.invalidateQueries({ queryKey: ["runs"] });
       await client.invalidateQueries({ queryKey: ["projects"] });
       onOpenChange(false);
@@ -519,6 +535,29 @@ function NewRunDialog({
             </div>
             <p className="text-xs text-muted-foreground">Branches of this run stay in the same project.</p>
           </div>
+          {lifecycle.length > 0 && (
+            <div className="space-y-1">
+              <Label htmlFor="run-usecase">Use case (optional)</Label>
+              <div className="flex gap-2">
+                <select id="run-usecase" className={SELECT} value={useCase} onChange={(e) => setUseCase(e.target.value)}>
+                  <option value="">Choose a use case…</option>
+                  {lifecycle.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.id} – {c.title}
+                    </option>
+                  ))}
+                </select>
+                <Button variant="outline" onClick={loadUseCase} disabled={!useCase}>
+                  Load use case
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {loadedCase
+                  ? `Intent and name filled from ${loadedCase}. Stages 2 and 3 offer its system description and analysis question with one click.`
+                  : "Fills the intent with the case's threat report; stages 2 and 3 then offer the case's other inputs."}
+              </p>
+            </div>
+          )}
           <div className="space-y-1">
             <Label htmlFor="run-name">Name</Label>
             <Input id="run-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. demo-webshop" className="glass-input" />

@@ -320,6 +320,11 @@ frontend/src/routes/eval/…
   covered interventions; fixture rounds in the fake provider serve the corrected artifact on a second call;
   `check_replay.py` replays every covered path. L3 itself stays unchanged.
   *Check:* `tests/unit/test_study_e5.py`; `uv run python eval/study/E5/check_replay.py`.
+- [x] **M24 Runs from a use case.** The New run dialog loads a lifecycle case (L1–L3): name and intent from
+  its threat report; the run remembers the case in the browser, and stages 2 and 3 offer "Insert … from
+  <case>" for its system description and analysis question. Inputs are pasted text as before (nothing new in the
+  LCO); with the study fixtures this starts the E5 run in two clicks.
+  *Check:* use-case tests in `frontend/src/lib/lib.test.ts`; click-through New run → L3 → stage 2 insert.
 
 ## 8. Definition of done
 M1–M9 ticked; Q1–Q10 runnable from UI and CLI with the fake provider; tables A–C reproduce the ER 2025
