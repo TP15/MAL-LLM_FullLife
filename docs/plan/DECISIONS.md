@@ -511,3 +511,13 @@ copilot answers cannot follow a participant's free request: the second answer of
 artifact whatever was asked, a stage-1 refinement keeps the language. This is disclosed to participants
 (replay mode) and handled by the moderation script; it affects only E5, never the experiments Q1–Q10.
 
+### D-056 Newest models selectable, defaults unchanged — ACCEPTED (owner, December 2026)
+On 12 December 2026 OpenAI (`gpt-6.3-astra`, `gpt-6.2-sol`) and Google (`gemini-4-carbon`, `-neon`, `-hydrogen`,
+`gemini-3.8-flash`, `gemini-3.5-flash-lite`) had newer models than the defaults; Claude's defaults were current
+(`claude-fable-5-2` and `claude-haiku-5-5` exist besides them). The owner chose to offer them without changing the
+defaults. Decision: `config.EXTRA_MODELS` lists them; `allowed_models()` returns the defaults first, then the
+extras (a configured `MALC_LLM_ALLOWED_MODELS` still replaces the list). Defaults stay as in D-052, so runs and
+experiments keep their models unless a model is chosen deliberately; the manifest and the ledger record the model
+of every call. The new models use the existing provider code (no model-specific parameters); a model the API
+rejects shows up in the key check ("Test key") and the experiment dry run before any paid run.
+

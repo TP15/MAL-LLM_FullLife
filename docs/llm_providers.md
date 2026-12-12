@@ -63,6 +63,17 @@ Pydantic schema as for every provider; an invalid answer goes through the repair
 
 **Model IDs.** Defaults are in `config.DEFAULT_MODELS` (main, light). OpenAI shut down `gpt-5-mini` on
 11 December 2026; the light model is now `gpt-6.1-terra`, the replacement OpenAI names.
+The settings dialog also offers the newest models of each provider (`config.EXTRA_MODELS`, checked on
+12 December 2026, D-056) without changing the defaults:
+
+| Provider | Defaults (main / light) | Also selectable |
+|---|---|---|
+| Gemini | `gemini-3.1-pro-preview` / `gemini-3.1-flash-lite` (shutdown 7 May 2027) | `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-3.8-flash`, `gemini-3.5-flash-lite` |
+| Claude | `claude-opus-5-5` / `claude-sonnet-5-5` | `claude-fable-5-2`, `claude-haiku-5-5` |
+| OpenAI | `gpt-5.5` / `gpt-6.1-terra` | `gpt-6.3-astra`, `gpt-6.2-sol` |
+
+`gemini-4-argon` is not offered: Google routes it to `gemini-4-carbon` from 15 December 2026.
+`MALC_LLM_ALLOWED_MODELS` replaces the whole list for a provider.
 
 **Refusals (Claude).** Security content can occasionally trigger a safety classifier. With
 `MALC_ANTHROPIC_REFUSAL_FALLBACK=true` (default, first-party API) the server-side fallback re-runs
