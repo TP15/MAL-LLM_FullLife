@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { attributeArtifact } from "./attribution";
 import { cdf } from "./cdf";
 import { decisionsFor, matches, splitInstanceStep } from "./elements";
+import { buildOverrides, factorApplies, fromTemplate, offline, plan, problems } from "./experimentForm";
 import { clearKeys, llmHeaders, llmReady, loadSettings, saveSettings } from "./settings";
-import type { DesignDecision, StageArtifact, TokenLedgerEntry } from "./types";
+import type { DesignDecision, EvalTemplate, StageArtifact, TokenLedgerEntry } from "./types";
 
 const entry = (purpose: string, time: string, model = "m"): TokenLedgerEntry => ({
   stage: "dsl", purpose, provider: "p", model, input_tokens: 1, output_tokens: 1, cached_tokens: 0,
@@ -78,5 +79,52 @@ describe("settings and keys", () => {
     const s = { activeProvider: "gemini", rememberKeys: true, supervisor: "", providers: {} };
     expect(llmReady(s, () => false)).toBe(false);
     expect(llmReady(s, () => true)).toBe(true);
+  });
+});
+
+describe("experiment form", () => {
+  const tpl: EvalTemplate = {
+    id: "Q1", title: "t", question: "q", generation: "stage1", cases: ["L1", "L2"], repetitions: 5,
+    scorers: ["s"], judges: ["gemini", "anthropic", "openai"],
+    factors: { provider: ["gemini", "anthropic", "openai"], pipeline: ["copilot", "baseline"] },
+  };
+
+  it("sends nothing when the form equals the template", () => {
+    expect(buildOverrides(tpl, fromTemplate(tpl))).toEqual({});
+  });
+
+  it("sends only the changed fields", () => {
+    const form = fromTemplate(tpl);
+    form.repetitions = 2;
+    form.factors.provider = ["gemini"];
+    expect(buildOverrides(tpl, form)).toEqual({ repetitions: 2, factors: { provider: ["gemini"] } });
+  });
+
+  it("offline variant uses fake generator and fake judges", () => {
+    const form = offline(fromTemplate(tpl), tpl);
+    expect(buildOverrides(tpl, form)).toEqual({
+      repetitions: 1, judges: ["fake-a", "fake-b", "fake-c"], factors: { provider: ["fake"] },
+    });
+  });
+
+  it("counts conditions and units", () => {
+    expect(plan(tpl, fromTemplate(tpl))).toEqual({ conditions: 6, units: 60 });
+    expect(plan({ ...tpl, generation: "none" }, fromTemplate(tpl)).units).toBe(0);
+  });
+
+  it("reports empty selections", () => {
+    const form = fromTemplate(tpl);
+    form.cases = [];
+    form.judges = [];
+    form.factors.pipeline = [];
+    expect(problems(tpl, form)).toHaveLength(3);
+    expect(problems(tpl, fromTemplate(tpl))).toEqual([]);
+  });
+
+  it("offers factors only where they apply", () => {
+    expect(factorApplies("retrieval", "stage1")).toBe(true);
+    expect(factorApplies("context_mode", "stage1")).toBe(false);
+    expect(factorApplies("context_mode", "lifecycle")).toBe(true);
+    expect(factorApplies("provider", "none")).toBe(false);
   });
 });

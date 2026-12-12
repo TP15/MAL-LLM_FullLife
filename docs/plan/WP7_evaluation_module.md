@@ -282,6 +282,14 @@ frontend/src/routes/eval/…
   simulated run from the reference. The L1–L3 file notes no longer claim that Q6 uses the reference language.
   *Check:* `tests/unit/test_reference_run.py`; click-through of the Cases tab.
 
+### Follow-up 3 (owner feedback, 12 December 2026)
+- [x] **M17 Experiment settings as a form.** The JSON overrides field in the Experiments tab is replaced by a form
+  prefilled from the template: repetitions, cases, generator models, pipeline, repair loop, retrieval, context
+  mode and judges as checkboxes (models without a key are marked), buttons "As in the template" and "Offline
+  test (no cost)", and a live count of units. The form sends only what differs from the template, so the API
+  and the templates are unchanged; the sent changes stay visible as JSON under a collapsed details element.
+  *Check:* form tests in `frontend/src/lib/lib.test.ts`; click-through creating an offline Q1 experiment.
+
 ## 8. Definition of done
 M1–M9 ticked; Q1–Q10 runnable from UI and CLI with the fake provider; tables A–C reproduce the ER 2025
 reference rows exactly; normal runs unchanged. (M10 dropped by the owner.)

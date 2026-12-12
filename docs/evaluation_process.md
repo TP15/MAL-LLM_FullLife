@@ -81,8 +81,11 @@ judges. The predefined set:
 
 ### Step 1: create the experiment
 
-In **Experiments**, pick a template, optionally an id and JSON overrides (for example fewer repetitions), and
-create. The tool
+In **Experiments**, pick a template and optionally an id. The form below is prefilled from the template:
+repetitions, cases, generator models, pipeline, repair loop, retrieval, context mode and judges (models without
+an API key are marked "no key"). "Offline test (no cost)" switches to the fake generator, the fake judges and one
+repetition; "As in the template" resets. The form shows the number of units and sends only what differs from the
+template (visible as JSON under "Changes to the template"). Then create. The tool
 
 1. writes a **manifest**: commit, model per role, temperatures, retrieval and repair settings, caps, prompt
    hashes. The manifest hash identifies "the same experiment"; a unit counts as done only for the manifest hash

@@ -5,13 +5,13 @@ import { Download, FlaskConical, FolderOpen, Pause, Play, Square } from "lucide-
 import { toast } from "sonner";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { PromptButton } from "@/components/common/PromptView";
+import { ExperimentForm } from "@/components/eval/ExperimentForm";
 import { Banner, EmptyState } from "@/components/common/Feedback";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Textarea } from "@/components/ui/textarea";
 import { notifyError } from "@/hooks/useAction";
 import { useSettings } from "@/hooks/useSettings";
 import { evalApi, evalKeyHeaders } from "@/lib/api";
@@ -223,7 +223,6 @@ function ExperimentsTab({ current, onSelect, onProgress }: { current: string; on
   const providers = useQuery({ queryKey: ["eval", "providers", Object.keys(keyHeaders).join()], queryFn: () => evalApi.providers(keyHeaders) });
   const [template, setTemplate] = useState("Q1");
   const [expId, setExpId] = useState("");
-  const [overrides, setOverrides] = useState("");
   const [pilot, setPilot] = useState(true);
   const [budget, setBudget] = useState("");
   const [dry, setDry] = useState<EvalDryRun | null>(null);
@@ -231,16 +230,14 @@ function ExperimentsTab({ current, onSelect, onProgress }: { current: string; on
   const tpl = templates.data?.find((t) => t.id === template);
   const refresh = () => client.invalidateQueries({ queryKey: ["eval"] });
 
-  const create = async () => {
+  const create = async (overrides: Record<string, unknown>) => {
     try {
-      const parsed = overrides.trim() ? JSON.parse(overrides) : {};
-      const created = await evalApi.create(template, expId.trim() || null, parsed);
+      const created = await evalApi.create(template, expId.trim() || null, overrides);
       toast.success(`Experiment ${created.id} created`);
       onSelect(created.id);
       await refresh();
     } catch (error) {
-      if (error instanceof SyntaxError) toast.error("Overrides must be JSON");
-      else notifyError(error);
+      notifyError(error);
     }
   };
   const act = async (fn: () => Promise<unknown>, message: string) => {
@@ -269,14 +266,7 @@ function ExperimentsTab({ current, onSelect, onProgress }: { current: string; on
             {tpl.question} Cases {tpl.cases.join(", ") || "–"}; {tpl.repetitions} repetitions; scorers {tpl.scorers.join(", ")}; judges {tpl.judges.join(", ") || "none"}.
           </p>
         )}
-        <Textarea
-          aria-label="Overrides (JSON)"
-          placeholder='Overrides as JSON, e.g. {"repetitions": 1, "factors": {"provider": ["fake"]}, "judges": ["fake-a", "fake-b", "fake-c"]}'
-          value={overrides}
-          onChange={(e) => setOverrides(e.target.value)}
-          rows={3}
-        />
-        <Button onClick={create}>Create</Button>
+        {tpl && <ExperimentForm key={tpl.id} tpl={tpl} providers={providers.data ?? {}} onCreate={create} />}
         <div className="pt-2 text-sm">
           <p className="font-medium">Providers available for generators and judges</p>
           <div className="mt-1 flex flex-wrap gap-2">
