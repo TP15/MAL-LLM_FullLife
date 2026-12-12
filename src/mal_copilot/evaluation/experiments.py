@@ -249,8 +249,15 @@ class ExperimentEngine:
     # ---- lifecycle of an experiment --------------------------------------------------------------
 
     def create(
-        self, template_id: str, overrides: dict[str, Any] | None = None, experiment_id: str | None = None
+        self,
+        template_id: str,
+        overrides: dict[str, Any] | None = None,
+        experiment_id: str | None = None,
+        project_id: str | None = None,
     ) -> ExperimentDoc:
+        """``project_id``: existing project for the runs (D-053); none = own project ``eval-<id>``."""
+        if project_id:
+            self.projects.get(project_id)  # unknown project fails early (ProjectNotFound)
         data = self.template(template_id).model_dump(mode="json")
         for key, value in (overrides or {}).items():
             data[key] = (
@@ -265,14 +272,22 @@ class ExperimentEngine:
         if self.store.get(exp_id) is not None:
             raise ExperimentConflict(f"experiment {exp_id} exists", "EXPERIMENT_EXISTS")
         manifest = self.manifest(spec, exp_id)
-        doc = ExperimentDoc(id=exp_id, manifest=manifest, units=self.plan_units(spec, manifest.conditions))
+        doc = ExperimentDoc(
+            id=exp_id,
+            project_id=project_id or None,
+            manifest=manifest,
+            units=self.plan_units(spec, manifest.conditions),
+        )
         self.store.put(doc)
         self.project_of(exp_id)
         return doc
 
     def project_of(self, experiment_id: str) -> str:
-        """Project that holds the runs of an experiment, created on first use (D-049)."""
-        spec = self.get(experiment_id).manifest.spec
+        """Project of the runs of an experiment: the chosen one (D-053), else ``eval-<id>`` (D-049)."""
+        doc = self.get(experiment_id)
+        if doc.project_id:
+            return self.projects.get(doc.project_id).project_id  # deleted meanwhile: ProjectNotFound
+        spec = doc.manifest.spec
         project = self.projects.ensure(
             evaluation_project_id(experiment_id),
             f"Evaluation {experiment_id}: {spec.title}"[:120],

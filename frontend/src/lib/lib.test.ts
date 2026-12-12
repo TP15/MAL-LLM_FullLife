@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { attributeArtifact } from "./attribution";
 import { cdf } from "./cdf";
 import { decisionsFor, matches, splitInstanceStep } from "./elements";
+import { defaultExperiment, evalLink } from "./evalContext";
 import { buildOverrides, factorApplies, fromTemplate, offline, plan, problems } from "./experimentForm";
 import { clearKeys, llmHeaders, llmReady, loadSettings, saveSettings } from "./settings";
-import type { DesignDecision, EvalTemplate, StageArtifact, TokenLedgerEntry } from "./types";
+import type { DesignDecision, EvalExperiment, EvalTemplate, StageArtifact, TokenLedgerEntry } from "./types";
 
 const entry = (purpose: string, time: string, model = "m"): TokenLedgerEntry => ({
   stage: "dsl", purpose, provider: "p", model, input_tokens: 1, output_tokens: 1, cached_tokens: 0,
@@ -126,5 +127,22 @@ describe("experiment form", () => {
     expect(factorApplies("context_mode", "stage1")).toBe(false);
     expect(factorApplies("context_mode", "lifecycle")).toBe(true);
     expect(factorApplies("provider", "none")).toBe(false);
+  });
+});
+
+describe("evaluation context", () => {
+  const exp = (id: string, status: EvalExperiment["status"], heartbeat_at: string | null = null) =>
+    ({ id, status, heartbeat_at }) as EvalExperiment;
+
+  it("opens the running experiment, else the one active last, else the newest", () => {
+    expect(defaultExperiment([])).toBe("");
+    expect(defaultExperiment([exp("A", "created"), exp("B", "running"), exp("C", "finished", "2026-12-12T10:00:00Z")])).toBe("B");
+    expect(defaultExperiment([exp("A", "finished", "2026-12-11T10:00:00Z"), exp("B", "created", "2026-12-12T10:00:00Z"), exp("C", "created")])).toBe("B");
+    expect(defaultExperiment([exp("A", "created"), exp("B", "created")])).toBe("B");
+  });
+
+  it("links to a tab and unit of an experiment", () => {
+    expect(evalLink("Q1 a", "progress", "pilot|R|x|1")).toBe("/eval?exp=Q1+a&tab=progress&unit=pilot%7CR%7Cx%7C1");
+    expect(evalLink("Q1")).toBe("/eval?exp=Q1&tab=progress");
   });
 });

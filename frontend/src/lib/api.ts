@@ -175,9 +175,11 @@ export const evalApi = {
   caseFile: (id: string, name: string) => request<string>(`/v1/eval/cases/${encodeURIComponent(id)}/files/${encodeURIComponent(name)}`),
   templates: () => request<EvalTemplate[]>("/v1/eval/templates"),
   providers: (headers: Record<string, string>) => request<Record<string, boolean>>("/v1/eval/providers", { headers }),
-  experiments: () => request<EvalExperiment[]>("/v1/eval/experiments"),
-  create: (template: string, experimentId: string | null, overrides: Record<string, unknown>) =>
-    request<EvalExperiment>("/v1/eval/experiments", { json: { template, experiment_id: experimentId, overrides } }),
+  experiments: (project?: string) =>
+    request<EvalExperiment[]>(project ? `/v1/eval/experiments?project=${encodeURIComponent(project)}` : "/v1/eval/experiments"),
+  create: (template: string, experimentId: string | null, overrides: Record<string, unknown>, projectId: string | null = null) =>
+    request<EvalExperiment>("/v1/eval/experiments", { json: { template, experiment_id: experimentId, overrides, project_id: projectId } }),
+  logUrl: (id: string) => `${exp(id)}/log`,
   dryRun: (id: string, pilot: boolean) => request<EvalDryRun>(`${exp(id)}/dry-run`, { json: { pilot } }),
   start: (id: string, pilot: boolean, budget: { tokens: number | null; currency: number | null } | null, headers: Record<string, string>) =>
     request<EvalExperiment>(`${exp(id)}/start`, { json: { pilot, budget }, headers }),

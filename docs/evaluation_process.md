@@ -226,6 +226,15 @@ error. `error` units are listed under failures with their reason and can be re-r
 
 ## 5. Watching an experiment: the Progress tab
 
+The **project switcher** at the top of every page (D-053) scopes the evaluation: with a project chosen, the page
+lists only its experiments and a new experiment puts all its runs into that project; with "All projects" every
+experiment is listed and a new one gets its own project `eval-<id>` as before.
+
+Every tab except Cases shows the **selected experiment** in a bar above its content (id, status, title, cases,
+conditions, link to all its runs); Progress, Results, Judges and Export always refer to that experiment. The
+choice is part of the address (`/eval?exp=<id>&tab=<tab>&unit=<unit>`), so a bookmark, a reload or the way back
+from a run keeps it. Without a choice the page opens the running experiment, else the one active last.
+
 While an experiment runs, the **Progress** tab shows
 
 - a status bar: phase, finished units out of all units, a progress bar, and the time of the last activity
@@ -233,13 +242,15 @@ While an experiment runs, the **Progress** tab shows
 - **Now running**: one card per running unit with its current step (for example "gate 2: approved by eval-auto
   (conformance check passed)") and the elapsed time;
 - the **unit table**: unit (case, condition, repetition), status, duration, outcome, tokens and a link to the run;
-  clicking a unit filters the log to it;
-- the **activity log** (newest first, last 300 lines shown, `MALC_EVAL_LOG_MAX` kept): the steps of every
+  clicking a unit filters the log to it; with several cases a **Case** filter narrows table and log;
+- the **activity log** below the table, full width (newest first, last 1000 lines shown, `MALC_EVAL_LOG_MAX`
+  = 5000 kept and downloadable with **Download full log**): the steps of every
   unit, one line before and after every model call (purpose, attempt, tokens, latency; never prompts,
   answers or keys) and the scoring progress per unit and scorer.
 
 The runs of a unit are ordinary runs: the link opens the workspace with the LCO, artefacts, decisions and
-gates, and the project `eval-<experiment id>` on the Runs page lists all of them with their branches.
+gates (its banner links back to the experiment with the unit selected), and the experiment's project on the
+Runs page lists all of them with their branches.
 
 ## 6. Using the reference models
 

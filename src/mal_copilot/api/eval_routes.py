@@ -27,6 +27,7 @@ class CreateBody(BaseModel):
     template: str
     experiment_id: str | None = None
     overrides: dict[str, Any] = Field(default_factory=dict)
+    project_id: str | None = None
 
 
 class StartBody(BaseModel):
@@ -105,12 +106,21 @@ def install(app: FastAPI, copilots_dependency: Any) -> None:
         return s.providers(keys_from_headers(request.headers))
 
     @app.get("/v1/eval/experiments")
-    def eval_experiments(s: EvaluationService = S) -> list[dict[str, Any]]:
-        return s.experiments()
+    def eval_experiments(
+        project: str | None = Query(None, description="only experiments whose runs go to this project"),
+        s: EvaluationService = S,
+    ) -> list[dict[str, Any]]:
+        return s.experiments(project)
 
     @app.post("/v1/eval/experiments", status_code=201)
     def eval_create(body: CreateBody, s: EvaluationService = S) -> dict[str, Any]:
-        return s.create(body.template, body.overrides, body.experiment_id)
+        return s.create(body.template, body.overrides, body.experiment_id, body.project_id)
+
+    @app.get("/v1/eval/experiments/{experiment_id}/log")
+    def eval_log(experiment_id: str, s: EvaluationService = S) -> Response:
+        text = s.log_text(experiment_id)
+        headers = {"Content-Disposition": f'attachment; filename="log_{experiment_id}.tsv"'}
+        return Response(text, media_type="text/tab-separated-values; charset=utf-8", headers=headers)
 
     @app.post("/v1/eval/experiments/{experiment_id}/dry-run")
     def eval_dry_run(

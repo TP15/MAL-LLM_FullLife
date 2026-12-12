@@ -242,3 +242,17 @@ def test_background_start_is_running_until_the_worker_ends(engine, monkeypatch):
     gate.set()
     engine._workers["q1-bg"].join(30)
     assert engine.get("q1-bg").status == "finished" and not engine.is_active("q1-bg")
+
+
+def test_experiment_runs_go_to_the_chosen_project(engine, repo):
+    """D-053: an experiment created in a project puts its runs there; unknown projects fail early."""
+    from mal_copilot.projects import ProjectNotFound
+
+    project = engine.projects.create("Paper Q1", "user project")
+    with pytest.raises(ProjectNotFound):
+        engine.create("Q1", OVERRIDES, "q1-nowhere", project_id="missing")
+    engine.create("Q1", OVERRIDES, "q1-in-project", project_id=project.project_id)
+    doc = engine.run("q1-in-project", pilot=True, score=False)
+    runs = {u.run_id for u in doc.units if u.run_id}
+    assert runs and runs <= {r.run_id for r in repo.list_runs(None, project.project_id)}
+    assert not engine.projects.exists("eval-q1-in-project")

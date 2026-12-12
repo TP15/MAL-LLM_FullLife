@@ -574,6 +574,8 @@ export interface EvalLogEntry {
 
 export interface EvalExperiment {
   id: string;
+  /** Project that holds the runs of this experiment (D-049). */
+  project_id?: string;
   title: string;
   question: string;
   generation: string;

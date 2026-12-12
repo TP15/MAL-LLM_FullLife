@@ -155,7 +155,7 @@ class Settings(BaseSettings):
     #: An experiment run by another process counts as interrupted when its last heartbeat is older.
     eval_stale_after_s: int = 600
     #: Activity-log lines kept per experiment (oldest dropped).
-    eval_log_max: int = 1000
+    eval_log_max: int = 5000
 
     # --- API -------------------------------------------------------------------------------------
     cors_origins: list[str] = Field(default_factory=lambda: ["*"])

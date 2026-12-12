@@ -21,6 +21,7 @@ from mal_copilot.evaluation.store import EvalStore, build_kv
 from mal_copilot.evaluation.tables import Format, TableId, build_table
 from mal_copilot.llm.call_record import read_record
 from mal_copilot.llm.factory import has_credentials
+from mal_copilot.projects import evaluation_project_id
 from mal_copilot.storage.base import BlobStore
 from mal_copilot.storage.repository import LCORepository
 
@@ -39,7 +40,7 @@ def keys_from_headers(headers: Any) -> dict[str, SecretStr]:
 
 
 #: Activity-log lines returned with the status (the stored log keeps ``eval_log_max``).
-LOG_LINES = 300
+LOG_LINES = 1000
 
 
 class EvaluationService:
@@ -91,13 +92,25 @@ class EvaluationService:
 
     # ---- experiments ----------------------------------------------------------------------------
 
-    def experiments(self) -> list[dict[str, Any]]:
-        return [self.status_of(d, brief=True) for d in sorted(self.engine.store.list(), key=lambda d: d.id)]
+    def experiments(self, project_id: str | None = None) -> list[dict[str, Any]]:
+        """All experiments, or those whose runs go to ``project_id`` (D-053)."""
+        docs = sorted(self.engine.store.list(), key=lambda d: d.id)
+        out = [self.status_of(d, brief=True) for d in docs]
+        return [x for x in out if not project_id or x["project_id"] == project_id]
 
     def create(
-        self, template: str, overrides: dict[str, Any] | None, experiment_id: str | None
+        self,
+        template: str,
+        overrides: dict[str, Any] | None,
+        experiment_id: str | None,
+        project_id: str | None = None,
     ) -> dict[str, Any]:
-        return self.status_of(self.engine.create(template, overrides, experiment_id))
+        return self.status_of(self.engine.create(template, overrides, experiment_id, project_id))
+
+    def log_text(self, experiment_id: str) -> str:
+        """The stored activity log (``MALC_EVAL_LOG_MAX`` newest lines), oldest first, one line per entry."""
+        doc = self.engine.get(experiment_id)
+        return "".join(f"{e.at.isoformat()}\t{e.level}\t{e.unit_id or '-'}\t{e.message}\n" for e in doc.log)
 
     def dry_run(self, experiment_id: str, pilot: bool = False) -> dict[str, Any]:
         return self.engine.dry_run(experiment_id, pilot)
@@ -154,6 +167,7 @@ class EvaluationService:
         pilot = Counter(u.status for u in doc.units if u.pilot and not u.unit_id.startswith("fixed:"))
         out: dict[str, Any] = {
             "id": doc.id,
+            "project_id": doc.project_id or evaluation_project_id(doc.id),
             "title": spec.title,
             "question": spec.question,
             "generation": spec.generation,

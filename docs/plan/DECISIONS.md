@@ -471,3 +471,16 @@ ledger records the call as usual; the rejected attempt consumes no tokens. (2) T
 OpenAI becomes `gpt-6.1-terra`, the replacement OpenAI names for `gpt-5-mini` on its deprecations page. Model
 IDs stay configurable (`MALC_OPENAI_LIGHT_MODEL` / settings dialog); the manifest pins the models of each
 experiment, so experiments before and after the change are distinguishable.
+
+### D-053 Current project in the header; experiments put their runs into it — ACCEPTED (owner, December 2026)
+The owner asked to switch projects at the top and to keep runs and logs of an evaluation in the chosen project.
+Decision: (1) the header has a project switcher on every page; the choice is kept in the browser
+(`localStorage`), the Runs page also keeps it in the URL. It scopes the Runs page, the header's recent runs, the
+default project of a new run and the Evaluation page. (2) `ExperimentDoc.project_id`: an experiment created
+with a project chosen puts every run there (`POST /v1/eval/experiments` with `project_id`, unknown project =
+404); `GET /v1/eval/experiments?project=` lists the experiments of a project. Without a choice, and for
+experiments created before, the runs keep their own project `eval-<id>` (D-049 unchanged for them). The
+project is organisational metadata as before: it never enters assembled context and never affects a gate.
+(3) The stored activity log keeps 5000 lines (`MALC_EVAL_LOG_MAX`, was 1000), the Progress tab shows the newest
+1000 below the unit table at full width, and `GET /v1/eval/experiments/{id}/log` downloads it.
+
