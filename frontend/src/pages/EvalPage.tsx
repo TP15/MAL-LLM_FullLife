@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { PromptButton } from "@/components/common/PromptView";
 import { ExperimentForm } from "@/components/eval/ExperimentForm";
+import { JudgesExplain, ProgressExplain, ResultsExplain } from "@/components/eval/Explain";
 import { Banner, EmptyState } from "@/components/common/Feedback";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -476,6 +477,7 @@ function ProgressTab({ id, unitFilter, setUnitFilter }: { id: string; unitFilter
           <ul className="list-disc pl-4">{s.failures.slice(0, 10).map((f) => <li key={f.unit_id}><span className="font-mono">{f.unit_id}</span>: {f.reason}</li>)}</ul>
         </Banner>
       )}
+      <ProgressExplain />
       {caseIds.length > 1 && (
         <div className="flex items-center gap-2 text-sm">
           <Label htmlFor="eval-case">Case</Label>
@@ -573,6 +575,7 @@ function ResultsTab({ id, all }: { id: string; all: EvalExperiment[] }) {
           <h2 className="font-semibold">Table {t.id}. {t.title}</h2>
           <SimpleTable columns={t.columns} rows={t.rows} />
           <div className="text-xs text-muted-foreground">{t.footer.map((f) => <p key={f}>{f}</p>)}</div>
+          <ResultsExplain columns={t.columns} />
           {chartColumn >= 0 && (
             <div className="space-y-2">
               <div className="flex items-center gap-2 text-sm">
@@ -627,6 +630,7 @@ function JudgesTab({ id }: { id: string }) {
   const mean = (xs: number[]) => (xs.length ? (xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(3) : "–");
   return (
     <div className="space-y-4">
+      <JudgesExplain />
       {!Object.keys(j.agreement).length && <EmptyState>No judged scores. This experiment has no judged scorers or has not been scored yet.</EmptyState>}
       {!!Object.keys(j.agreement).length && (
         <>

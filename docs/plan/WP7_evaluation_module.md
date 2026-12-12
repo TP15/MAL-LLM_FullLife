@@ -304,6 +304,10 @@ frontend/src/routes/eval/…
   activity log with download.
   *Check:* `test_experiment_runs_go_to_the_chosen_project`, `test_experiment_in_a_user_project_over_the_api`;
   e2e specs; click-through project → experiment → pilot → Runs page.
+- [x] **M21 Explanations in the tabs.** "How to read this" boxes: Results (cell notation median [repetitions]
+  (judges), judge-matrix headline, ER 2025 rows, every column of tables A–C), Judges (alpha and its 0.4
+  threshold, lenient/strict, uncertain, self vs. other family), Progress (unit states).
+  *Check:* click-through of the three tabs.
 
 ## 8. Definition of done
 M1–M9 ticked; Q1–Q10 runnable from UI and CLI with the fake provider; tables A–C reproduce the ER 2025
