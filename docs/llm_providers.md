@@ -55,6 +55,15 @@ numeric/string limits removed (they are re-checked by Pydantic), `Optional[X]` e
 | Claude | `anthropic` | `output_config.format = {type: json_schema, schema}` | adaptive thinking, depth via `MALC_ANTHROPIC_EFFORT`; streaming; temperature not supported by current models and therefore ignored |
 | OpenAI | `openai` (Responses API) | `text.format = {type: json_schema, strict: false}` | non-strict because the portable schema has optional fields |
 
+**Schemas too large for Claude (D-052).** Constrained decoding has a complexity limit; the historical
+MAL-LLM schema exceeds it ("The compiled grammar is too large", HTTP 400). The Claude client then repeats the
+call once with the schema appended to the system prompt (`SCHEMA_IN_PROMPT_INSTRUCTION`, on the Prompts page)
+and remembers the schema, so later calls skip the rejected attempt. The answer is validated against the
+Pydantic schema as for every provider; an invalid answer goes through the repair loop.
+
+**Model IDs.** Defaults are in `config.DEFAULT_MODELS` (main, light). OpenAI shut down `gpt-5-mini` on
+11 December 2026; the light model is now `gpt-6.1-terra`, the replacement OpenAI names.
+
 **Refusals (Claude).** Security content can occasionally trigger a safety classifier. With
 `MALC_ANTHROPIC_REFUSAL_FALLBACK=true` (default, first-party API) the server-side fallback re-runs
 a declined request on a fallback model; the model that actually answered is recorded in the

@@ -183,8 +183,15 @@ class EvaluationService:
 
     # ---- results --------------------------------------------------------------------------------
 
-    def table(self, experiment_id: str, table: TableId, fmt: Format | None, rescored: str | None) -> Any:
-        t = build_table(self.engine, table, experiment_id, rescored)
+    def table(
+        self,
+        experiment_id: str,
+        table: TableId,
+        fmt: Format | None,
+        rescored: str | None,
+        pilot: bool = False,
+    ) -> Any:
+        t = build_table(self.engine, table, experiment_id, rescored, pilot)
         if fmt is None:
             return {"id": t.id, "title": t.title, "columns": t.columns, "rows": t.rows, "footer": t.footer}
         return t.render(fmt)

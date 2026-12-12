@@ -186,10 +186,10 @@ export const evalApi = {
   status: (id: string) => request<EvalExperiment>(`${exp(id)}/status`),
   score: (id: string, headers: Record<string, string>, offline = false) =>
     request<{ records: number; errors: number; first_errors: string[] }>(`${exp(id)}/score`, { json: { offline, force: offline }, headers }),
-  table: (id: string, table: "A" | "B" | "C", rescored: string | null) =>
-    request<EvalTable>(`${exp(id)}/results?table=${table}${rescored ? `&rescored=${encodeURIComponent(rescored)}` : ""}`),
-  tableUrl: (id: string, table: "A" | "B" | "C", format: "csv" | "md" | "tex", rescored: string | null) =>
-    `${exp(id)}/results?table=${table}&format=${format}${rescored ? `&rescored=${encodeURIComponent(rescored)}` : ""}`,
+  table: (id: string, table: "A" | "B" | "C", rescored: string | null, pilot = false) =>
+    request<EvalTable>(`${exp(id)}/results?table=${table}${rescored ? `&rescored=${encodeURIComponent(rescored)}` : ""}${pilot ? "&pilot=true" : ""}`),
+  tableUrl: (id: string, table: "A" | "B" | "C", format: "csv" | "md" | "tex", rescored: string | null, pilot = false) =>
+    `${exp(id)}/results?table=${table}&format=${format}${rescored ? `&rescored=${encodeURIComponent(rescored)}` : ""}${pilot ? "&pilot=true" : ""}`,
   judges: (id: string) => request<EvalJudges>(`${exp(id)}/judges`),
   exportUrl: (id: string) => `${exp(id)}/export`,
 };

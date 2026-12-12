@@ -155,7 +155,21 @@ def prompt_catalog(settings: Settings) -> dict[str, Any]:
             source="src/mal_copilot/stages/stage3_sim/service.py: REPORT_SYSTEM_PROMPT",
         ),
     ]
+    from mal_copilot.llm.providers.anthropic import SCHEMA_IN_PROMPT_INSTRUCTION
+
     common = [
+        _entry(
+            "common.schema_in_prompt",
+            "Claude: response schema in the system prompt",
+            "Only for Claude, and only when the API rejects a response schema as too large for constrained "
+            "decoding: the call is repeated once with this text appended to the system prompt (D-052). The "
+            "answer is validated against the schema as usual.",
+            SCHEMA_IN_PROMPT_INSTRUCTION,
+            kind="instruction",
+            purposes=["*"],
+            stage=None,
+            source="src/mal_copilot/llm/providers/anthropic.py: SCHEMA_IN_PROMPT_INSTRUCTION",
+        ),
         _entry(
             "common.retry_patch",
             "Repair: JSON-Patch instruction",

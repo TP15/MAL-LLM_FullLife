@@ -153,13 +153,14 @@ def install(app: FastAPI, copilots_dependency: Any) -> None:
         table: Literal["A", "B", "C"] | None = None,
         format: Literal["json", "csv", "md", "tex"] = "json",
         rescored: str | None = Query(None, description="experiment with the re-scored ER 2025 outputs (Q2b)"),
+        pilot: bool = Query(False, description="show the pilot units instead of the main units"),
         s: EvaluationService = S,
     ) -> Any:
         if table is None:
             return {"records": s.records(experiment_id)}
         if format == "json":
-            return s.table(experiment_id, table, None, rescored)
-        text = s.table(experiment_id, table, format, rescored)
+            return s.table(experiment_id, table, None, rescored, pilot)
+        text = s.table(experiment_id, table, format, rescored, pilot)
         return Response(text, media_type=f"{MEDIA[format]}; charset=utf-8")
 
     @app.get("/v1/eval/experiments/{experiment_id}/judges")

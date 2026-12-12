@@ -457,3 +457,17 @@ name only if it passed (Validated Handoff Protocol unchanged); then the simulati
 StageDigests with the configured model (offline: `eval/fixtures/reference_run`). The report is left to the
 supervisor. Cases R and T1–T5 have only a reference language and are not offered. Purpose: compare a copilot
 run with the reference in the same workspace and branch from the reference.
+
+### D-052 Claude: schema in the prompt when a response schema is too large; OpenAI light model updated — ACCEPTED (owner feedback, December 2026)
+On the first real Q1 pilot the Claude API rejected a response schema with HTTP 400 "The compiled grammar is too
+large" (constrained decoding has a complexity limit that the API does not publish), and OpenAI had shut down
+`gpt-5-mini` on 11 December 2026 (404 `model_not_found`). Decision: (1) the Anthropic provider repeats such a
+call once without `output_config.format` and appends the schema to the system prompt
+(`SCHEMA_IN_PROMPT_INSTRUCTION`, listed on the Prompts page); later calls with the same schema skip the
+rejected attempt. The answer is validated against the Pydantic schema in both cases (the validator is
+independent of the model, so no claim of correctness is trusted), and an invalid answer goes through the normal
+repair loop. Only this specific 400 triggers the repetition; every other error is raised as before. The token
+ledger records the call as usual; the rejected attempt consumes no tokens. (2) The default light model of
+OpenAI becomes `gpt-6.1-terra`, the replacement OpenAI names for `gpt-5-mini` on its deprecations page. Model
+IDs stay configurable (`MALC_OPENAI_LIGHT_MODEL` / settings dialog); the manifest pins the models of each
+experiment, so experiments before and after the change are distinguishable.

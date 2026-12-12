@@ -119,18 +119,25 @@ def _label(cond: Condition) -> str:
 
 
 def _records(
-    engine: ExperimentEngine, experiment_id: str | None
+    engine: ExperimentEngine, experiment_id: str | None, pilot: bool = False
 ) -> tuple[ExperimentDoc | None, list[ScoreRecord]]:
     if not experiment_id:
         return None, []
-    return engine.get(experiment_id), current_records(engine, experiment_id)
+    return engine.get(experiment_id), current_records(engine, experiment_id, pilot)
+
+
+PILOT_NOTE = (
+    "Pilot units only (one case, one repetition per condition): a smoke test, not a result for the paper."
+)
 
 
 # ---- table A: case R ------------------------------------------------------------------------------------
 
 
-def table_a(engine: ExperimentEngine, experiment_id: str, rescored_id: str | None = None) -> Table:
-    doc, records = _records(engine, experiment_id)
+def table_a(
+    engine: ExperimentEngine, experiment_id: str, rescored_id: str | None = None, pilot: bool = False
+) -> Table:
+    doc, records = _records(engine, experiment_id, pilot)
     assert doc is not None
     columns = [
         "Method",
@@ -219,8 +226,10 @@ def table_a(engine: ExperimentEngine, experiment_id: str, rescored_id: str | Non
 # ---- table B: T1-T5 -------------------------------------------------------------------------------------
 
 
-def table_b(engine: ExperimentEngine, experiment_id: str, rescored_id: str | None = None) -> Table:
-    doc, records = _records(engine, experiment_id)
+def table_b(
+    engine: ExperimentEngine, experiment_id: str, rescored_id: str | None = None, pilot: bool = False
+) -> Table:
+    doc, records = _records(engine, experiment_id, pilot)
     assert doc is not None
     columns = [
         "Technique",
@@ -281,8 +290,8 @@ def table_b(engine: ExperimentEngine, experiment_id: str, rescored_id: str | Non
 # ---- table C: lifecycle cases ---------------------------------------------------------------------------
 
 
-def table_c(engine: ExperimentEngine, experiment_id: str) -> Table:
-    doc, records = _records(engine, experiment_id)
+def table_c(engine: ExperimentEngine, experiment_id: str, pilot: bool = False) -> Table:
+    doc, records = _records(engine, experiment_id, pilot)
     assert doc is not None
     columns = ["Case", "Condition", "Probes held", "Stages passed", "Type agreement", "Input tokens", "n"]
     held = summary(records, "probes", "held_share")
@@ -321,10 +330,19 @@ def table_c(engine: ExperimentEngine, experiment_id: str) -> Table:
 
 
 def build_table(
-    engine: ExperimentEngine, table: TableId, experiment_id: str, rescored_id: str | None = None
+    engine: ExperimentEngine,
+    table: TableId,
+    experiment_id: str,
+    rescored_id: str | None = None,
+    pilot: bool = False,
 ) -> Table:
+    """``pilot`` shows the pilot units instead of the main units, marked in the footer."""
     if table == "A":
-        return table_a(engine, experiment_id, rescored_id)
-    if table == "B":
-        return table_b(engine, experiment_id, rescored_id)
-    return table_c(engine, experiment_id)
+        t = table_a(engine, experiment_id, rescored_id, pilot)
+    elif table == "B":
+        t = table_b(engine, experiment_id, rescored_id, pilot)
+    else:
+        t = table_c(engine, experiment_id, pilot)
+    if pilot:
+        t.footer = [PILOT_NOTE, *t.footer]
+    return t

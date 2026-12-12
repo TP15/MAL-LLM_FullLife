@@ -29,7 +29,7 @@ Provider = Literal["gemini", "anthropic", "openai", "fake"]
 DEFAULT_MODELS: dict[str, tuple[str, str]] = {
     "gemini": ("gemini-3.1-pro-preview", "gemini-3.1-flash-lite"),
     "anthropic": ("claude-opus-5-5", "claude-sonnet-5-5"),
-    "openai": ("gpt-5.5", "gpt-5-mini"),
+    "openai": ("gpt-5.5", "gpt-6.1-terra"),
     "fake": ("fake-main", "fake-cheap"),
 }
 

@@ -477,7 +477,10 @@ function ResultsTab({ id, all }: { id: string; all: EvalExperiment[] }) {
   const [table, setTable] = useState<"A" | "B" | "C">("A");
   const [rescored, setRescored] = useState("");
   const [column, setColumn] = useState(-1);
-  const result = useQuery({ queryKey: ["eval", "table", id, table, rescored], queryFn: () => evalApi.table(id, table, rescored || null) });
+  const lastPilot = !!all.find((x) => x.id === id)?.last_start_pilot;
+  const [pilotChoice, setPilotChoice] = useState<{ id: string; on: boolean } | null>(null);
+  const pilot = pilotChoice?.id === id ? pilotChoice.on : lastPilot;
+  const result = useQuery({ queryKey: ["eval", "table", id, table, rescored, pilot], queryFn: () => evalApi.table(id, table, rescored || null, pilot) });
   const t = result.data;
   const numeric = useMemo(() => (t ? t.columns.map((_, i) => i).filter((i) => i > 0 && t.rows.some((r) => leadingNumber(r[i]) !== null)) : []), [t]);
   const chartColumn = column >= 0 && numeric.includes(column) ? column : numeric[0] ?? -1;
@@ -493,8 +496,11 @@ function ResultsTab({ id, all }: { id: string; all: EvalExperiment[] }) {
           <option value="">no re-scored ER rows</option>
           {all.filter((x) => x.generation === "none").map((x) => <option key={x.id} value={x.id}>re-scored: {x.id}</option>)}
         </select>
+        <label className="flex items-center gap-2 text-sm" title="Pilot units: one case, one repetition per condition (a smoke test)">
+          <input type="checkbox" checked={pilot} onChange={(e) => setPilotChoice({ id, on: e.target.checked })} /> Pilot results
+        </label>
         {(["csv", "md", "tex"] as const).map((f) => (
-          <a key={f} className="text-sm text-primary underline" href={evalApi.tableUrl(id, table, f, rescored || null)} download={`table_${table}_${id}.${f}`}>{f.toUpperCase()}</a>
+          <a key={f} className="text-sm text-primary underline" href={evalApi.tableUrl(id, table, f, rescored || null, pilot)} download={`table_${table}_${id}.${f}`}>{f.toUpperCase()}</a>
         ))}
       </div>
       {result.error && <Banner tone="error" title="The table could not be built">{String((result.error as Error).message)}</Banner>}

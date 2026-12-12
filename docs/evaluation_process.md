@@ -107,7 +107,8 @@ default estimates; after a pilot it uses the real token ledger of the pilot. No 
 
 The pilot runs one case and one repetition of every condition, then scores them with all judges. It shows
 whether keys, models and prompts work, and gives real numbers for the dry run. After the pilot the status is
-`created` again, and the pilot units are kept apart from the full batch (they never enter the tables).
+`created` again, and the pilot units are kept apart from the full batch: the tables show them only with
+"Pilot results" ticked in the Results tab (on by default after a pilot), marked as a smoke test in the footer.
 
 ### Step 4: full batch (phase "generating")
 

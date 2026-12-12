@@ -289,6 +289,11 @@ frontend/src/routes/eval/…
   test (no cost)", and a live count of units. The form sends only what differs from the template, so the API
   and the templates are unchanged; the sent changes stay visible as JSON under a collapsed details element.
   *Check:* form tests in `frontend/src/lib/lib.test.ts`; click-through creating an offline Q1 experiment.
+- [x] **M18 Fixes from the first real Q1 pilot (D-052).** Claude: a schema too large for constrained decoding
+  is sent in the prompt instead (historical baseline); OpenAI light model `gpt-6.1-terra` (`gpt-5-mini` shut
+  down); pilot results can be shown in the Results tab ("Pilot results", marked in the footer).
+  *Check:* `tests/unit/test_providers_wire.py` (fallback and no retry on other 400s);
+  `test_pilot_runs_one_unit_per_condition` (pilot table).
 
 ## 8. Definition of done
 M1–M9 ticked; Q1–Q10 runnable from UI and CLI with the fake provider; tables A–C reproduce the ER 2025
