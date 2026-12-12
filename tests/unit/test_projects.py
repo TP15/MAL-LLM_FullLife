@@ -102,3 +102,18 @@ def test_evaluation_runs_land_in_the_experiment_project(client):
     assert project["kind"] == "evaluation" and project["run_count"] == 1
     run = client.get("/v1/runs?project=eval-q1-proj").json()[0]
     assert run["eval_tag"]["experiment_id"] == "q1-proj"
+
+
+def test_experiment_in_a_user_project_over_the_api(client):
+    """D-053: the project chosen in the header holds the runs; the list can be filtered by it."""
+    pid = client.post("/v1/projects", json={"name": "Paper"}).json()["project_id"]
+    overrides = {"factors": {"provider": ["fake"], "pipeline": ["copilot"]}, "repetitions": 1, "judges": []}
+    body = {"template": "Q1", "experiment_id": "q1-user", "overrides": overrides, "project_id": pid}
+    assert client.post("/v1/eval/experiments", json=body).json()["project_id"] == pid
+    bad = client.post("/v1/eval/experiments", json=body | {"experiment_id": "x", "project_id": "nope"})
+    assert bad.status_code == 404
+    client.post("/v1/eval/experiments/q1-user/start", json={"pilot": False})
+    assert client.get(f"/v1/projects/{pid}").json()["run_count"] == 1
+    assert [x["id"] for x in client.get(f"/v1/eval/experiments?project={pid}").json()] == ["q1-user"]
+    log = client.get("/v1/eval/experiments/q1-user/log")
+    assert log.status_code == 200 and "unit started" in log.text

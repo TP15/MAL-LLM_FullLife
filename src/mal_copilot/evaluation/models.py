@@ -148,6 +148,9 @@ class ExperimentDoc(_Model):
 
     id: str
     status: ExperimentStatus = "created"
+    #: Project that holds the runs of the experiment, chosen at creation (D-053); ``None`` for experiments
+    #: created before D-053, whose runs go to their own project ``eval-<id>`` (D-049).
+    project_id: str | None = None
     manifest: Manifest
     units: list[Unit] = Field(default_factory=list)
     failures: list[dict[str, str]] = Field(default_factory=list)

@@ -14,10 +14,11 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { notifyError } from "@/hooks/useAction";
 import { useSettings } from "@/hooks/useSettings";
-import { evalApi, evalKeyHeaders } from "@/lib/api";
+import { api, evalApi, evalKeyHeaders } from "@/lib/api";
+import { useCurrentProject } from "@/hooks/useProject";
 import { defaultExperiment } from "@/lib/evalContext";
 import { formatBytes, formatElapsed, formatNumber } from "@/lib/format";
-import type { EvalDryRun, EvalExperiment, EvalTable } from "@/lib/types";
+import type { EvalDryRun, EvalExperiment, EvalTable, Project } from "@/lib/types";
 
 const SELECT = "h-9 rounded-md border border-input bg-background px-2 text-sm";
 
@@ -26,7 +27,15 @@ const TABS = ["cases", "experiments", "progress", "results", "judges", "export"]
 
 export default function EvalPage() {
   const [params, setParams] = useSearchParams();
-  const experiments = useQuery({ queryKey: ["eval", "experiments"], queryFn: evalApi.experiments, refetchInterval: 5000 });
+  const stored = useCurrentProject();
+  const projects = useQuery({ queryKey: ["projects"], queryFn: api.projects });
+  // only real projects scope the page; "all" and "without project" show every experiment (D-053)
+  const project = projects.data?.projects.find((p) => p.project_id === stored) ?? null;
+  const experiments = useQuery({
+    queryKey: ["eval", "experiments", project?.project_id ?? ""],
+    queryFn: () => evalApi.experiments(project?.project_id),
+    refetchInterval: 5000,
+  });
   const list = experiments.data ?? [];
   const requested = params.get("exp") ?? "";
   const current = list.some((x) => x.id === requested) ? requested : defaultExperiment(list);
@@ -50,6 +59,9 @@ export default function EvalPage() {
           <FlaskConical className="h-5 w-5 text-primary" aria-hidden />
           <h1 className="text-xl font-semibold">Evaluation</h1>
           <span className="text-sm text-muted-foreground">Experiments Q1–Q10: historical MAL-LLM process vs. the new copilots on the reference cases</span>
+          <span className="ml-auto text-sm text-muted-foreground">
+            {project ? <>Project <strong className="text-foreground">{project.name}</strong>: its experiments; new runs go there</> : "All projects: switch the project at the top to work in one"}
+          </span>
         </div>
         <Tabs value={tab} onValueChange={(t) => go({ tab: t })}>
           <TabsList>
@@ -60,7 +72,7 @@ export default function EvalPage() {
           {tab !== "cases" && <ExperimentContext list={list} exp={exp} onSelect={(id) => go({ exp: id })} />}
           <TabsContent value="cases"><CasesTab /></TabsContent>
           <TabsContent value="experiments">
-            <ExperimentsTab current={current} onSelect={(id) => go({ exp: id })} onProgress={() => go({ tab: "progress" })} />
+            <ExperimentsTab current={current} project={project} onSelect={(id) => go({ exp: id })} onProgress={() => go({ tab: "progress" })} />
           </TabsContent>
           <TabsContent value="progress">{current ? <ProgressTab id={current} unitFilter={unit} setUnitFilter={(u) => go({ unit: u })} /> : <NoExperiment />}</TabsContent>
           <TabsContent value="results">{current ? <ResultsTab id={current} all={list} /> : <NoExperiment />}</TabsContent>
@@ -89,7 +101,7 @@ function ExperimentContext({ list, exp, onSelect }: { list: EvalExperiment[]; ex
           <span className="min-w-0 flex-1 truncate text-muted-foreground" title={exp.question}>{exp.title}</span>
           <span className="text-muted-foreground">cases {exp.cases.join(", ") || "–"} · conditions {exp.conditions.map((c) => c.id).join(", ")}</span>
           {exp.project_id && (
-            <Link className="text-primary underline" to={`/?project=${encodeURIComponent(exp.project_id)}`}>all runs of this experiment</Link>
+            <Link className="text-primary underline" to={`/?project=${encodeURIComponent(exp.project_id)}`}>runs in its project</Link>
           )}
         </>
       )}
@@ -247,12 +259,12 @@ function OpenAsRunButton({ caseId }: { caseId: string }) {
 
 // ---- experiments (FR-13 - FR-15) ---------------------------------------------------------------------
 
-function ExperimentsTab({ current, onSelect, onProgress }: { current: string; onSelect: (id: string) => void; onProgress: () => void }) {
+function ExperimentsTab({ current, project, onSelect, onProgress }: { current: string; project: Project | null; onSelect: (id: string) => void; onProgress: () => void }) {
   const client = useQueryClient();
   const { settings } = useSettings();
   const keyHeaders = evalKeyHeaders(settings.providers);
   const templates = useQuery({ queryKey: ["eval", "templates"], queryFn: evalApi.templates });
-  const experiments = useQuery({ queryKey: ["eval", "experiments"], queryFn: evalApi.experiments });
+  const experiments = useQuery({ queryKey: ["eval", "experiments", project?.project_id ?? ""], queryFn: () => evalApi.experiments(project?.project_id) });
   const providers = useQuery({ queryKey: ["eval", "providers", Object.keys(keyHeaders).join()], queryFn: () => evalApi.providers(keyHeaders) });
   const [template, setTemplate] = useState("Q1");
   const [expId, setExpId] = useState("");
@@ -265,7 +277,7 @@ function ExperimentsTab({ current, onSelect, onProgress }: { current: string; on
 
   const create = async (overrides: Record<string, unknown>) => {
     try {
-      const created = await evalApi.create(template, expId.trim() || null, overrides);
+      const created = await evalApi.create(template, expId.trim() || null, overrides, project?.project_id ?? null);
       toast.success(`Experiment ${created.id} created`);
       onSelect(created.id);
       await refresh();
@@ -299,6 +311,10 @@ function ExperimentsTab({ current, onSelect, onProgress }: { current: string; on
             {tpl.question} Cases {tpl.cases.join(", ") || "–"}; {tpl.repetitions} repetitions; scorers {tpl.scorers.join(", ")}; judges {tpl.judges.join(", ") || "none"}.
           </p>
         )}
+        <p className="text-sm">
+          Runs of the new experiment go to{" "}
+          {project ? <strong>project {project.name}</strong> : <>a new project <span className="font-mono">eval-{expId.trim() || template}</span> (choose a project at the top to collect them there)</>}.
+        </p>
         {tpl && <ExperimentForm key={tpl.id} tpl={tpl} providers={providers.data ?? {}} onCreate={create} />}
         <div className="pt-2 text-sm">
           <p className="font-medium">Providers available for generators and judges</p>
@@ -469,10 +485,10 @@ function ProgressTab({ id, unitFilter, setUnitFilter }: { id: string; unitFilter
           </select>
         </div>
       )}
-      <div className="grid gap-4 xl:grid-cols-2">
-        <div className="overflow-auto rounded-lg border border-border">
+      <div className="space-y-4">
+        <div className="max-h-[40vh] overflow-auto rounded-lg border border-border">
           <table className="w-full text-sm">
-            <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="p-2">Unit</th><th className="p-2">Status</th><th className="p-2">Duration</th><th className="p-2">Outcome</th><th className="p-2">Tokens</th><th className="p-2">Run</th></tr></thead>
+            <thead className="sticky top-0 bg-background"><tr className="border-b border-border text-left text-muted-foreground"><th className="p-2">Unit</th><th className="p-2">Status</th><th className="p-2">Duration</th><th className="p-2">Outcome</th><th className="p-2">Tokens</th><th className="p-2">Run</th></tr></thead>
             <tbody>
               {units.map((u) => (
                 <tr key={u.unit_id} className={`border-b border-border/50 ${unitFilter === u.unit_id ? "bg-muted" : ""}`}>
@@ -496,8 +512,9 @@ function ProgressTab({ id, unitFilter, setUnitFilter }: { id: string; unitFilter
             <h3 className="font-semibold">Activity log</h3>
             <span className="text-muted-foreground">newest first{unitFilter ? ` · unit ${unitFilter}` : " · all units"}</span>
             {unitFilter && <Button size="sm" variant="ghost" onClick={() => setUnitFilter("")}>show all</Button>}
+            <a className="ml-auto text-primary underline" href={evalApi.logUrl(id)} download={`log_${id}.tsv`}>Download full log</a>
           </div>
-          <ol className="max-h-[32rem] overflow-auto p-2 font-mono text-xs" aria-label="Activity log">
+          <ol className="h-[70vh] overflow-auto p-2 font-mono text-xs" aria-label="Activity log">
             {log.map((e, i) => (
               <li key={`${e.at}-${i}`} className={`flex gap-2 py-0.5 ${LEVEL_CLASS[e.level] ?? ""}`}>
                 <span className="shrink-0 tabular-nums">{new Date(e.at).toLocaleTimeString()}</span>

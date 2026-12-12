@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRightLeft, Download, FlaskConical, FolderOpen, FolderPlus, GitBranch, Lock, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
+import { setCurrentProject, useCurrentProject } from "@/hooks/useProject";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,8 +37,11 @@ const NONE = "none";
 /** Projects and their runs (UI spec §4.3, D-049): a project groups runs and all their branches. */
 export default function RunsPage() {
   const [params, setParams] = useSearchParams();
-  const selected = params.get("project") ?? ALL;
+  const stored = useCurrentProject();
+  // the URL wins (links to a project); otherwise the project chosen in the header (D-053)
   const projectsQuery = useQuery({ queryKey: ["projects"], queryFn: api.projects });
+  const known = (id: string) => id === NONE || !projectsQuery.data || projectsQuery.data.projects.some((p) => p.project_id === id);
+  const selected = params.get("project") ?? (known(stored) ? stored : ALL);
   const runsQuery = useQuery({ queryKey: ["runs", selected], queryFn: () => api.runs(selected || undefined) });
   const [projectDialog, setProjectDialog] = useState<"new" | "edit" | null>(null);
   const navigate = useNavigate();
@@ -51,7 +55,10 @@ export default function RunsPage() {
   const newRunOpen = params.get("new") === "1";
   const runs = runsQuery.data;
 
-  const select = (project: string) => setParams(project ? { project } : {});
+  const select = (project: string) => {
+    setCurrentProject(project);
+    setParams(project ? { project } : {});
+  };
   const refresh = async () => {
     await client.invalidateQueries({ queryKey: ["runs"] });
     await client.invalidateQueries({ queryKey: ["projects"] });

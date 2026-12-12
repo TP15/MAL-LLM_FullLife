@@ -299,6 +299,11 @@ frontend/src/routes/eval/…
   unit is part of the URL, so the way back from a run keeps it; without a choice the running or last active
   experiment opens. Progress has a case filter; an evaluation run links back to its experiment and unit.
   *Check:* context tests in `frontend/src/lib/lib.test.ts`; click-through run → back to the experiment.
+- [x] **M20 Projects for experiments (D-053).** Project switcher in the header; an experiment created in a
+  project puts its runs there and the Evaluation page lists the experiments of the current project; full-width
+  activity log with download.
+  *Check:* `test_experiment_runs_go_to_the_chosen_project`, `test_experiment_in_a_user_project_over_the_api`;
+  e2e specs; click-through project → experiment → pilot → Runs page.
 
 ## 8. Definition of done
 M1–M9 ticked; Q1–Q10 runnable from UI and CLI with the fake provider; tables A–C reproduce the ER 2025
