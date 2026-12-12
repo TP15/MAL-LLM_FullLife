@@ -325,6 +325,9 @@ frontend/src/routes/eval/…
   <case>" for its system description and analysis question. Inputs are pasted text as before (nothing new in the
   LCO); with the study fixtures this starts the E5 run in two clicks.
   *Check:* use-case tests in `frontend/src/lib/lib.test.ts`; click-through New run → L3 → stage 2 insert.
+- [x] **M25 Newest models selectable (D-056).** The settings dialog offers the newest models of Gemini, Claude
+  and OpenAI next to the unchanged defaults (`config.EXTRA_MODELS`).
+  *Check:* `test_newest_models_are_offered_next_to_the_defaults`.
 
 ## 8. Definition of done
 M1–M9 ticked; Q1–Q10 runnable from UI and CLI with the fake provider; tables A–C reproduce the ER 2025

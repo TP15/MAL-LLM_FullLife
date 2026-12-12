@@ -78,6 +78,15 @@ def test_allow_list_comes_from_settings(tmp_path: Path) -> None:
     assert openai["models"] == ["gpt-x"]
 
 
+def test_newest_models_are_offered_next_to_the_defaults(client: TestClient) -> None:
+    providers = {p["id"]: p for p in client.get("/v1/llm/models").json()["providers"]}
+    openai = providers["openai"]
+    assert openai["models"][:2] == [openai["default_main"], openai["default_light"]]  # defaults unchanged
+    assert {"gpt-6.3-astra", "gpt-6.2-sol"} <= set(openai["models"])
+    assert {"gemini-4-carbon", "gemini-4-hydrogen"} <= set(providers["gemini"]["models"])
+    assert {"claude-fable-5-2", "claude-haiku-5-5"} <= set(providers["anthropic"]["models"])
+
+
 def test_client_key_is_used_for_the_request_only(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     seen: dict[str, Any] = {}
 

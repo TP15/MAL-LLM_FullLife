@@ -33,6 +33,21 @@ DEFAULT_MODELS: dict[str, tuple[str, str]] = {
     "fake": ("fake-main", "fake-cheap"),
 }
 
+#: Further models the UI offers next to the defaults (D-056). The defaults stay the defaults, so experiments
+#: keep their models unless a model is chosen deliberately; the manifest records the model of every call.
+EXTRA_MODELS: dict[str, tuple[str, ...]] = {
+    "gemini": (
+        "gemini-4-carbon",
+        "gemini-4-neon",
+        "gemini-4-hydrogen",
+        "gemini-3.8-flash",
+        "gemini-3.5-flash-lite",
+    ),
+    "anthropic": ("claude-fable-5-2", "claude-haiku-5-5"),
+    "openai": ("gpt-6.3-astra", "gpt-6.2-sol"),
+    "fake": (),
+}
+
 
 class Caps(BaseSettings):
     """Configurable length caps (D-003), enforced at write time (D-013)."""
@@ -165,7 +180,7 @@ class Settings(BaseSettings):
     #: used for that request only and never stored or logged.
     client_llm_selection: bool = True
     #: Allow-list of selectable models per provider, e.g. ``{"gemini": ["gemini-3.1-pro-preview",
-    #: "gemini-3.1-flash-lite"]}``. Providers not listed offer their two default models.
+    #: "gemini-3.1-flash-lite"]}``. Providers not listed offer their two default models plus ``EXTRA_MODELS``.
     llm_allowed_models: dict[str, list[str]] = Field(default_factory=dict)
     #: Directory with the built web UI (``frontend/dist``); served at ``/`` when set.
     frontend_dist: str | None = None
@@ -197,9 +212,11 @@ class Settings(BaseSettings):
         return Path(self.eval_dir) if self.eval_dir else Path(__file__).resolve().parents[2] / "eval"
 
     def allowed_models(self, provider: str) -> list[str]:
-        """Models the UI may select for ``provider`` (configured allow-list or the defaults)."""
+        """Models the UI may select for ``provider``: the configured allow-list, else defaults + extras."""
         configured = self.llm_allowed_models.get(provider)
-        return list(configured) if configured else list(DEFAULT_MODELS[provider])
+        if configured:
+            return list(configured)
+        return list(dict.fromkeys([*DEFAULT_MODELS[provider], *EXTRA_MODELS.get(provider, ())]))
 
 
 @lru_cache
