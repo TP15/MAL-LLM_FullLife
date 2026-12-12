@@ -294,6 +294,11 @@ frontend/src/routes/eval/…
   down); pilot results can be shown in the Results tab ("Pilot results", marked in the footer).
   *Check:* `tests/unit/test_providers_wire.py` (fallback and no retry on other 400s);
   `test_pilot_runs_one_unit_per_condition` (pilot table).
+- [x] **M19 Experiment context on every tab.** A bar above Experiments, Progress, Results, Judges and Export
+  names the selected experiment (status, cases, conditions, link to its runs); the choice of experiment, tab and
+  unit is part of the URL, so the way back from a run keeps it; without a choice the running or last active
+  experiment opens. Progress has a case filter; an evaluation run links back to its experiment and unit.
+  *Check:* context tests in `frontend/src/lib/lib.test.ts`; click-through run → back to the experiment.
 
 ## 8. Definition of done
 M1–M9 ticked; Q1–Q10 runnable from UI and CLI with the fake provider; tables A–C reproduce the ER 2025

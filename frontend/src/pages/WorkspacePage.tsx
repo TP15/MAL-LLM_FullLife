@@ -13,6 +13,7 @@ import { useRun } from "@/hooks/useRun";
 import { useSettings } from "@/hooks/useSettings";
 import { WorkspaceProvider, type LcoTab } from "@/hooks/useWorkspace";
 import { ApiError } from "@/lib/api";
+import { evalLink } from "@/lib/evalContext";
 import { modelsUsed } from "@/lib/attribution";
 import { STAGES, type StageId } from "@/lib/types";
 import NotFound from "./NotFound";
@@ -110,7 +111,8 @@ export default function WorkspacePage() {
           <main className="min-w-0 flex-1 space-y-4">
             {lco.eval_tag && (
               <Banner tone="info" title={`Evaluation run (experiment ${lco.eval_tag.experiment_id}, unit ${lco.eval_tag.unit_id})`}>
-                This run was created by the evaluation module. Any gate it passed was approved by eval-auto only after a passing validator result. Treat it as read-only so the experiment stays reproducible.
+                This run was created by the evaluation module. Any gate it passed was approved by eval-auto only after a passing validator result. Treat it as read-only so the experiment stays reproducible.{" "}
+                <Link className="text-primary underline" to={evalLink(lco.eval_tag.experiment_id, "progress", lco.eval_tag.unit_id)}>Back to the experiment</Link>
               </Banner>
             )}
             {switched && (

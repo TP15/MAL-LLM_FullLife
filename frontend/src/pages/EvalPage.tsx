@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Download, FlaskConical, FolderOpen, Pause, Play, Square } from "lucide-react";
 import { toast } from "sonner";
 import { AppHeader } from "@/components/layout/AppHeader";
@@ -15,17 +15,33 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { notifyError } from "@/hooks/useAction";
 import { useSettings } from "@/hooks/useSettings";
 import { evalApi, evalKeyHeaders } from "@/lib/api";
+import { defaultExperiment } from "@/lib/evalContext";
 import { formatBytes, formatElapsed, formatNumber } from "@/lib/format";
 import type { EvalDryRun, EvalExperiment, EvalTable } from "@/lib/types";
 
 const SELECT = "h-9 rounded-md border border-input bg-background px-2 text-sm";
 
 /** Evaluation section (WP7 FR-32 - FR-35): cases, experiments, progress, results, judges, export. */
+const TABS = ["cases", "experiments", "progress", "results", "judges", "export"];
+
 export default function EvalPage() {
-  const [selected, setSelected] = useState<string>("");
-  const [tab, setTab] = useState("experiments");
+  const [params, setParams] = useSearchParams();
   const experiments = useQuery({ queryKey: ["eval", "experiments"], queryFn: evalApi.experiments, refetchInterval: 5000 });
-  const current = selected || experiments.data?.[0]?.id || "";
+  const list = experiments.data ?? [];
+  const requested = params.get("exp") ?? "";
+  const current = list.some((x) => x.id === requested) ? requested : defaultExperiment(list);
+  const tab = TABS.includes(params.get("tab") ?? "") ? (params.get("tab") as string) : "experiments";
+  const unit = params.get("unit") ?? "";
+  /** One place that changes the context; switching the experiment drops a unit focus of the old one. */
+  const go = (next: { exp?: string; tab?: string; unit?: string }) => {
+    const exp = next.exp ?? current;
+    const q: Record<string, string> = { tab: next.tab ?? tab };
+    if (exp) q.exp = exp;
+    const u = next.exp && next.exp !== current ? "" : next.unit ?? unit;
+    if (u) q.unit = u;
+    setParams(q);
+  };
+  const exp = list.find((x) => x.id === current);
   return (
     <div className="min-h-screen">
       <AppHeader />
@@ -34,33 +50,50 @@ export default function EvalPage() {
           <FlaskConical className="h-5 w-5 text-primary" aria-hidden />
           <h1 className="text-xl font-semibold">Evaluation</h1>
           <span className="text-sm text-muted-foreground">Experiments Q1–Q10: historical MAL-LLM process vs. the new copilots on the reference cases</span>
-          <div className="ml-auto flex items-center gap-2">
-            <Label htmlFor="eval-exp" className="text-sm text-muted-foreground">Experiment</Label>
-            <select id="eval-exp" className={SELECT} value={current} onChange={(e) => setSelected(e.target.value)}>
-              {(experiments.data ?? []).map((x) => (
-                <option key={x.id} value={x.id}>{x.id} · {x.status}</option>
-              ))}
-              {!experiments.data?.length && <option value="">none yet</option>}
-            </select>
-          </div>
         </div>
-        <Tabs value={tab} onValueChange={setTab}>
+        <Tabs value={tab} onValueChange={(t) => go({ tab: t })}>
           <TabsList>
-            {["cases", "experiments", "progress", "results", "judges", "export"].map((t) => (
+            {TABS.map((t) => (
               <TabsTrigger key={t} value={t} className="capitalize">{t}</TabsTrigger>
             ))}
           </TabsList>
+          {tab !== "cases" && <ExperimentContext list={list} exp={exp} onSelect={(id) => go({ exp: id })} />}
           <TabsContent value="cases"><CasesTab /></TabsContent>
           <TabsContent value="experiments">
-            <ExperimentsTab current={current} onSelect={(id) => { setSelected(id); }} onProgress={() => setTab("progress")} />
+            <ExperimentsTab current={current} onSelect={(id) => go({ exp: id })} onProgress={() => go({ tab: "progress" })} />
           </TabsContent>
-          <TabsContent value="progress">{current ? <ProgressTab id={current} /> : <NoExperiment />}</TabsContent>
-          <TabsContent value="results">{current ? <ResultsTab id={current} all={experiments.data ?? []} /> : <NoExperiment />}</TabsContent>
+          <TabsContent value="progress">{current ? <ProgressTab id={current} unitFilter={unit} setUnitFilter={(u) => go({ unit: u })} /> : <NoExperiment />}</TabsContent>
+          <TabsContent value="results">{current ? <ResultsTab id={current} all={list} /> : <NoExperiment />}</TabsContent>
           <TabsContent value="judges">{current ? <JudgesTab id={current} /> : <NoExperiment />}</TabsContent>
           <TabsContent value="export">{current ? <ExportTab id={current} /> : <NoExperiment />}</TabsContent>
         </Tabs>
       </div>
     </div>
+  );
+}
+
+/** The experiment every tab refers to, shown above the tab content so the context is never implicit. */
+function ExperimentContext({ list, exp, onSelect }: { list: EvalExperiment[]; exp: EvalExperiment | undefined; onSelect: (id: string) => void }) {
+  return (
+    <section className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm" aria-label="Selected experiment">
+      <Label htmlFor="eval-exp" className="font-medium">Experiment</Label>
+      <select id="eval-exp" className={SELECT} value={exp?.id ?? ""} onChange={(e) => onSelect(e.target.value)}>
+        {list.map((x) => (
+          <option key={x.id} value={x.id}>{x.id} · {x.status}</option>
+        ))}
+        {!list.length && <option value="">none yet</option>}
+      </select>
+      {exp && (
+        <>
+          <Badge variant={exp.status === "running" ? "default" : "outline"} className="capitalize">{exp.status}</Badge>
+          <span className="min-w-0 flex-1 truncate text-muted-foreground" title={exp.question}>{exp.title}</span>
+          <span className="text-muted-foreground">cases {exp.cases.join(", ") || "–"} · conditions {exp.conditions.map((c) => c.id).join(", ")}</span>
+          {exp.project_id && (
+            <Link className="text-primary underline" to={`/?project=${encodeURIComponent(exp.project_id)}`}>all runs of this experiment</Link>
+          )}
+        </>
+      )}
+    </section>
   );
 }
 
@@ -347,10 +380,10 @@ function since(iso: string | null | undefined, now: number): string {
   return iso ? formatElapsed(Math.max(0, now - new Date(iso).getTime())) : "–";
 }
 
-function ProgressTab({ id }: { id: string }) {
+function ProgressTab({ id, unitFilter, setUnitFilter }: { id: string; unitFilter: string; setUnitFilter: (unit: string) => void }) {
   const { settings } = useSettings();
   const qc = useQueryClient();
-  const [unitFilter, setUnitFilter] = useState("");
+  const [caseFilter, setCaseFilter] = useState("");
   const status = useQuery({
     queryKey: ["eval", "status", id],
     queryFn: () => evalApi.status(id),
@@ -360,11 +393,16 @@ function ProgressTab({ id }: { id: string }) {
   const running = s?.status === "running";
   const now = useNow(running);
   if (!s) return <p className="text-sm text-muted-foreground">Loading…</p>;
-  const units = s.unit_list ?? [];
+  const allUnits = s.unit_list ?? [];
+  const caseIds = [...new Set(allUnits.map((u) => u.case_id).filter(Boolean))];
+  const units = caseFilter ? allUnits.filter((u) => u.case_id === caseFilter) : allUnits;
   const relevant = units.filter((u) => u.pilot === !!s.last_start_pilot && !u.unit_id.startsWith("fixed:"));
   const finished = relevant.filter((u) => UNIT_DONE.has(u.status)).length;
   const active = units.filter((u) => u.status === "running");
-  const log = [...(s.log ?? [])].reverse().filter((e) => !unitFilter || e.unit_id === unitFilter);
+  const shown = new Set(units.map((u) => u.unit_id));
+  const log = [...(s.log ?? [])]
+    .reverse()
+    .filter((e) => (unitFilter ? e.unit_id === unitFilter : !caseFilter || !e.unit_id || shown.has(e.unit_id)));
   const resume = async () => {
     try {
       await evalApi.start(id, !!s.last_start_pilot, null, evalKeyHeaders(settings.providers));
@@ -421,6 +459,15 @@ function ProgressTab({ id }: { id: string }) {
         <Banner tone="error" title={`${s.failures.length} failed units`}>
           <ul className="list-disc pl-4">{s.failures.slice(0, 10).map((f) => <li key={f.unit_id}><span className="font-mono">{f.unit_id}</span>: {f.reason}</li>)}</ul>
         </Banner>
+      )}
+      {caseIds.length > 1 && (
+        <div className="flex items-center gap-2 text-sm">
+          <Label htmlFor="eval-case">Case</Label>
+          <select id="eval-case" className={SELECT} value={caseFilter} onChange={(e) => { setCaseFilter(e.target.value); setUnitFilter(""); }}>
+            <option value="">all cases</option>
+            {caseIds.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </div>
       )}
       <div className="grid gap-4 xl:grid-cols-2">
         <div className="overflow-auto rounded-lg border border-border">

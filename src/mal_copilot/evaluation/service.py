@@ -21,6 +21,7 @@ from mal_copilot.evaluation.store import EvalStore, build_kv
 from mal_copilot.evaluation.tables import Format, TableId, build_table
 from mal_copilot.llm.call_record import read_record
 from mal_copilot.llm.factory import has_credentials
+from mal_copilot.projects import evaluation_project_id
 from mal_copilot.storage.base import BlobStore
 from mal_copilot.storage.repository import LCORepository
 
@@ -154,6 +155,7 @@ class EvaluationService:
         pilot = Counter(u.status for u in doc.units if u.pilot and not u.unit_id.startswith("fixed:"))
         out: dict[str, Any] = {
             "id": doc.id,
+            "project_id": evaluation_project_id(doc.id),
             "title": spec.title,
             "question": spec.question,
             "generation": spec.generation,
