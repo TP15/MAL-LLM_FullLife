@@ -22,7 +22,7 @@ No milestone changes a claim of the paper; behaviour changes are recorded as ADR
 - [x] **M5 Common stage-service skeleton.** Versioned storing, run results and human-edit decisions are
   implemented once in `StageService`; stage 3 records the source artifact of a manual edit like stages 1
   and 2. Check: unit tests, demo oracle unchanged.
-- [ ] **M6 API routers.** `api/app.py` split into stage routers; the duplicate route
+- [x] **M6 API routers.** `api/app.py` split into stage routers; the duplicate route
   `simulation/configure` is removed (the UI and CLI use `simulation/generate` / the service); the legacy
   `/generate-mal` key handling goes through `llm_access`. Check: `test_e2e_and_api.py`, `test_ui_api.py`.
 - [ ] **M7 Evaluation engine split.** Pure helpers of `evaluation/experiments.py` (manifest hashes, prices,
