@@ -14,7 +14,7 @@ No milestone changes a claim of the paper; behaviour changes are recorded as ADR
 - [x] **M2 Replay conditions on named inputs (D-060).** Stage services pass the current artifact and the
   instruction of a refinement as `CallContext.sections`; the fake provider's round conditions read them
   instead of cutting the prompt at copied marker strings. Check: `test_study_e5.py`, `check_replay.py`.
-- [ ] **M3 One answer source per run (D-061).** The token ledger rejects a call whose source (live, a named
+- [x] **M3 One answer source per run (D-061).** The token ledger rejects a call whose source (live, a named
   replay set, the server's fixtures) differs from the run's earlier calls (HTTP 409 `ANSWER_SOURCE_MIXED`).
   Check: `test_llm_layer.py::test_a_run_never_mixes_recorded_and_live_answers`.
 - [ ] **M4 Origin of gate events (D-062).** Every gate event records where it came from (`ui`, `cli`,

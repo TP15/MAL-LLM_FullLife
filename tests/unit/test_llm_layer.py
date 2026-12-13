@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from pydantic import BaseModel
 
-from mal_copilot.errors import FixtureMissing, LLMOutputError, LLMTransportError
+from mal_copilot.errors import AnswerSourceMixed, FixtureMissing, LLMOutputError, LLMTransportError
 from mal_copilot.lco.models import StageId
 from mal_copilot.llm.base import CallContext, ProviderClient, RawResponse, parse_structured
 from mal_copilot.llm.fake import FakeLLMClient
@@ -69,6 +69,24 @@ def test_ledger_records_success_and_failure(repo, run_id) -> None:
         system="s", prompt="p", schema=Pair, ctx=CTX
     )
     assert len(repo.get_run(run_id).token_ledger) == 2
+
+
+def test_a_run_never_mixes_recorded_and_live_answers(repo, run_id) -> None:
+    """D-061: once a run has answers from one source (live, a replay set), no other source answers in it."""
+    ctx = CallContext(run_id, StageId.DSL, "generation")
+    replay = LedgerLLMClient(FakeLLMClient(script=[{"name": "a", "count": 1}] * 2), repo)
+    replay.generate_structured(system="s", prompt="p", schema=Pair, ctx=ctx, model="replay:demo")
+    replay.generate_structured(system="s", prompt="p", schema=Pair, ctx=ctx, model="replay:demo")
+    with pytest.raises(AnswerSourceMixed):
+        replay.generate_structured(system="s", prompt="p", schema=Pair, ctx=ctx, model="replay:e5-study")
+
+    class Live(FakeLLMClient):
+        pass
+
+    live = LedgerLLMClient(Live(script=[{"name": "a", "count": 1}], provider="gemini"), repo)
+    with pytest.raises(AnswerSourceMixed):
+        live.generate_structured(system="s", prompt="p", schema=Pair, ctx=ctx, model="gemini-x")
+    assert len(repo.get_run(run_id).token_ledger) == 2  # rejected calls are not recorded
 
 
 def test_recording_client_writes_fake_layout(tmp_path: Path) -> None:

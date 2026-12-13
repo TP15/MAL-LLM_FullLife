@@ -77,6 +77,7 @@ from mal_copilot.api.llm_access import (
 )
 from mal_copilot.config import get_settings
 from mal_copilot.errors import (
+    AnswerSourceMixed,
     CapExceeded,
     InvalidTransition,
     LLMOutputError,
@@ -224,6 +225,7 @@ _STATUS = {
     LLMNotConfigured: 422,
     LLMTransportError: 502,
     ImageRejected: 422,
+    AnswerSourceMixed: 409,
     BaseLanguageError: 422,
 }
 
