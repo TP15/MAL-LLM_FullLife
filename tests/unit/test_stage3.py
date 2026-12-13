@@ -87,10 +87,81 @@ def test_and_step_needs_all_parents(toy) -> None:
     assert all(math.isinf(it.times["inst:a1.both"]) for it in raw.iterations)
 
 
-def test_enabled_defense_blocks_children(toy) -> None:
+def test_enabled_defense_does_not_block_an_or_step(toy) -> None:
+    """MAL semantics as in mal-simulator (D-059): a defense never blocks an OR step with an attack parent."""
     view, spec = toy
     raw = engine.run(view, spec, toy_config(iterations=50), variant="guarded")
-    assert all(math.isinf(it.times["inst:a1.step2"]) for it in raw.iterations)
+    assert all(not math.isinf(it.times["inst:a1.step2"]) for it in raw.iterations)
+
+
+GUARDED = """#id: "org.test.guarded"
+#version: "1.0.0"
+category T {
+  asset A {
+    | start -> a, b
+    | a [Exponential(1.0)] -> both
+    | b [Exponential(1.0)] -> both
+    & both
+    # guard -> both
+  }
+  asset B {
+    | reach -> needsPeer
+    & needsPeer
+    E peerExists <- peers -> needsPeer
+  }
+}
+associations {
+  B [owner] * <-- Peering --> * [peers] B
+}
+"""
+
+
+def _guarded_config(
+    entry: tuple[str, str], target: tuple[str, str], defenses: list | None = None
+) -> SimulationConfig:
+    return SimulationConfig.model_validate(
+        {
+            "scenario_name": "guarded",
+            "attackers": [{"name": "att", "entry_points": [{"asset_id": entry[0], "attack_step": entry[1]}]}],
+            "targets": [{"asset_id": target[0], "attack_step": target[1]}],
+            "defense_states": defenses or [],
+            "monte_carlo": {"iterations": 20, "seed": 1, "time_horizon": 1e6},
+        }
+    )
+
+
+def test_enabled_defense_blocks_an_and_step() -> None:
+    view = LanguageView.from_source(GUARDED)
+    spec = InstanceSpec(assets=[{"id": "a1", "name": "A1", "type": "A", "source_component": "c"}], links=[])
+    open_ = engine.run(view, spec, _guarded_config(("a1", "start"), ("a1", "both")))
+    assert all(not math.isinf(it.times["inst:a1.both"]) for it in open_.iterations)
+    guarded = engine.run(
+        view,
+        spec,
+        _guarded_config(
+            ("a1", "start"), ("a1", "both"), [{"asset_id": "a1", "defense": "guard", "enabled": True}]
+        ),
+    )
+    assert all(math.isinf(it.times["inst:a1.both"]) for it in guarded.iterations)
+
+
+def test_existence_condition_follows_the_model() -> None:
+    """``E`` is a condition, not an attack step: met -> not necessary, unmet -> blocks (mal-simulator)."""
+    view = LanguageView.from_source(GUARDED)
+    alone = InstanceSpec(assets=[{"id": "b1", "name": "B1", "type": "B", "source_component": "c"}], links=[])
+    raw = engine.run(view, alone, _guarded_config(("b1", "reach"), ("b1", "needsPeer")))
+    assert all(math.isinf(it.times["inst:b1.needsPeer"]) for it in raw.iterations)
+    pair = InstanceSpec.model_validate(
+        {
+            "assets": [
+                {"id": "b1", "name": "B1", "type": "B", "source_component": "c"},
+                {"id": "b2", "name": "B2", "type": "B", "source_component": "c"},
+            ],
+            "links": [{"source_id": "b1", "field": "peers", "target_id": "b2"}],
+        }
+    )
+    raw = engine.run(view, pair, _guarded_config(("b1", "reach"), ("b1", "needsPeer")))
+    assert all(it.times["inst:b1.needsPeer"] == 0.0 for it in raw.iterations)
 
 
 def test_seeded_runs_are_reproducible(toy) -> None:
@@ -161,8 +232,9 @@ def test_metrics_aggregate_and_delta(toy) -> None:
     p = flat["baseline.inst:a1.step2.p_success"]
     analytic = 1 - 2 * math.exp(-1.5) + math.exp(-3)  # P(Exp(1) + Exp(0.5) <= 3)
     assert abs(p - analytic) < 0.04
-    assert flat["guarded.inst:a1.step2.p_success"] == 0.0
-    assert flat["guarded.inst:a1.step2.delta_p_success"] == pytest.approx(-p)
+    # the guard sits on an OR step with an attack parent: it does not block it (D-059), so nothing changes
+    assert flat["guarded.inst:a1.step2.p_success"] == p
+    assert flat["guarded.inst:a1.step2.delta_p_success"] == 0.0
     assert (
         flat["baseline.inst:a1.step2.ttc_p10"]
         <= flat["baseline.inst:a1.step2.ttc_median"]

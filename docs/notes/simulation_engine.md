@@ -19,16 +19,30 @@ For iteration *i*, every attack step *v* receives a sampled time-to-compromise `
 states are fixed (configuration > instance model > language default). With entry points *E*:
 
 ```
-T(v) = 0                                         if v ∈ E
-T(v) = ∞                                         if an enabled defense is a parent of v
+T(v) = 0                                         if v ∈ E (never blocked: an assumption)
+T(v) = ∞                                         if mal-simulator considers v blocked
 T(v) = min_{p ∈ parents(v)} T(p) + ttc(v)        if v is an OR step
-T(v) = max_{p ∈ parents(v)} T(p) + ttc(v)        if v is an AND step (attack-step parents)
+T(v) = max_{p ∈ necessary parents(v)} T(p) + ttc(v)   if v is an AND step
 ```
+
+**Which steps are blocked and which parents are necessary is taken from mal-simulator** (D-059):
+the engine calls `malsim.mal_simulator.graph_utils.node_is_blocked` and
+`malsim.mal_simulator.graph_processing.calculate_necessity` (mal-simulator 3.3.1, pinned) on the
+mal-toolbox attack graph, once per set of enabled defenses (cached). In MAL terms: a condition
+(enabled defense, `E` whose requirement resolves to no asset, `!E` whose requirement resolves to an
+asset) blocks an AND child; it blocks an OR child only if *all* parents of that child are blocking
+conditions. A disabled defense and a met `E`/`!E` requirement are not necessary for their AND
+children. The engine only adds the Monte Carlo loop (sampling, min/max propagation), which
+mal-simulator does not offer as repeated earliest-compromise sampling.
 
 `T` is computed with a Dijkstra-style label-setting algorithm (non-negative weights, each node
 settled once). A target counts as compromised if `T(target) ≤ H` (time horizon). The *critical
-path* follows, from the target backwards, the parent that determined `T` (for AND steps the parent
-with the largest time).
+path* follows, from the target backwards, the parent that determined `T` (for AND steps the
+necessary parent with the largest time).
+
+With TTCs ignored, the engine reaches exactly the steps of the qualitative reachability analysis
+(`docs/notes/analysis.md`); `tests/unit/test_semantics_agreement.py` checks this on the demo, L1–L3 and
+a toy language with a guarded AND step, an existence condition and a defense on an OR step.
 
 ## 3. Distributions
 
@@ -55,19 +69,15 @@ and the defense draws in a fixed, sorted order **before** applying the variant. 
 variants see identical random numbers, and differences between variants are caused only by the
 changed defense states (paired comparison). Tested in `test_common_random_numbers_across_variants`.
 
-## 5. Open point: defenses that reach OR steps
+## 5. Change in engine 1.1 (D-059)
 
-mal-simulator blocks an AND step if *any* parent defense is enabled, but an OR step only if *all*
-its parents block it; a disabled defense is not a precondition of an AND step. The engine above
-blocks every child of an enabled defense, i.e. it treats OR children like AND children. For
-languages that follow the MAL pattern (guarded steps are AND steps - enforced by the prompt and
-reported by the `MAL_DEFENSE_GUARDS_OR_STEP` lint) both semantics give identical results; this was
-verified on the demo case (identical metrics before and after converting its guarded steps to AND
-steps). Aligning the OR case with mal-simulator is a one-line change in `_propagate`; it is left
-open until the simulation method is confirmed by the owner (D-010).
+Engine 1.0 blocked every child of an enabled defense (also OR steps and guarded entry points) and
+treated `E`/`!E` steps like attack steps (an AND step with an existence parent was never reached).
+Engine 1.1 uses the mal-simulator rules above. For the demo and the reference cases L1–L3 (and the
+study case E5, which uses the L3 language) the metrics are byte-identical apart from the engine
+version: none of them has a defense on an OR step or an existence step.
 
 ## 6. Not modelled
 
-`E`/`!E` existence steps, model effects (`+>`, `->` overrides at runtime) and detectors are not
-simulated; existence steps are treated like ordinary steps of the graph. The demo languages do not
-use them.
+Model effects (`+>`, `->` overrides at runtime) and detectors are not simulated. Existence steps are
+conditions evaluated once from the instance model (mal-toolbox `existence_status`), as in mal-simulator.

@@ -8,6 +8,7 @@
 | 4 | `WP5_stage3_simulation_copilot.md` | Stage 3: config, simulation, metrics, cited report, E2E case study |
 | 5 | `WP4b_maltoolbox_analysis.md` | mal-toolbox: validation of model files, qualitative attack-graph analysis |
 | 6 | `WP7_evaluation_module.md` | Evaluation section: experiments Q1–Q10, scorers, LLM judges, paper tables |
+| 7 | `WP8_refactoring.md` | Refactoring after the system review: engine semantics from mal-simulator, replay, UI resets |
 
 Supporting files: `DECISIONS.md` (read first, every session), `GCP_SETUP.md` (cloud resources).
 

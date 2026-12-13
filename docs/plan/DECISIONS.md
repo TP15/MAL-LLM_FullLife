@@ -53,7 +53,7 @@ Initial stage generation keeps the proven single-purpose prompt (regression-neut
 questions and glossary text are extracted in a second, cheaper call. `affected_elements` are always computed
 deterministically from artifact diffs, never taken from the LLM.
 
-### D-010 Monte Carlo method for stage 3 — PROPOSED (decided in WP5 M1: own engine, see below; owner to confirm)
+### D-010 Monte Carlo method for stage 3 — PROPOSED (decided in WP5 M1: own engine, see below; semantics replaced by D-059)
 Use mal-simulator if the pinned version supports TTC sampling with seeds and repeated runs. Otherwise implement
 TTC sampling + earliest-compromise propagation over the mal-toolbox attack graph (OR = min, AND = max over
 parents, plus sampled TTC). Record which one and why; it must be described in the paper.
@@ -167,7 +167,7 @@ mismatches, does not check lower multiplicities, and aborts at the first other f
 `TBX_*` codes, and builds the toolbox `Model`/`AttackGraph` only when no error was found. The stage-2 conformance
 checker (WP4) stays the stage-2 validator; the new checker serves models that do not come from the copilot.
 
-### D-027 Qualitative reachability semantics — PROPOSED
+### D-027 Qualitative reachability semantics — PROPOSED (the engine follows the same rules since D-059)
 The WP4b analyses decide reachability as the least fixpoint of the MAL rules: entry points are reached; an OR step
 needs one reached attack-step parent; an AND step needs all its attack-step parents and every condition parent to
 hold (defense not enabled, `E` requirement met, `!E` requirement not met). Conditions never block OR steps. TTCs are
@@ -545,3 +545,33 @@ description) never counts. E5 uses keyword patterns for F1 and F2 (English and G
 cannot combine the correction with other requested changes, and a request that describes the fault without any
 keyword is not recognised; the moderation notes say so. `check_replay.py` covers unrelated requests,
 regeneration, German requests and a hand correction followed by an unrelated request.
+
+### D-059 Engine semantics from mal-simulator — ACCEPTED (owner, December 2026; settles the open point of D-010/D-027)
+The owner wants the MAL semantics of the simulation to come only from the MAL tooling, not from own rules.
+mal-toolbox 2.11 builds the attack graph but no longer contains traversal rules (its `analyzers` package is
+empty); they live in mal-simulator (same mal-lang project, requires mal-toolbox ≥ 2.11). Decision: the
+stage-3 engine calls `malsim.mal_simulator.graph_utils.node_is_blocked` and
+`malsim.mal_simulator.graph_processing.calculate_necessity` (mal-simulator 3.3.1, pinned) on the mal-toolbox
+attack graph and keeps only the Monte Carlo loop (seeded sampling, earliest-compromise propagation, common
+random numbers - D-010, D-011), which mal-simulator does not offer. Effects: a defense no longer blocks an OR
+step that has an attack parent; entry points are never blocked; `E`/`!E` are conditions from the instance
+model. Engine version `mal-copilot-mc-1.1`. The qualitative reachability (D-027) already follows these
+rules; a test checks that both reach the same steps. Demo, L1–L3 and E5 metrics are unchanged apart from the
+version string (none has a defense on an OR step or an existence step). mal-simulator writes
+`logs/malsim_log.txt` relative to the working directory on import; it is imported once from the temp
+directory (`validators/maltoolbox_env.malsim_rules`).
+
+### D-060 Replay conditions read named call inputs — ACCEPTED (owner, December 2026; refines D-058)
+The D-058 conditions cut the prompt at marker strings copied from the stage services; rewording a prompt
+would have switched a correction off without an error. Decision: a refinement call carries its inputs as
+`CallContext.sections` (`current` = the current artifact as the prompt shows it, `instruction` = the
+analyst's request); a `*.when.json` keeps only `current.fixed` and `instruction.pattern`. The sections are
+metadata of the call, never sent to a provider. Behaviour of E5 is unchanged (`check_replay.py`).
+
+### D-061 One answer source per run — ACCEPTED (owner, December 2026; closes the gap noted in D-057)
+D-057 allowed switching to replay mode in the UI but nothing prevented a run from mixing live and recorded
+answers, which breaks the round counting of D-055 and the interpretation of a run. Decision: the token
+ledger rejects a call whose answer source differs from the run's earlier calls (sources: `live`, a named
+replay set `replay:<set>`, `fake` = the server's own fixtures), with HTTP 409 `ANSWER_SOURCE_MIXED`. Live
+providers and models may still change within a run (all of them are `live`). A branch run has its own ledger
+and may use another source.
