@@ -32,6 +32,7 @@ from mal_copilot.lco import protocol
 from mal_copilot.lco.assembler import assemble
 from mal_copilot.lco.export import export_run, import_run
 from mal_copilot.lco.models import StageId, ValidationResult
+from mal_copilot.lco.origin import set_origin
 from mal_copilot.pipeline import (
     Copilots,
     analyse_run,
@@ -48,6 +49,14 @@ from mal_copilot.stages.stage3_sim.config_schema import SimulationConfig
 from mal_copilot.validators.toolbox_model import ToolboxModelChecker, load_language, parse_model
 
 app = typer.Typer(help="LLM copilots across the MAL lifecycle.", no_args_is_help=True)
+
+
+@app.callback()
+def _main() -> None:
+    """LLM copilots across the MAL lifecycle."""
+    set_origin("cli")  # gate events of this process come from the command line (D-062)
+
+
 runs_app = typer.Typer(help="Inspect, export and import runs.", no_args_is_help=True)
 dsl_app = typer.Typer(help="Stage 1: MAL language.", no_args_is_help=True)
 instance_app = typer.Typer(help="Stage 2: instance model.", no_args_is_help=True)

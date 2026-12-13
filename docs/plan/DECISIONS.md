@@ -575,3 +575,11 @@ ledger rejects a call whose answer source differs from the run's earlier calls (
 replay set `replay:<set>`, `fake` = the server's own fixtures), with HTTP 409 `ANSWER_SOURCE_MIXED`. Live
 providers and models may still change within a run (all of them are `live`). A branch run has its own ledger
 and may use another source.
+
+### D-062 Gate events record their origin; the evaluation actor is reserved — ACCEPTED (owner, December 2026)
+The actor of a gate event is a name the client sends; the human approval of the Validated Handoff Protocol
+rested on it alone, and a client could have claimed to be the evaluation engine (`eval-auto`). Decision: every
+gate event records its `origin` - `api` (web UI or another HTTP client), `cli` or `eval` - taken from the calling
+code path (a context variable set by the CLI and by the evaluation engine per unit), never from the request.
+The API refuses the actor `eval-auto` (HTTP 422). Events written before D-062 have no origin. The prototype keeps
+its shared access code (D-033); a per-person login is out of scope and would replace the free actor name.

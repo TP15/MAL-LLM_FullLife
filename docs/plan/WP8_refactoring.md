@@ -17,8 +17,8 @@ No milestone changes a claim of the paper; behaviour changes are recorded as ADR
 - [x] **M3 One answer source per run (D-061).** The token ledger rejects a call whose source (live, a named
   replay set, the server's fixtures) differs from the run's earlier calls (HTTP 409 `ANSWER_SOURCE_MIXED`).
   Check: `test_llm_layer.py::test_a_run_never_mixes_recorded_and_live_answers`.
-- [ ] **M4 Origin of gate events (D-062).** Every gate event records where it came from (`ui`, `cli`,
-  `eval`); the API refuses the reserved evaluation actor. Check: `test_protocol.py`, `test_ui_api.py`.
+- [x] **M4 Origin of gate events (D-062).** Every gate event records where it came from (`ui`, `cli`,
+  `eval`); the API refuses the reserved evaluation actor. Check: `test_ui_api.py`, `test_eval_lifecycle.py`.
 - [ ] **M5 Common stage-service skeleton.** Versioned storing, run results and human-edit decisions are
   implemented once in `StageService`; stage 3 records the source artifact of a manual edit like stages 1
   and 2. Check: unit tests, demo oracle unchanged.

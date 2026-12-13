@@ -54,13 +54,13 @@ import logging
 import zipfile
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
-from pydantic import BaseModel, SecretStr, ValidationError
+from pydantic import AfterValidator, BaseModel, SecretStr, ValidationError
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -91,6 +91,7 @@ from mal_copilot.lco import protocol
 from mal_copilot.lco.assembler import assemble
 from mal_copilot.lco.export import export_run, import_run
 from mal_copilot.lco.models import ArtifactKind, StageId
+from mal_copilot.lco.origin import EVAL_ACTOR, ApiOriginMiddleware
 from mal_copilot.lco.timing import gate_timings, gate_timings_csv
 from mal_copilot.llm.base import CallContext
 from mal_copilot.llm.call_record import read_record
@@ -133,6 +134,19 @@ def get_copilots() -> Copilots:
     return build_copilots(get_settings())
 
 
+def _human_actor(value: str) -> str:
+    """Actor names from the API are never the evaluation engine's reserved name (D-062).
+
+    An empty actor is left to the protocol, which answers ``ACTOR_REQUIRED`` where a human is needed.
+    """
+    if value.strip().lower() == EVAL_ACTOR:
+        raise ValueError(f"'{EVAL_ACTOR}' is reserved for automatic approvals of the evaluation engine")
+    return value
+
+
+Actor = Annotated[str, AfterValidator(_human_actor)]
+
+
 class PromptBody(BaseModel):
     prompt: str
 
@@ -143,50 +157,50 @@ class BaseLanguageBody(BaseModel):
 
 class InstructionBody(BaseModel):
     instruction: str
-    actor: str = "user"
+    actor: Actor = "user"
 
 
 class EditBody(BaseModel):
     content: dict[str, Any]
     rationale: str | None = None
-    actor: str = "user"
+    actor: Actor = "user"
 
 
 class ReferenceRunBody(BaseModel):
-    actor: str
+    actor: Actor
     project_id: str | None = None
 
 
 class TextBody(BaseModel):
     text: str
-    actor: str = "user"
+    actor: Actor = "user"
 
 
 class ApproveBody(BaseModel):
-    actor: str
+    actor: Actor
     comment: str | None = None
 
 
 class OverrideBody(BaseModel):
-    actor: str
+    actor: Actor
     decision_ids: list[str]
     reason: str
 
 
 class ReopenBody(BaseModel):
-    actor: str
+    actor: Actor
     reason: str
 
 
 class BranchBody(BaseModel):
     stage: StageId
-    actor: str
+    actor: Actor
     reason: str
     name: str | None = None
 
 
 class SendBackBody(BaseModel):
-    actor: str
+    actor: Actor
     components: list[str] | None = None  # gap components to send; None = all open gaps
     include_diagnostics: bool = True
     note: str | None = None
@@ -195,17 +209,17 @@ class SendBackBody(BaseModel):
 
 
 class ChangeRequestBody(BaseModel):
-    actor: str
+    actor: Actor
     artifact_id: str | None = None  # default: the latest change request of stage 1
 
 
 class CorrectionBody(BaseModel):
-    actor: str
+    actor: Actor
     text: str
 
 
 class AnswerBody(BaseModel):
-    actor: str
+    actor: Actor
     resolution: str
 
 
@@ -251,6 +265,8 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    app.add_middleware(ApiOriginMiddleware)  # gate events of requests have origin "api" (D-062)
 
     # Access code of a public deployment (D-033); a no-op unless MALC_ACCESS_TOKEN is set.
     access.install(app, get_settings().access_token)

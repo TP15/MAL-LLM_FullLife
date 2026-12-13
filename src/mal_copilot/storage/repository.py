@@ -50,6 +50,7 @@ from mal_copilot.lco.models import (
     ValidationResult,
     utcnow,
 )
+from mal_copilot.lco.origin import current_origin
 from mal_copilot.storage.base import BlobRef, DocumentStore
 
 T = TypeVar("T")
@@ -409,7 +410,7 @@ class LCORepository:
 
         def change(lco: LifecycleContext) -> GateEvent:
             event = GateEvent(
-                **draft.model_dump(),
+                **(draft.model_dump() | {"origin": draft.origin or current_origin()}),
                 event_id=next_sequential_id("G", [e.event_id for e in lco.gate_events]),
                 timestamp=utcnow(),
             )

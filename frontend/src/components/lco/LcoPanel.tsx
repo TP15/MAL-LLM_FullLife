@@ -337,7 +337,7 @@ function GateLog({ lco }: { lco: LCO }) {
         <li key={e.event_id}>
           <span className="absolute -left-1.5 mt-1.5 h-3 w-3 rounded-full border border-background bg-primary" aria-hidden />
           <p>
-            <strong>{e.action}</strong> gate {STAGES.indexOf(e.stage) + 1} by {e.actor}
+            <strong>{e.action}</strong> gate {STAGES.indexOf(e.stage) + 1} by {e.actor}{e.origin && e.origin !== "api" ? ` (${e.origin})` : ""}
           </p>
           <p className="text-xs text-muted-foreground">
             {e.event_id} · {formatTime(e.timestamp)}

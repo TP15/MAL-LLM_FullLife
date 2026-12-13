@@ -135,6 +135,7 @@ export interface GateEvent {
   superseded_decision_ids?: string[];
   superseded_question_ids?: string[];
   source_stage?: StageId | null;
+  origin?: "api" | "cli" | "eval" | null; // code path that produced the event (D-062)
   timestamp: string;
 }
 

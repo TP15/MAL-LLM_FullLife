@@ -405,3 +405,20 @@ def test_disabled_vertex_ai_is_reported_with_the_fix(tmp_path: Path, monkeypatch
     body = response.json()
     assert response.status_code == 502 and body["code"] == "VERTEX_AI_DISABLED"
     assert "MALC_GEMINI_USE_VERTEX=false" in body["message"] and "SERVICE_DISABLED" in body["details"]
+
+
+def test_gate_events_record_their_origin_and_the_eval_actor_is_reserved(client: TestClient) -> None:
+    """D-062: the API refuses the evaluation engine's actor; events from the API are marked ``api``."""
+    from mal_copilot.lco.origin import current_origin, gate_origin
+
+    run_id = through_stage_2(client)
+    response = client.post(
+        f"/v1/runs/{run_id}/gates/dsl/reopen", json={"actor": " Eval-Auto ", "reason": "r"}
+    )
+    assert response.status_code == 422
+    events = client.get(f"/v1/runs/{run_id}").json()["gate_events"]
+    assert events and {e["origin"] for e in events} == {"api"}
+    before = current_origin()
+    with gate_origin("eval"):
+        assert current_origin() == "eval"
+    assert current_origin() == before  # restored after the block

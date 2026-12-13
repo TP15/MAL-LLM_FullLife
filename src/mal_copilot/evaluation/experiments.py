@@ -55,6 +55,7 @@ from mal_copilot.evaluation.models import (
 from mal_copilot.evaluation.store import EvalStore
 from mal_copilot.lco.branch import branch_run
 from mal_copilot.lco.models import EvalTag, LifecycleContext, StageId, TokenLedgerEntry, utcnow
+from mal_copilot.lco.origin import EVAL_ACTOR, gate_origin
 from mal_copilot.llm.base import LLMClient
 from mal_copilot.llm.factory import build_provider
 from mal_copilot.pipeline import Copilots
@@ -67,7 +68,7 @@ from mal_copilot.storage.repository import LCORepository
 
 log = logging.getLogger(__name__)
 
-ACTOR = "eval-auto"
+ACTOR = EVAL_ACTOR
 APPROVAL_COMMENT = "approved automatically: the independent validator passed (evaluation run, FR-12)"
 SRC = Path(__file__).resolve().parents[1]
 #: Identity of this process; stored in a running experiment to detect a vanished worker (D-048).
@@ -678,6 +679,10 @@ class ExperimentEngine:
         workers = max(1, sum(self.settings.eval_concurrency.get(p, 1) for p in semaphores))
 
         def job(unit: Unit) -> None:
+            with gate_origin("eval"):  # automatic approvals are recorded as such (D-062)
+                _job(unit)
+
+        def _job(unit: Unit) -> None:
             current = self.get(experiment_id)
             if current.status in ("paused", "cancelled"):
                 return
