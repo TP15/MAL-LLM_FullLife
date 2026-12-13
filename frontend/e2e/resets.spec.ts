@@ -41,7 +41,7 @@ test("cancel resets the controls of an experiment, a new experiment starts with 
   await expect(start).toBeEnabled();
 
   await controls.getByRole("button", { name: "Cancel" }).click();
-  await expect(page.getByText("Cancelled")).toBeVisible();
+  await expect(page.getByText("Cancelled", { exact: true })).toBeVisible();
   await expect(budget).toHaveValue("");
   await expect(pilot).toBeChecked();
   await expect(start).toBeDisabled(); // a restart needs a new dry run
