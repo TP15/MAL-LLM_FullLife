@@ -1,0 +1,255 @@
+% Software architecture of MAL Copilot (derived from src/mal_copilot/, docs/architecture.md,
+% docs/deployment_gcp.md). Compile standalone with pdflatex; include the PDF in the paper via
+% \includegraphics[width=\textwidth]{architecture.pdf}  (designed for a 17 cm wide figure*).
+\documentclass[tikz,border=2pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[scaled=0.92]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usetikzlibrary{positioning,fit,calc,arrows.meta,backgrounds,shapes.geometric}
+
+% --- palette (muted, distinguishable in grayscale) -------------------------------------
+\definecolor{cClient}{HTML}{EDEDED}  \definecolor{cClientD}{HTML}{6B6B6B}
+\definecolor{cApi}{HTML}{DCE8F5}     \definecolor{cApiD}{HTML}{3A6EA5}
+\definecolor{cStage}{HTML}{DFF0DC}   \definecolor{cStageD}{HTML}{3C7A3A}
+\definecolor{cGate}{HTML}{F6D7B0}    \definecolor{cGateD}{HTML}{B5651D}
+\definecolor{cLco}{HTML}{E8DFF2}     \definecolor{cLcoD}{HTML}{6A4C93}
+\definecolor{cInfra}{HTML}{D9EFEF}   \definecolor{cInfraD}{HTML}{2F7A7A}
+\definecolor{cExt}{HTML}{FFFFFF}     \definecolor{cExtD}{HTML}{555555}
+
+\tikzset{
+  font=\scriptsize,
+  >={Stealth[length=4pt,width=3.4pt]},
+  layer/.style={draw=#1, line width=0.6pt, rounded corners=3pt, inner sep=5pt},
+  ltitle/.style={font=\scriptsize\bfseries, text=#1, anchor=north east, inner sep=2pt},
+  comp/.style n args={3}{draw=#2, fill=#1, line width=0.5pt, rounded corners=2pt, align=center,
+                     inner sep=2.5pt, text width=#3, minimum height=1.05cm},
+  gate/.style={draw=cGateD, fill=cGate, line width=0.7pt, diamond, aspect=1, inner sep=0.6pt,
+               font=\scriptsize\bfseries, minimum size=0.78cm},
+  ext/.style={draw=cExtD, fill=cExt, line width=0.5pt, dashed, rounded corners=2pt, align=center,
+              inner sep=2.5pt, minimum height=0.8cm},
+  flow/.style={->, line width=0.6pt, draw=#1},
+  flow/.default=black!70,
+  dep/.style={->, line width=0.5pt, draw=black!55},
+  lbl/.style={font=\tiny, fill=white, inner sep=1pt, text=black!75},
+}
+\newcommand{\hd}[1]{\textbf{#1}}
+\newcommand{\sub}[1]{{\tiny\color{black!70}#1}}
+\newcommand{\code}[1]{{\ttfamily\tiny #1}}
+
+\begin{document}
+\begin{tikzpicture}
+
+% =====================================================================================
+% Row A: clients
+% =====================================================================================
+\node[comp={cClient}{cClientD}{6.55cm}, minimum height=0.95cm] (ui) at (3.4,0.4)
+  {\hd{Web UI} \sub{(React + TypeScript, Vite SPA)}\\
+   \sub{workspace per stage $\cdot$ gate review $\cdot$ LCO view $\cdot$ evaluation $\cdot$ prompts}};
+\node[comp={cClient}{cClientD}{4.6cm}, minimum height=0.95cm, right=0.25cm of ui] (cli)
+  {\hd{CLI} \code{mal-copilot}\\
+   \sub{\code{run}, \code{e2e}, \code{eval}, \code{runs export}}};
+\node[comp={cClient}{cClientD}{4.8cm}, minimum height=0.95cm, right=0.25cm of cli] (legacy)
+  {\hd{MAL-LLM legacy client}\\ \sub{HTTP contract \code{POST /generate-mal}}};
+
+\node[font=\scriptsize\bfseries, text=cClientD, anchor=south west] at ($(ui.north west)+(0,0.02)$)
+  {Human analyst (supervisor)};
+
+% =====================================================================================
+% Row B: API
+% =====================================================================================
+\begin{scope}[yshift=-1.55cm]
+\node[comp={white}{cApiD}{3.05cm}] (r1) at (1.75,0)
+  {\hd{Run \& stage routes}\\ \sub{\code{/v1/runs/\{id\}/}}\\ \sub{\code{dsl $\cdot$ instance $\cdot$ simulation}}};
+\node[comp={white}{cApiD}{3.05cm}, right=0.18cm of r1] (r2)
+  {\hd{Gate routes}\\ \sub{approve $\cdot$ override $\cdot$ reopen}\\ \sub{send-back $\cdot$ branch}};
+\node[comp={white}{cApiD}{3.05cm}, right=0.18cm of r2] (r3)
+  {\hd{Evaluation routes}\\ \sub{\code{/v1/eval/}}\\ \sub{cases $\cdot$ experiments $\cdot$ results}};
+\node[comp={white}{cApiD}{3.05cm}, right=0.18cm of r3] (r4)
+  {\hd{Access control}\\ \sub{access code / IAP}\\ \sub{per-request LLM keys}};
+\node[comp={white}{cApiD}{3.04cm}, right=0.18cm of r4] (r5)
+  {\hd{Legacy adapter}\\ \sub{\code{/generate-mal}}\\ \sub{$\rightarrow$ stage-1 copilot}};
+\end{scope}
+\begin{scope}[on background layer]
+\node[layer=cApiD, fill=cApi, fit=(r1)(r5), inner ysep=5pt, inner xsep=5pt,
+      yshift=4pt, minimum height=1.6cm] (api) {};
+\end{scope}
+\node[ltitle=cApiD] at (api.north east) {API layer \;\code{api/app.py} \,(FastAPI, REST/JSON)};
+
+% =====================================================================================
+% Row C1: stage copilots and gates
+% =====================================================================================
+\begin{scope}[yshift=-3.55cm]
+\node[comp={white}{cStageD}{3.55cm}, minimum height=1.3cm] (s1) at (1.95,0)
+  {\hd{Stage 1: DSL copilot}\\
+   \sub{CTI text $\rightarrow$ MAL JSON $\rightarrow$ \code{.mal}}\\
+   \sub{deterministic transpiler $\cdot$ CAPEC RAG}\\
+   \sub{base-language import (e.g.\ coreLang)}};
+\node[gate, right=0.2cm of s1] (g1) {G1};
+\node[comp={white}{cStageD}{3.55cm}, minimum height=1.3cm, right=0.2cm of g1] (s2)
+  {\hd{Stage 2: instance copilot}\\
+   \sub{system text $\rightarrow$ inventory $\rightarrow$ model}\\
+   \sub{language-derived dynamic schema}\\
+   \sub{gap report $\cdot$ send-back to stage 1}};
+\node[gate, right=0.2cm of s2] (g2) {G2};
+\node[comp={white}{cStageD}{2.1cm}, minimum height=1.3cm, right=0.2cm of g2] (s3a)
+  {\hd{Stage 3a}\\ \sub{simulation}\\ \sub{configuration}\\ \sub{(entry, targets, defenses)}};
+\node[gate, right=0.2cm of s3a] (g3) {G3};
+\node[comp={white}{cStageD}{3.38cm}, minimum height=1.3cm, right=0.2cm of g3] (s3b)
+  {\hd{Stage 3b: execution}\\
+   \sub{seeded Monte Carlo engine}\\
+   \sub{metrics \& path linking (code)}\\
+   \sub{analyst report (LLM prose)}};
+\end{scope}
+\draw[flow=cStageD] (s1) -- (g1);  \draw[flow=cStageD] (g1) -- (s2);
+\draw[flow=cStageD] (s2) -- (g2);  \draw[flow=cStageD] (g2) -- (s3a);
+\draw[flow=cStageD] (s3a) -- (g3); \draw[flow=cStageD] (g3) -- (s3b);
+\draw[->, line width=0.5pt, draw=cStageD, dashed]
+  ($(s2.south)+(-0.6,0)$) to[out=-120,in=-60, looseness=0.55]
+  node[lbl, pos=0.5, fill=cStage]{send-back: change request} ($(s1.south)+(0.6,0)$);
+
+% =====================================================================================
+% Row C2: shared copilot services, evaluation, analysis
+% =====================================================================================
+\begin{scope}[yshift=-5.45cm]
+\node[comp={white}{cStageD}{7.25cm}, minimum height=0.95cm] (common) at (3.8,0)
+  {\hd{Shared copilot services} \code{stages/common/}\\
+   \sub{RepairLoop (JSON-Patch / full regeneration) $\cdot$ rationale extraction}\\
+   \sub{glossary $\cdot$ change requests $\cdot$ image description $\cdot$ prompt catalog}};
+\node[comp={white}{cStageD}{3.9cm}, minimum height=0.95cm, right=0.2cm of common] (analysis)
+  {\hd{Attack-graph analysis} \sub{(WP4b)}\\
+   \sub{reachability $\cdot$ defenses $\cdot$ what-if $\cdot$ paths}\\
+   \sub{advisory, not a gate condition}};
+\node[comp={white}{cStageD}{4.85cm}, minimum height=0.95cm, right=0.2cm of analysis] (eval)
+  {\hd{Evaluation module} \sub{(WP7)}\\
+   \sub{experiments Q1--Q10 $\cdot$ conditions $\cdot$ scorers}\\
+   \sub{3 LLM judges $\cdot$ replay $\cdot$ tables / export}};
+\end{scope}
+
+\begin{scope}[on background layer]
+\node[layer=cStageD, fill=cStage, fit=(s1)(s3b)(common)(eval), inner ysep=5pt, inner xsep=5pt,
+      yshift=4pt] (app) {};
+\end{scope}
+\node[ltitle=cStageD] at (app.north east) {Copilot layer \;\code{stages/}, \code{analysis/}, \code{evaluation/}};
+
+% =====================================================================================
+% Row D: LCO core
+% =====================================================================================
+\begin{scope}[yshift=-7.4cm]
+\node[comp={white}{cLcoD}{3.6cm}] (prot) at (1.98,0)
+  {\hd{Validated Handoff Protocol}\\ \sub{gate state machine}\\ \sub{approve $\cdot$ override $\cdot$ reopen $\cdot$ stale}};
+\node[comp={white}{cLcoD}{3.05cm}, right=0.18cm of prot] (asm)
+  {\hd{Context assembler}\\ \sub{Tier 0 / Tier 1 context}\\ \sub{only active decisions}};
+\node[comp={white}{cLcoD}{2.3cm}, right=0.18cm of asm] (dig)
+  {\hd{StageDigest}\\ \sub{written at gate}\\ \sub{approval}};
+\node[comp={white}{cLcoD}{4.3cm}, right=0.18cm of dig] (mod)
+  {\hd{LCO data model}\\ \sub{StageArtifact $\cdot$ DesignDecision}\\ \sub{ValidationResult $\cdot$ open questions $\cdot$ ledger}};
+\node[comp={white}{cLcoD}{2.05cm}, right=0.18cm of mod] (br)
+  {\hd{Branch \&}\\ \hd{export}\\ \sub{run copy / import}};
+\end{scope}
+\begin{scope}[on background layer]
+\node[layer=cLcoD, fill=cLco, fit=(prot)(br), inner ysep=5pt, inner xsep=5pt, yshift=4pt] (lco) {};
+\end{scope}
+\node[ltitle=cLcoD] at (lco.north east) {Lifecycle Context Object (LCO) core \;\code{lco/}};
+
+% =====================================================================================
+% Row E: infrastructure
+% =====================================================================================
+\begin{scope}[yshift=-9.45cm]
+\node[comp={white}{cInfraD}{5.3cm}, minimum height=1.3cm] (llm) at (2.83,0)
+  {\hd{LLM layer} \code{llm/} \;\sub{(interface \code{LLMClient})}\\
+   \sub{providers: Gemini / Vertex AI $\cdot$ Claude $\cdot$ OpenAI}\\
+   \sub{fake / replay client (recorded fixtures)}\\
+   \sub{decorators: fixture recorder $\cdot$ token ledger}};
+\node[comp={white}{cInfraD}{5.3cm}, minimum height=1.3cm, right=0.18cm of llm] (val)
+  {\hd{Deterministic validators} \code{validators/}\\
+   \sub{MAL compiler (tree-sitter, mal-toolbox, opt.\ malc)}\\
+   \sub{instance conformance checker}\\
+   \sub{sim-config validator $\cdot$ report validator}};
+\node[comp={white}{cInfraD}{5.43cm}, minimum height=1.3cm, right=0.18cm of val] (sto)
+  {\hd{Storage} \code{storage/}\\
+   \sub{LCORepository (append-only)}\\
+   \sub{DocumentStore: one JSON document per run}\\
+   \sub{BlobStore: content-addressed (sha256)}};
+\end{scope}
+\begin{scope}[on background layer]
+\node[layer=cInfraD, fill=cInfra, fit=(llm)(sto), inner ysep=5pt, inner xsep=5pt, yshift=4pt] (infra) {};
+\end{scope}
+\node[ltitle=cInfraD] at (infra.north east) {Infrastructure layer};
+
+% =====================================================================================
+% Deployment boundary (Cloud Run service)
+% =====================================================================================
+\begin{scope}[on background layer]
+\node[draw=black!60, dash pattern=on 3pt off 2pt, line width=0.6pt, rounded corners=5pt,
+      fit=(api)(app)(lco)(infra), inner sep=5pt, yshift=5pt] (cr) {};
+\end{scope}
+\node[font=\tiny\itshape, text=black!65, anchor=north east, inner sep=2pt, fill=white] at (cr.south east)
+  {Docker image on Google Cloud Run (API + static web UI) \,|\, offline: local filesystem + fake LLM};
+
+% =====================================================================================
+% Row F: external systems
+% =====================================================================================
+\begin{scope}[yshift=-11.55cm]
+\node[ext, text width=5.3cm] (xllm) at (2.83,0)
+  {\hd{LLM provider APIs}\\ \sub{Gemini API / Vertex AI $\cdot$ Anthropic API $\cdot$ OpenAI API}};
+\node[ext, text width=2.5cm, right=0.18cm of xllm] (xmt)
+  {\hd{mal-toolbox}\\ \sub{attack graph}};
+\node[ext, text width=2.62cm, right=0.18cm of xmt] (xmalc)
+  {\hd{reference malc}\\ \sub{(MAL-LLM binary)}};
+\node[ext, text width=2.5cm, right=0.18cm of xmalc] (xgcs)
+  {\hd{Cloud Storage}\\ \sub{or local filesystem}};
+\node[ext, text width=2.37cm, right=0.18cm of xgcs] (xsm)
+  {\hd{Secret Manager}\\ \sub{access code, API keys}};
+\end{scope}
+
+% =====================================================================================
+% Inter-layer dependencies
+% =====================================================================================
+\draw[dep] (ui.south) -- node[lbl, right=1pt, pos=0.45]{HTTPS / JSON} (ui.south |- api.north);
+\draw[dep] (cli.south) -- (cli.south |- api.north);
+\draw[dep] (legacy.south) -- (legacy.south |- api.north);
+
+\draw[dep] (r1.south) -- (r1.south |- s1.north);
+\draw[dep] (r2.south) -- (r2.south |- s2.north);
+\draw[dep] (r3.south) -- (r3.south |- app.north);
+\draw[dep] (eval.north) -- node[lbl, pos=0.5]{drives runs} (eval.north |- s3b.south);
+
+% copilot layer -> LCO core / infrastructure (through the gaps of the LCO row)
+\path ($(prot.north)!0.5!(prot.north west)$) coordinate (cA);
+\path ($(prot.east)!0.5!(asm.west)$) coordinate (cB);
+\path ($(asm.east)!0.5!(dig.west)$) coordinate (cC);
+\path ($(analysis.south)+(0.9,0)$) coordinate (cD);
+\draw[dep] (cA |- common.south) -- node[lbl, pos=0.45]{artifacts $\cdot$ decisions $\cdot$ gate ops} (cA |- prot.north);
+\draw[dep] (cB |- common.south) -- node[lbl, pos=0.18]{LLM calls} (cB |- llm.north);
+\draw[dep] (cC |- common.south) -- node[lbl, pos=0.18]{validate} (cC |- val.north);
+\draw[dep] (cD) -- node[lbl, pos=0.45]{reads instance} (cD |- mod.north);
+\draw[dep] (mod.south) -- node[lbl,pos=0.5]{references + sha256} (mod.south |- sto.north);
+
+% infrastructure -> external systems
+\path ($(val.south)+(-1.15,0)$) coordinate (v1);
+\path ($(val.south)+(1.6,0)$) coordinate (v2);
+\path ($(sto.south)+(-1.4,0)$) coordinate (st1);
+\draw[dep] (llm.south) -- (xllm.north);
+\draw[dep] (v1) -- (v1 |- xmt.north);
+\draw[dep] (v2) -- node[lbl,pos=0.5]{optional} (v2 |- xmalc.north);
+\draw[dep] (st1) -- (st1 |- xgcs.north);
+\draw[dep, dashed] (api.east) -- ++(0.45,0) |- node[lbl, pos=0.25, rotate=90]{secrets} (xsm.east);
+
+% =====================================================================================
+% Legend
+% =====================================================================================
+\begin{scope}[yshift=-12.55cm]
+\node[gate, minimum size=0.5cm, font=\tiny\bfseries] (lg) at (0.3,0) {G};
+\node[anchor=west, font=\tiny, align=left] at (0.65,0)
+  {Gate of the Validated Handoff Protocol: an artifact crosses only with a passing\\
+   ValidationResult of a deterministic validator \emph{and} a recorded human approval.};
+\draw[flow=cStageD] (8.6,0) -- (9.2,0);
+\node[anchor=west, font=\tiny] at (9.25,0) {stage flow};
+\draw[dep] (10.6,0) -- (11.2,0);
+\node[anchor=west, font=\tiny] at (11.25,0) {uses / calls};
+\draw[ext] (12.75,-0.16) rectangle (13.25,0.16);
+\node[anchor=west, font=\tiny] at (13.3,0) {external system};
+\end{scope}
+
+\end{tikzpicture}
+\end{document}
