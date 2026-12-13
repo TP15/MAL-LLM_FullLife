@@ -180,11 +180,11 @@ class Stage3Service(StageService):
         self.ensure_started(run_id, actor)
         _, view, _, spec = self.inputs(run_id)
         task = f"ANALYSIS INTENT:\n{intent}\n"
+        sections: tuple[tuple[str, str], ...] = ()
         if previous is not None:
-            task += (
-                f"\nCURRENT CONFIGURATION:\n{previous.model_dump_json(indent=1)}\n"
-                "Return the complete updated configuration."
-            )
+            current_json = previous.model_dump_json(indent=1)
+            task += f"\nCURRENT CONFIGURATION:\n{current_json}\nReturn the complete updated configuration."
+            sections = (("current", current_json), ("instruction", intent))
         prompt = assemble(
             self.lco(run_id), self.blobs, self.stage, task, tokens_per_char=self.settings.tokens_per_char
         ).render()
@@ -196,6 +196,7 @@ class Stage3Service(StageService):
             system=CONFIG_SYSTEM_PROMPT,
             schema=build_config_schema(view, spec),
             evaluate=lambda proposal, attempt: self._store_config(run_id, view, spec, to_config(proposal)),
+            sections=sections,
         )
         outcome = loop.run(prompt)
         decisions: list[DesignDecision] = []

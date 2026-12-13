@@ -373,13 +373,16 @@ class Stage2Service(StageService):
         old_spec, old_report = current
         view = self.language(run_id)
         inventory = ComponentInventory(components=old_report.inventory)
+        current_json = old_spec.model_dump_json(indent=1)
         task = (
-            f"CURRENT INSTANCE MODEL:\n{old_spec.model_dump_json(indent=1)}\n\nCURRENT GAPS:\n"
+            f"CURRENT INSTANCE MODEL:\n{current_json}\n\nCURRENT GAPS:\n"
             f"{json.dumps([g.model_dump() for g in old_report.gaps])}\n\nCOMPONENT INVENTORY:\n"
             + "\n".join(f"- {c.component_id}: {c.name}" for c in inventory.components)
             + f"\n\nINSTRUCTION OF THE ANALYST:\n{instruction}\nReturn the complete updated instance model."
         )
-        prompt = assemble(self.lco(run_id), self.blobs, self.stage, task).render()
+        prompt = assemble(
+            self.lco(run_id), self.blobs, self.stage, task, tokens_per_char=self.settings.tokens_per_char
+        ).render()
         loop: RepairLoop = RepairLoop(
             self.llm,
             self.settings,
@@ -390,6 +393,7 @@ class Stage2Service(StageService):
             evaluate=lambda proposal, attempt: self._store_version(
                 run_id, view, *self._split(proposal, inventory)
             ),
+            sections=(("current", current_json), ("instruction", instruction)),
         )
         outcome = loop.run(prompt)
         decisions: list[DesignDecision] = []

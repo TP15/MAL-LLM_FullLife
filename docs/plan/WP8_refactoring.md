@@ -11,7 +11,7 @@ No milestone changes a claim of the paper; behaviour changes are recorded as ADR
   its own rules. Check: `tests/unit/test_semantics_agreement.py` (engine = qualitative reachability on demo,
   L1–L3 and a toy language with a guarded AND step, `E` and a defense on an OR step); demo and L1–L3 metrics
   identical apart from the engine version.
-- [ ] **M2 Replay conditions on named inputs (D-060).** Stage services pass the current artifact and the
+- [x] **M2 Replay conditions on named inputs (D-060).** Stage services pass the current artifact and the
   instruction of a refinement as `CallContext.sections`; the fake provider's round conditions read them
   instead of cutting the prompt at copied marker strings. Check: `test_study_e5.py`, `check_replay.py`.
 - [ ] **M3 One answer source per run (D-061).** The token ledger rejects a call whose source (live, a named

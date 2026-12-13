@@ -141,6 +141,7 @@ class RepairLoop(Generic[T]):
         evaluate: Callable[[T, int], ValidationResult],
         purpose: str = "generation",
         max_output_tokens: int | None = None,
+        sections: tuple[tuple[str, str], ...] = (),
     ) -> None:
         self.llm = llm
         self.settings = settings
@@ -152,6 +153,7 @@ class RepairLoop(Generic[T]):
         self.purpose = purpose  # ledger/fixture purpose of the first call
         self.max_output_tokens = max_output_tokens  # None: provider default
         self.retry_purpose = "retry" if purpose == "generation" else f"{purpose}_retry"
+        self.sections = sections  # named prompt inputs, see CallContext.sections
 
     def _generate(self, prompt: str, attempt: int, purpose: str) -> tuple[T | None, list[Diagnostic]]:
         try:
@@ -159,7 +161,9 @@ class RepairLoop(Generic[T]):
                 system=self.system,
                 prompt=prompt,
                 schema=self.schema,
-                ctx=CallContext(self.run_id, self.stage, purpose, attempt, self.max_output_tokens),
+                ctx=CallContext(
+                    self.run_id, self.stage, purpose, attempt, self.max_output_tokens, self.sections
+                ),
                 model=self.settings.main_model(),
             )
             return result.value, []
@@ -184,7 +188,14 @@ class RepairLoop(Generic[T]):
                 system=self.system,
                 prompt=prompt,
                 schema=PatchProposal,
-                ctx=CallContext(self.run_id, self.stage, self.retry_purpose, attempt, self.max_output_tokens),
+                ctx=CallContext(
+                    self.run_id,
+                    self.stage,
+                    self.retry_purpose,
+                    attempt,
+                    self.max_output_tokens,
+                    self.sections,
+                ),
                 model=self.settings.main_model(),
             ).value
         except LLMOutputError as exc:

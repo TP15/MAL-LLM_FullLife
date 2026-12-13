@@ -37,23 +37,21 @@ def test_a_round_with_a_condition_answers_only_when_it_holds(tmp_path: Path) -> 
     folder.mkdir(parents=True)
     for name in ("1.json", "1.r2.json"):
         (folder / name).write_text(json.dumps({"name": name}))
-    when = {
-        "current": {"after": "CURRENT:\n", "before": "\nINSTRUCTION:", "fixed": "protected=false"},
-        "instruction": {"after": "INSTRUCTION:\n", "before": "\nEND", "pattern": "(?i)feature"},
-    }
+    when = {"current": {"fixed": "protected=false"}, "instruction": {"pattern": "(?i)feature"}}
     (folder / "1.r2.when.json").write_text(json.dumps(when))
-    ctx = CallContext("run", StageId.INSTANCE, "generation", 1)
 
-    def pick(prompt: str | None) -> str:
-        return fixture_path(tmp_path, ctx, True, round_=3, prompt=prompt).name
+    def pick(current: str | None = None, instruction: str | None = None) -> str:
+        sections = tuple(
+            (k, v) for k, v in (("current", current), ("instruction", instruction)) if v is not None
+        )
+        ctx = CallContext("run", StageId.INSTANCE, "generation", 1, sections=sections)
+        return fixture_path(tmp_path, ctx, True, round_=3).name
 
-    assert pick(None) == "1.json"
-    assert pick("SYSTEM DESCRIPTION: feature branches") == "1.json"  # a regeneration: no current artifact
-    assert pick("CURRENT:\nprotected=true\nINSTRUCTION:\nAdd a server.\nEND") == "1.json"
-    assert pick("CURRENT:\nprotected=true\nINSTRUCTION:\nFeature branches are open.\nEND") == "1.r2.json"
-    assert pick("CURRENT:\nprotected=false\nINSTRUCTION:\nAdd a server.\nEND") == "1.r2.json"
-    # the fault named only outside the instruction (e.g. in the context) does not count
-    assert pick("feature\nCURRENT:\nprotected=true\nINSTRUCTION:\nAdd a server.\nEND") == "1.json"
+    assert pick() == "1.json"
+    assert pick(instruction="feature branches") == "1.json"  # a regeneration: no current artifact
+    assert pick("protected=true", "Add a server.") == "1.json"
+    assert pick("protected=true", "Feature branches are open.") == "1.r2.json"
+    assert pick("protected=false", "Add a server.") == "1.r2.json"  # a correction is never undone
 
 
 def test_every_study_path_replays(capsys) -> None:

@@ -17,12 +17,14 @@ same stage, purpose and attempt another answer: ``<attempt>.r<n>.json`` answers 
 The round comes from :attr:`FakeLLMClient.earlier_calls` (set by the factory from the run's token
 ledger), so it survives a server restart and a run replays the same way from its export.
 
-**Conditions (D-058).** A round file may have a condition next to it, ``<attempt>.r<n>.when.json``; the round
-answers only if the condition holds for the prompt, otherwise the next lower round is tried. The condition
-names two sections of the prompt by their markers (the *current* artifact and the analyst's *instruction*)
-and holds when the current section exists and either already matches ``current.fixed`` (a correction is
-never undone) or the instruction matches ``instruction.pattern``. A replay case uses this to correct a
-fault only when the analyst's request names it.
+**Conditions (D-058, D-060).** A round file may have a condition next to it, ``<attempt>.r<n>.when.json``;
+the round answers only if the condition holds for the call, otherwise the next lower round is tried. The
+condition reads two named inputs of the call (:attr:`CallContext.sections`, set by the stage services): the
+*current* artifact and the analyst's *instruction*. It holds when the call has a current artifact (a
+refinement, not a regeneration) and either that artifact already matches ``current.fixed`` (a correction
+is never undone) or the instruction matches ``instruction.pattern``. A replay case uses this to correct a
+fault only when the analyst's request names it. The prompt text is never parsed, so rewording a prompt
+cannot silently switch a correction off.
 """
 
 from __future__ import annotations
@@ -59,41 +61,27 @@ class RecordedCall:
     images: int = 0  # number of images sent with the call
 
 
-def _section(prompt: str, marker: dict[str, str]) -> str | None:
-    """Text after the last ``marker["after"]`` up to the next ``marker["before"]`` (if given)."""
-    start = prompt.rfind(marker["after"])
-    if start < 0:
-        return None
-    start += len(marker["after"])
-    end = prompt.find(marker["before"], start) if marker.get("before") else -1
-    return prompt[start:end] if end >= 0 else prompt[start:]
-
-
-def condition_holds(round_file: Path, prompt: str | None) -> bool:
+def condition_holds(round_file: Path, ctx: CallContext) -> bool:
     """Whether the condition of a round file (``*.when.json``, D-058) holds; no condition file: always."""
     when = round_file.with_name(f"{round_file.name.rsplit('.', 1)[0]}.when.json")
     if not when.exists():
         return True
-    if prompt is None:
-        return False
     spec = json.loads(when.read_text(encoding="utf-8"))
-    current = _section(prompt, spec["current"])
+    current = ctx.section("current")
     if current is None:
         return False
     if re.search(spec["current"]["fixed"], current, re.DOTALL):
         return True
-    instruction = _section(prompt, spec["instruction"])
+    instruction = ctx.section("instruction")
     return instruction is not None and re.search(spec["instruction"]["pattern"], instruction) is not None
 
 
-def fixture_path(
-    root: Path, ctx: CallContext, structured: bool, round_: int = 1, prompt: str | None = None
-) -> Path:
+def fixture_path(root: Path, ctx: CallContext, structured: bool, round_: int = 1) -> Path:
     stage = ctx.stage.value if ctx.stage else "_run"
     ext = "json" if structured else "txt"
     for n in range(round_, 1, -1):
         later = root / stage / ctx.purpose / f"{ctx.attempt}.r{n}.{ext}"
-        if later.exists() and condition_holds(later, prompt):
+        if later.exists() and condition_holds(later, ctx):
             return later
     return root / stage / ctx.purpose / f"{ctx.attempt}.{ext}"
 
@@ -108,7 +96,7 @@ class FakeLLMClient:
     #: Number of earlier successful calls with the same run, stage, purpose and attempt (rounds, D-055).
     earlier_calls: Callable[[CallContext], int] | None = None
 
-    def _next(self, ctx: CallContext, structured: bool, prompt: str | None = None) -> str:
+    def _next(self, ctx: CallContext, structured: bool) -> str:
         if self.script:
             item = self.script.pop(0)
             if isinstance(item, BaseException):
@@ -118,7 +106,7 @@ class FakeLLMClient:
             return item if isinstance(item, str) else json.dumps(item)
         if self.fixtures_dir is not None:
             round_ = self.earlier_calls(ctx) + 1 if self.earlier_calls and ctx.run_id else 1
-            path = fixture_path(Path(self.fixtures_dir), ctx, structured, round_, prompt)
+            path = fixture_path(Path(self.fixtures_dir), ctx, structured, round_)
             if path.exists():
                 return path.read_text(encoding="utf-8")
             raise FixtureMissing(f"no fixture at {path}")
@@ -146,7 +134,7 @@ class FakeLLMClient:
         temperature: float | None = None,
     ) -> StructuredResult[T]:
         self.calls.append(RecordedCall(system, prompt, ctx, schema.__name__, model))
-        text = self._next(ctx, structured=True, prompt=prompt)
+        text = self._next(ctx, structured=True)
         try:
             value = parse_structured(text, schema)
         except Exception as exc:
@@ -165,5 +153,5 @@ class FakeLLMClient:
         images: Sequence[ImageInput] = (),
     ) -> TextResult:
         self.calls.append(RecordedCall(system, prompt, ctx, None, model, len(images)))
-        text = self._next(ctx, structured=False, prompt=prompt)
+        text = self._next(ctx, structured=False)
         return TextResult(text=text, usage=self._usage(system + prompt, text, model))
