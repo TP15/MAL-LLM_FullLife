@@ -19,7 +19,7 @@ No milestone changes a claim of the paper; behaviour changes are recorded as ADR
   Check: `test_llm_layer.py::test_a_run_never_mixes_recorded_and_live_answers`.
 - [x] **M4 Origin of gate events (D-062).** Every gate event records where it came from (`ui`, `cli`,
   `eval`); the API refuses the reserved evaluation actor. Check: `test_ui_api.py`, `test_eval_lifecycle.py`.
-- [ ] **M5 Common stage-service skeleton.** Versioned storing, run results and human-edit decisions are
+- [x] **M5 Common stage-service skeleton.** Versioned storing, run results and human-edit decisions are
   implemented once in `StageService`; stage 3 records the source artifact of a manual edit like stages 1
   and 2. Check: unit tests, demo oracle unchanged.
 - [ ] **M6 API routers.** `api/app.py` split into stage routers; the duplicate route

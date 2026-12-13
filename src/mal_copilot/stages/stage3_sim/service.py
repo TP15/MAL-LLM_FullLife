@@ -22,7 +22,6 @@ from pydantic import ValidationError
 
 from mal_copilot.errors import InvalidTransition, StageFailed
 from mal_copilot.lco import ids
-from mal_copilot.lco.adapters import PRIMARY_KIND
 from mal_copilot.lco.assembler import assemble
 from mal_copilot.lco.models import (
     ArtifactKind,
@@ -107,15 +106,8 @@ class Stage3Service(StageService):
         created_by: CreatedBy = "copilot",
     ) -> ValidationResult:
         data = config.model_dump_json(indent=2).encode()
-        previous = self.latest(run_id, ArtifactKind.SIM_CONFIG)
-        artifact = self.store(
-            run_id,
-            ArtifactKind.SIM_CONFIG,
-            data,
-            "application/json",
-            "json",
-            created_by,
-            previous.artifact_id if previous else None,
+        artifact = self.store_version(
+            run_id, ArtifactKind.SIM_CONFIG, data, "application/json", "json", created_by
         )
         validator = SimConfigValidator(
             view, spec, self.settings.sim_max_iterations, self.settings.sim_max_horizon
@@ -157,22 +149,6 @@ class Stage3Service(StageService):
                 )
             )
         return drafts
-
-    def _result(
-        self, run_id: str, passed: bool, attempts: int, diagnostics: list, decisions: list
-    ) -> StageRunResult:
-        lco = self.lco(run_id)
-        primary = lco.latest_artifact(self.stage, PRIMARY_KIND[self.stage])
-        return StageRunResult(
-            run_id=run_id,
-            stage=self.stage,
-            status=lco.status(self.stage),
-            passed=passed,
-            attempts=attempts,
-            primary_artifact_id=primary.artifact_id if primary else None,
-            diagnostics=diagnostics,
-            decision_ids=[d.decision_id for d in decisions],
-        )
 
     def configure(
         self, run_id: str, intent: str, actor: str = "user", previous: SimulationConfig | None = None
@@ -220,7 +196,7 @@ class Stage3Service(StageService):
                         )
                     )
             decisions, _ = self.persist_rationale(run_id, drafts, [])
-        return self._result(run_id, outcome.passed, outcome.attempts, outcome.diagnostics, decisions)
+        return self.result(run_id, outcome.passed, outcome.attempts, outcome.diagnostics, decisions)
 
     def refine(self, run_id: str, instruction: str, actor: str = "user") -> StageRunResult:
         previous = self.current_config(run_id)
@@ -239,7 +215,7 @@ class Stage3Service(StageService):
                 else SimulationConfig.model_validate(config_json)
             )
         except ValidationError as exc:
-            return self._result(run_id, False, 1, schema_diagnostics(exc), [])
+            return self.result(run_id, False, 1, schema_diagnostics(exc), [])
         _, view, _, spec = self.inputs(run_id)
         previous = self.current_config(run_id)
         adapter = SimulationAdapter()
@@ -250,22 +226,16 @@ class Stage3Service(StageService):
             else sorted(new_elements)
         )
         result = self._store_config(run_id, view, spec, config, created_by="human")
-        decisions: list[DesignDecision] = []
-        if affected:
-            decisions, _ = self.persist_rationale(
-                run_id,
-                [
-                    DecisionDraft(
-                        stage=self.stage,
-                        summary=f"Manual configuration edit by {actor}"[:200],
-                        rationale=rationale or "No rationale given.",
-                        affected_elements=affected,
-                        origin="human_directed",
-                    )
-                ],
-                [],
-            )
-        return self._result(run_id, result.passed, 1, result.diagnostics, decisions)
+        # no drafted rationale in stage 3: a configuration edit states its intent in the edit itself
+        decisions = self.record_human_edit(
+            run_id,
+            actor=actor,
+            affected=affected,
+            noun="references",
+            rationale=rationale,
+            change_description=None,
+        )
+        return self.result(run_id, result.passed, 1, result.diagnostics, decisions)
 
     # ---- execution (after the gate) ----------------------------------------------------------
 
@@ -275,15 +245,8 @@ class Stage3Service(StageService):
         source, _, instance_json, _ = self.inputs(run_id)
         raw, metrics = execute(source, instance_json, config_bytes.decode("utf-8"))
         for kind, payload in ((ArtifactKind.SIM_RESULTS, raw), (ArtifactKind.METRICS, metrics)):
-            previous = self.latest(run_id, kind)
-            self.store(
-                run_id,
-                kind,
-                json.dumps(payload, sort_keys=True).encode(),
-                "application/json",
-                "json",
-                "copilot",
-                previous.artifact_id if previous else None,
+            self.store_version(
+                run_id, kind, json.dumps(payload, sort_keys=True).encode(), "application/json", "json"
             )
         return metrics
 
@@ -321,15 +284,8 @@ class Stage3Service(StageService):
 
         def evaluate(report: AnalystReport, attempt: int) -> ValidationResult:
             data = report.model_dump_json(indent=2).encode()
-            previous = self.latest(run_id, ArtifactKind.ANALYST_REPORT)
-            artifact = self.store(
-                run_id,
-                ArtifactKind.ANALYST_REPORT,
-                data,
-                "application/json",
-                "json",
-                "copilot",
-                previous.artifact_id if previous else None,
+            artifact = self.store_version(
+                run_id, ArtifactKind.ANALYST_REPORT, data, "application/json", "json"
             )
             result = validator.validate(report, data)
             self.record(run_id, artifact, result)
