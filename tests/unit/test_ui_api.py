@@ -87,6 +87,28 @@ def test_newest_models_are_offered_next_to_the_defaults(client: TestClient) -> N
     assert {"claude-fable-5-2", "claude-haiku-5-5"} <= set(providers["anthropic"]["models"])
 
 
+def test_replay_mode_can_be_switched_on_without_a_fake_server(tmp_path: Path) -> None:
+    """D-057: a server started with a real provider still offers the recorded replay sets."""
+    live = {"llm_provider": "gemini", "gemini_use_vertex": False, "fake_fixtures_dir": None}
+    settings = demo_settings(tmp_path).model_copy(update=live)
+    copilots = build_copilots(settings)
+    client = TestClient(create_app(lambda: copilots))
+    fake = {p["id"]: p for p in client.get("/v1/llm/models").json()["providers"]}["fake"]
+    assert fake["models"] == ["replay:e5-study", "replay:demo"]
+    assert fake["default_main"] == fake["default_light"] == "replay:e5-study"
+    # the server's own fixtures exist only when it was started in fake mode
+    rejected = client.post("/v1/llm/check", headers=FAKE)
+    assert rejected.status_code == 422
+    replay = {"X-LLM-Provider": "fake", "X-LLM-Model": "replay:demo", "X-LLM-Light-Model": "replay:demo"}
+    run_id = new_run(client)
+    assert client.post(f"/v1/runs/{run_id}/dsl/generate", headers=replay).json()["passed"]
+    ledger = client.get(f"/v1/runs/{run_id}").json()["token_ledger"]
+    assert ledger and {e["provider"] for e in ledger} == {"fake"}
+    # a client never names a directory, only a set
+    bad = {"X-LLM-Provider": "fake", "X-LLM-Model": "replay:../../etc"}
+    assert client.post("/v1/llm/check", headers=bad).status_code == 422
+
+
 def test_client_key_is_used_for_the_request_only(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     seen: dict[str, Any] = {}
 

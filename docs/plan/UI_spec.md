@@ -357,7 +357,8 @@ override one decision at gate 2 and see it disappear from "Next context", and ex
 ## 14. Open questions for the owner
 
 *Answers used for the implementation (October 2026):* (1) Gemini, OpenAI, Anthropic – as stated by the owner at
-the start of the project; the offline `fake` provider appears in addition when the server runs the demo.
+the start of the project; the offline `fake` provider appears in addition when the server runs the demo. *(December 2026, D-057:* the fake
+provider is always offered as "Replay (fake)" with named replay sets, switched on by "Replay mode" in the settings.)
 (2) A new `frontend/` folder next to the backend in this repository; `MAL-LLM Frontend/` stays untouched as
 reference and its look and feel is reused. (3) "Remember keys on this device" is on by default (keeps today's
 behaviour, D-029); session-only is one click away and explained in the dialog. (4) The results view is built

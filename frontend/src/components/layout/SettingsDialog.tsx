@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Eye, EyeOff, KeyRound, Loader2, ShieldAlert, X } from "lucide-react";
+import { Check, Eye, EyeOff, History, KeyRound, Loader2, ShieldAlert, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { useSettings } from "@/hooks/useSettings";
 import { api, ApiError } from "@/lib/api";
 import { llmHeaders } from "@/lib/settings";
@@ -21,6 +22,22 @@ export function SettingsDialog() {
   const { open, setOpen, catalogue, catalogueError, retryCatalogue, settings, update, clearAllKeys } = useSettings();
   const [visible, setVisible] = useState<Record<string, boolean>>({});
   const [checks, setChecks] = useState<Record<string, Check>>({});
+  const [lastReal, setLastReal] = useState("");
+  const replay = catalogue?.providers.find((p) => p.id === "fake");
+
+  /** Replay mode (D-057): the fake provider answers from recorded fixtures; switching back restores the provider used before. */
+  const setReplay = (on: boolean) => {
+    if (!catalogue) return;
+    if (on) {
+      if (settings.activeProvider !== "fake") setLastReal(settings.activeProvider);
+      update((s) => ({ ...s, activeProvider: "fake" }));
+      return;
+    }
+    const real = catalogue.providers.filter((p) => p.id !== "fake");
+    const usable = real.find((p) => Boolean(settings.providers[p.id]?.apiKey) || p.server_credentials);
+    const back = real.find((p) => p.id === lastReal) ?? usable ?? real.find((p) => p.id === catalogue.default.provider) ?? real[0];
+    if (back) update((s) => ({ ...s, activeProvider: back.id }));
+  };
 
   const setProvider = (id: string, change: Partial<{ apiKey: string; mainModel: string; lightModel: string }>) =>
     update((s) => ({ ...s, providers: { ...s.providers, [id]: { ...{ apiKey: "", mainModel: "", lightModel: "" }, ...s.providers[id], ...change } } }));
@@ -61,6 +78,21 @@ export function SettingsDialog() {
               <p className="rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-sm text-warn">
                 This server uses its own configured model ({catalogue.default.provider} · {catalogue.default.main_model}); keys entered here are not used.
               </p>
+            )}
+            {replay && catalogue.client_selection && (
+              <div className={cn("flex items-start justify-between gap-4 rounded-lg border p-4", settings.activeProvider === "fake" ? "border-warn/50 bg-warn/10" : "border-border")}>
+                <div className="space-y-1">
+                  <Label htmlFor="replay-mode" className="flex items-center gap-1.5">
+                    <History className="h-4 w-4" /> Replay mode (fake)
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    The copilots answer from recorded responses instead of calling a model: no key, no cost, the same result every time.
+                    Use it for the user study (set <span className="font-mono">replay:e5-study</span>) or a demo. Start a new run after switching, because a
+                    run that mixes live and recorded answers does not replay correctly.
+                  </p>
+                </div>
+                <Switch id="replay-mode" checked={settings.activeProvider === "fake"} onCheckedChange={setReplay} aria-label="Replay mode" />
+              </div>
             )}
             <div className="space-y-2">
               <Label>Active provider</Label>
@@ -119,10 +151,19 @@ export function SettingsDialog() {
                       )}
                     </div>
                   )}
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <ModelSelect label="Main model (stage generation)" models={p.models} value={cfg.mainModel} onChange={(v) => setProvider(p.id, { mainModel: v })} />
-                    <ModelSelect label="Light model (digests, glossary)" models={p.models} value={cfg.lightModel} onChange={(v) => setProvider(p.id, { lightModel: v })} />
-                  </div>
+                  {p.id === "fake" ? (
+                    <ModelSelect
+                      label="Replay set (recorded answers)"
+                      models={p.models}
+                      value={cfg.mainModel}
+                      onChange={(v) => setProvider(p.id, v.startsWith("replay:") ? { mainModel: v, lightModel: v } : { mainModel: v })}
+                    />
+                  ) : (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <ModelSelect label="Main model (stage generation)" models={p.models} value={cfg.mainModel} onChange={(v) => setProvider(p.id, { mainModel: v })} />
+                      <ModelSelect label="Light model (digests, glossary)" models={p.models} value={cfg.lightModel} onChange={(v) => setProvider(p.id, { lightModel: v })} />
+                    </div>
+                  )}
                 </section>
               );
             })}

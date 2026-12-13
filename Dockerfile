@@ -64,6 +64,7 @@ ENV PATH="/app/.venv/bin:$PATH" \
     MALC_RAG_INDEX_PATH=/app/faiss_index \
     MALC_FRONTEND_DIST=/app/ui \
     MALC_EVAL_DIR=/app/eval \
+    MALC_DEMO_FIXTURES_DIR=/app/demo-fixtures \
     SENTENCE_TRANSFORMERS_HOME=/app/model_cache
 
 # Bake the embedding model into the image (avoids HuggingFace rate limits on cold starts).
