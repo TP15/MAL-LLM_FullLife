@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useResetOnOpen } from "@/hooks/useResetOnOpen";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { AlertTriangle, Check, CircleDashed, Diamond, RefreshCw, RotateCcw, ShieldX, Undo2, X } from "lucide-react";
@@ -265,6 +266,10 @@ function OverrideDialog({ lco, stage, open, onOpenChange, decisionIds, stale, ac
   const [chosen, setChosen] = useState<string[]>([]);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+  useResetOnOpen(open, () => {
+    setChosen([]);
+    setReason("");
+  });
   const decisions = lco.decisions.filter((d) => decisionIds.includes(d.decision_id));
   const submit = async () => {
     setBusy(true);
@@ -329,6 +334,11 @@ function ReopenDialog({ lco, stage, open, onOpenChange, stale, retired, actor, o
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<GoBackMode>("in_place");
   const [name, setName] = useState("");
+  useResetOnOpen(open, () => {
+    setReason("");
+    setMode("in_place");
+    setName("");
+  });
   const navigate = useNavigate();
   const submit = async () => {
     setBusy(true);

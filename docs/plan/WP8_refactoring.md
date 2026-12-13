@@ -28,7 +28,7 @@ No milestone changes a claim of the paper; behaviour changes are recorded as ADR
 - [x] **M7 Evaluation engine split.** Pure helpers of `evaluation/experiments.py` (manifest hashes, prices,
   worker liveness) move to `evaluation/provenance.py` (the deployment already pins one instance with
   CPU always allocated, so the in-process worker stays as it is). Check: evaluation tests.
-- [ ] **M8 Frontend: fields reset with their action.** Every form is reset when its action finishes or is
+- [x] **M8 Frontend: fields reset with their action.** Every form is reset when its action finishes or is
   cancelled (evaluation: cancel and new start; stage inputs; dialogs); large pages split. Check: `npm run
-  typecheck`, `npm test`, Playwright demo.
+  typecheck`, `npm test`, Playwright `demo.spec.ts` and `resets.spec.ts`; rules in `UI_spec.md` §11.
 - [ ] **M9 Dead code and stale documentation.** Check: docs reviewed, `ruff`, `mypy`.

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useResetOnOpen } from "@/hooks/useResetOnOpen";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -70,6 +71,12 @@ export function SendBackDialog({ lco, open, onOpenChange }: { lco: LCO; open: bo
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const actor = settings.supervisor.trim();
+  useResetOnOpen(open, () => {
+    setWithErrors(true);
+    setNote("");
+    setMode("in_place");
+    setName("");
+  });
 
   useEffect(() => {
     if (preview) setChosen(preview.items.filter((i) => i.kind === "gap").map((i) => i.component_id ?? ""));

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useResetOnOpen } from "@/hooks/useResetOnOpen";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Eye, EyeOff, History, KeyRound, Loader2, ShieldAlert, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -39,8 +40,16 @@ export function SettingsDialog() {
     if (back) update((s) => ({ ...s, activeProvider: back.id }));
   };
 
-  const setProvider = (id: string, change: Partial<{ apiKey: string; mainModel: string; lightModel: string }>) =>
+  const setProvider = (id: string, change: Partial<{ apiKey: string; mainModel: string; lightModel: string }>) => {
     update((s) => ({ ...s, providers: { ...s.providers, [id]: { ...{ apiKey: "", mainModel: "", lightModel: "" }, ...s.providers[id], ...change } } }));
+    // a key check is only valid for the key and models it was made with
+    setChecks(({ [id]: _dropped, ...rest }) => rest);
+  };
+  // every opening hides the keys again and starts without old check results
+  useResetOnOpen(open, () => {
+    setVisible({});
+    setChecks({});
+  });
 
   const test = async (p: ProviderInfo) => {
     setChecks((c) => ({ ...c, [p.id]: { state: "running" } }));
@@ -87,8 +96,8 @@ export function SettingsDialog() {
                   </Label>
                   <p className="text-xs text-muted-foreground">
                     The copilots answer from recorded responses instead of calling a model: no key, no cost, the same result every time.
-                    Use it for the user study (set <span className="font-mono">replay:e5-study</span>) or a demo. Start a new run after switching, because a
-                    run that mixes live and recorded answers does not replay correctly.
+                    Use it for the user study (set <span className="font-mono">replay:e5-study</span>) or a demo. Start a new run after switching: a run
+                    keeps the answer source of its first model call, and the server refuses live answers in a replay run (and the reverse).
                   </p>
                 </div>
                 <Switch id="replay-mode" checked={settings.activeProvider === "fake"} onCheckedChange={setReplay} aria-label="Replay mode" />

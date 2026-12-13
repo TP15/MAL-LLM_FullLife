@@ -68,6 +68,7 @@ export function CopilotPanel({ lco, stage, onShowArtifact }: { lco: LCO; stage: 
     }
     const result = await run(text.generate, (signal) => api.generate(lco.run_id, stage, body, signal));
     report(result, text.generate, stage === "dsl" ? "Generate from the run intent" : body.slice(0, 500));
+    if (result) setFiles([]); // attached files went into this generation; a new one starts without them
     await refresh();
   };
 

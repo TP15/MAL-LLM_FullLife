@@ -69,7 +69,7 @@ export function QuestionItem({ runId, question: q, compact = false }: { runId: s
             <Button size="sm" onClick={save} disabled={!text.trim() || !actor || saving}>
               Save answer
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setAnswering(false)} disabled={saving}>
+            <Button size="sm" variant="ghost" onClick={() => { setAnswering(false); setText(""); }} disabled={saving}>
               Cancel
             </Button>
           </div>
@@ -96,7 +96,7 @@ export function QuestionItem({ runId, question: q, compact = false }: { runId: s
                 Use proposal…
               </Button>
             )}
-            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setAnswering(true)}>
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => { setText(""); setAnswering(true); }}>
               <MessageSquareReply className="mr-1 h-3.5 w-3.5" /> Answer
             </Button>
           </div>

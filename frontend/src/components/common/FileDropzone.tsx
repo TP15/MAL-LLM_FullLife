@@ -36,7 +36,10 @@ export function FileDropzone({ files, onChange, disabled, accept = ACCEPT, hint 
         <Upload className="h-5 w-5 text-muted-foreground" aria-hidden />
         <p className="text-sm">Drop files here or click to upload</p>
         <p className="text-xs text-muted-foreground">{hint ?? "PDF, DOCX, TXT, MD, CSV, JSON – images (PNG, JPG, WEBP, GIF) are described as text"}</p>
-        <input ref={input} type="file" multiple accept={accept} className="hidden" onChange={(e) => add(e.target.files)} />
+        <input ref={input} type="file" multiple accept={accept} className="hidden" onChange={(e) => {
+            add(e.target.files);
+            e.target.value = ""; // the same file can be chosen again after it was removed
+          }} />
       </div>
       {files.length > 0 && (
         <ul className="flex flex-wrap gap-2">
