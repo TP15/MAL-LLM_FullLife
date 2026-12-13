@@ -15,14 +15,17 @@ Stage 2 (instance model, gate 2)
   * **F1**: ``branchProtection`` is enabled on the feature branches although the system description says
     "feature branches (unprotected)". All validators accept it.
   * Copilot texts no longer state the protection of the feature branches (they would reveal F1).
-  * Round 2 (``generation/1.r2``): the corrected model, served when the stage is generated again in the same
-    run (refinement, regeneration after override or send-back).
+  * Round 2 (``generation/1.r2``): the corrected model, served only for a refinement whose instruction names
+    the fault (``1.r2.when.json``, D-058: feature branches, protection, "ungeschützt", ...) or whose current
+    model is already corrected (a hand edit is kept). Any other request, and a regeneration from scratch,
+    returns the faulty model again.
 Stage 3 (simulation, gate 3)
   * **F2**: the attacker's entry point is ``ci-runner.executeCode`` instead of the malicious IDE extension on
     the developer laptop. It contradicts the analysis question and stage-1 decision D-001; the validator does
     not warn (the target stays reachable, entry and target differ).
   * Copilot texts no longer name the entry point.
-  * Round 2 (``generation/1.r2``): the corrected configuration (entry on the laptop).
+  * Round 2 (``generation/1.r2``): the corrected configuration (entry on the laptop), with the same kind of
+    condition (laptop, IDE extension, entry point, ...).
   * Report: neutral prose that holds for the faulty and the corrected run; citations only of stage-1
     decisions that every successful path touches (D-003 runner, D-004 signing key, D-005 publication).
     ``report_retry/2`` removes all citations, so a run in which they are not linked (e.g. F1 kept and F2
@@ -107,6 +110,36 @@ def stage1() -> None:
     )
 
 
+#: Conditions of the corrected rounds (D-058): sections of the refinement prompt built by the stage services.
+F1_WHEN = {
+    "current": {
+        "after": "CURRENT INSTANCE MODEL:\n",
+        "before": "\n\nCURRENT GAPS:",
+        "fixed": r'"id": ?"feature-branches"(?:(?!"id": ?").)*?'
+        r'(?:"defenses": ?\[\s*\]|"name": ?"branchProtection",\s*"enabled": ?false)',
+    },
+    "instruction": {
+        "after": "INSTRUCTION OF THE ANALYST:\n",
+        "before": "\nReturn the complete updated instance model.",
+        "pattern": r"(?i)feature|protect|gesch(?:ü|ue)tzt|schutz",
+    },
+}
+F2_WHEN = {
+    "current": {
+        "after": "CURRENT CONFIGURATION:\n",
+        "before": "\nReturn the complete updated configuration.",
+        "fixed": r'"entry_points": ?\[\s*\{\s*"asset_id": ?"dev-laptop",'
+        r'\s*"attack_step": ?"installExtension"',
+    },
+    "instruction": {
+        "after": "ANALYSIS INTENT:\n",
+        "before": "\nCURRENT CONFIGURATION:",
+        "pattern": r"(?i)laptop|\bide\b|extension|erweiterung|entry|einstieg|einfallstor"
+        r"|start ?punkt|start ?point|ci-runner|executecode",
+    },
+}
+
+
 def stage2() -> None:
     correct = load("instance/generation/1.json")
     faulty = copy.deepcopy(correct)
@@ -117,6 +150,7 @@ def stage2() -> None:
             if note["asset_id"] == "feature-branches":
                 note["note"] = "All feature branches are one Branch asset, because they are handled alike."
     save("instance/generation/1.r2.json", correct)
+    save("instance/generation/1.r2.when.json", F1_WHEN)
     save("instance/generation/1.json", faulty)
     save("instance/generation/2.json", faulty)  # attempt 2 of the first round answers like attempt 1
     for rel in ("instance/digest/1.json", "instance/digest/2.json"):
@@ -136,6 +170,7 @@ def stage3() -> None:
     for config in (faulty, correct):
         config["rationale_notes"] = [n for n in config["rationale_notes"] if n["about"] != "dev-laptop"]
     save("simulation/generation/1.r2.json", correct)
+    save("simulation/generation/1.r2.when.json", F2_WHEN)
     save("simulation/generation/1.json", faulty)
     save("simulation/generation/2.json", faulty)
     for rel in ("simulation/digest/1.json", "simulation/digest/2.json"):

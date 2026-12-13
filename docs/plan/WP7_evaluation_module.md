@@ -331,6 +331,9 @@ frontend/src/routes/eval/…
 - [x] **M26 Replay mode switch (D-057).** Settings dialog switch "Replay mode (fake)" with replay sets
   `replay:e5-study` and `replay:demo`; works on a server started with a real provider.
   *Check:* `test_replay_mode_can_be_switched_on_without_a_fake_server`; click-through on a Gemini-configured server.
+- [x] **M27 Replay corrects only named faults (D-058).** Conditional round fixtures (`*.when.json`); E5 corrects
+  F1/F2 only for a refinement that names them, keeps hand corrections.
+  *Check:* `test_a_round_with_a_condition_answers_only_when_it_holds`; `check_replay.py` scenarios E and F.
 
 ## 8. Definition of done
 M1–M9 ticked; Q1–Q10 runnable from UI and CLI with the fake provider; tables A–C reproduce the ER 2025

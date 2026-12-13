@@ -1,0 +1,12 @@
+{
+ "current": {
+  "after": "CURRENT CONFIGURATION:\n",
+  "before": "\nReturn the complete updated configuration.",
+  "fixed": "\"entry_points\": ?\\[\\s*\\{\\s*\"asset_id\": ?\"dev-laptop\",\\s*\"attack_step\": ?\"installExtension\""
+ },
+ "instruction": {
+  "after": "ANALYSIS INTENT:\n",
+  "before": "\nCURRENT CONFIGURATION:",
+  "pattern": "(?i)laptop|\\bide\\b|extension|erweiterung|entry|einstieg|einfallstor|start ?punkt|start ?point|ci-runner|executecode"
+ }
+}

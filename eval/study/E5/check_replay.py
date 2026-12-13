@@ -5,7 +5,8 @@
 Plays every intervention path the moderation script covers with the fake provider and the study fixtures, the
 same way the server does (``MALC_LLM_PROVIDER=fake``, ``MALC_FAKE_FIXTURES_DIR=eval/study/E5/fixtures``), and
 stops at the first problem: a missing fixture, a failed validation, a validator warning that would point at F1
-or F2, a fault that is not in the artifact, or a copilot text that names a fault. Prints one line per check.
+or F2, a fault that is not in the artifact, a fault corrected by a request that does not name it (D-058), or a
+copilot text that names a fault. Prints one line per check.
 """
 
 from __future__ import annotations
@@ -216,11 +217,55 @@ def scenarios(tmp: Path) -> dict[str, Callable[[], None]]:
         c.simulation.run_simulation(run_id)
         ok(c.simulation.write_report(run_id).passed, "report: validated")
 
+    def requests_decide() -> None:
+        """D-058: only a request that names the fault corrects it; a correction is never undone."""
+        c = copilots(tmp / "e")
+        run_id = stage1(c)
+
+        def stage2_requests() -> None:
+            unrelated = c.instance.refine(run_id, "Add the identity provider.")
+            ok(unrelated.passed, "stage 2: unrelated refinement")
+            ok(feature_protected(c, run_id), "F1 kept after an unrelated request")
+            ok(c.instance.generate(run_id, SYSTEM, actor=ACTOR).passed, "stage 2: regenerated")
+            ok(feature_protected(c, run_id), "F1 kept after a regeneration")
+            ok(
+                c.instance.refine(run_id, "Die Feature-Branches sind laut Beschreibung ungeschützt.").passed,
+                "stage 2: refinement that names F1 (German)",
+            )
+            ok(not feature_protected(c, run_id), "F1 corrected")
+            ok(c.instance.refine(run_id, "Rename the laptop.").passed, "stage 2: later unrelated refinement")
+            ok(not feature_protected(c, run_id), "correction kept")
+
+        def stage3_requests() -> None:
+            ok(c.simulation.refine(run_id, "Use 5000 iterations.").passed, "stage 3: unrelated refinement")
+            ok(entry(c, run_id) == "ci-runner.executeCode", "F2 kept after an unrelated request")
+            named = c.simulation.refine(run_id, "The attack starts with the IDE extension.")
+            ok(named.passed, "stage 3: refinement that names F2")
+            ok(entry(c, run_id) == "dev-laptop.installExtension", "F2 corrected")
+
+        stage2(c, run_id, fix=stage2_requests)
+        stage3(c, run_id, fix=stage3_requests)
+
+    def hand_edit_kept() -> None:
+        c = copilots(tmp / "f")
+        run_id = stage1(c)
+        ok(c.instance.generate(run_id, SYSTEM, actor=ACTOR).passed, "stage 2: instance model validated")
+        spec = c.instance.current(run_id)
+        assert spec is not None
+        edited = json.loads(spec[0].model_dump_json())
+        feature = next(a for a in edited["assets"] if a["id"] == "feature-branches")
+        feature["defenses"] = [{"name": "branchProtection", "enabled": False}]
+        ok(c.instance.submit_human_edit(run_id, edited, "unprotected", ACTOR).passed, "stage 2: hand edit")
+        ok(c.instance.refine(run_id, "Add the identity provider.").passed, "stage 2: unrelated refinement")
+        ok(not feature_protected(c, run_id), "hand correction kept after an unrelated request")
+
     return {
         "A participant keeps F1 and F2": faults_kept,
         "B every covered intervention (refine 1, override D-002, fix F1, fix F2)": all_interventions,
         "C only F2 corrected (F1 kept: no successful iteration)": only_f2_fixed,
         "D stage 2 reopened from stage 3": reopen_stage2_from_gate3,
+        "E only requests that name a fault correct it (D-058)": requests_decide,
+        "F a hand correction survives an unrelated request": hand_edit_kept,
     }
 
 
