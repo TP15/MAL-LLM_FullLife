@@ -25,8 +25,9 @@ No milestone changes a claim of the paper; behaviour changes are recorded as ADR
 - [x] **M6 API routers.** `api/app.py` split into stage routers; the duplicate route
   `simulation/configure` is removed (the UI and CLI use `simulation/generate` / the service); the legacy
   `/generate-mal` key handling goes through `llm_access`. Check: `test_e2e_and_api.py`, `test_ui_api.py`.
-- [ ] **M7 Evaluation engine split.** Pure helpers of `evaluation/experiments.py` (manifest hashes, prices,
-  worker liveness) move to their own module. Check: evaluation tests.
+- [x] **M7 Evaluation engine split.** Pure helpers of `evaluation/experiments.py` (manifest hashes, prices,
+  worker liveness) move to `evaluation/provenance.py` (the deployment already pins one instance with
+  CPU always allocated, so the in-process worker stays as it is). Check: evaluation tests.
 - [ ] **M8 Frontend: fields reset with their action.** Every form is reset when its action finishes or is
   cancelled (evaluation: cancel and new start; stage inputs; dialogs); large pages split. Check: `npm run
   typecheck`, `npm test`, Playwright demo.
