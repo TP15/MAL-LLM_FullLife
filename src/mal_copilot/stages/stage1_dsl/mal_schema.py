@@ -17,8 +17,9 @@ base assets), re-declared inherited steps and new associations; the base is appe
 transpiler. Every element carries a short description, which is emitted as MAL ``user info`` metadata and
 feeds the glossary.
 
-Note: the legacy MAL-LLM implementation was not available in this repository; the schema was
-re-implemented from the published description (Pathe & Hacks, ER 2025) - see ADR D-018.
+Note: when this schema was written the legacy MAL-LLM implementation was not available in this repository;
+it was re-implemented from the published description (Pathe & Hacks, ER 2025) - see ADR D-018. The legacy
+schema itself is now copied verbatim for the baseline (:mod:`mal_copilot.evaluation.baseline_legacy`, D-044).
 """
 
 from __future__ import annotations

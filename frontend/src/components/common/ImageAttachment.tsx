@@ -44,7 +44,10 @@ export function ImageAttachment({ lco, attachment }: { lco: LCO; attachment: Att
   };
   const describe = () => act("Describing the image…", () => api.describeAttachment(lco.run_id, attachment.sha256), "Image described – please check the text");
   const save = async () => {
-    if (await act("Saving…", () => api.correctImage(lco.run_id, current!.image_id, text.trim(), actor), "Correction saved")) setEditing(false);
+    if (await act("Saving…", () => api.correctImage(lco.run_id, current!.image_id, text.trim(), actor), "Correction saved")) {
+      setEditing(false);
+      setText("");
+    }
   };
 
   return (
@@ -82,7 +85,7 @@ export function ImageAttachment({ lco, attachment }: { lco: LCO; attachment: Att
             {!actor && <p className="text-xs text-warn">Enter your supervisor name in the settings first.</p>}
             <div className="flex gap-2">
               <Button size="sm" onClick={save} disabled={!text.trim() || !actor || Boolean(busy)}>Save correction</Button>
-              <Button size="sm" variant="ghost" onClick={() => setEditing(false)} disabled={Boolean(busy)}>Cancel</Button>
+              <Button size="sm" variant="ghost" onClick={() => { setEditing(false); setText(""); }} disabled={Boolean(busy)}>Cancel</Button>
             </div>
           </>
         )}

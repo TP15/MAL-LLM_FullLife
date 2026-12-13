@@ -102,3 +102,9 @@ class StageFailed(MalCopilotError):
     def __init__(self, message: str, diagnostics: list[Diagnostic] | None = None) -> None:
         super().__init__(message)
         self.diagnostics = diagnostics or []
+
+
+class AnswerSourceMixed(MalCopilotError):
+    """A run would mix recorded (replay) and live model answers, or two replay sets (D-061, HTTP 409)."""
+
+    code = "ANSWER_SOURCE_MIXED"

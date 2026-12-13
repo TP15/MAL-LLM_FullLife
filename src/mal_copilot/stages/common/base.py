@@ -11,12 +11,14 @@ from __future__ import annotations
 from mal_copilot.config import Settings
 from mal_copilot.errors import InvalidTransition
 from mal_copilot.lco import protocol
+from mal_copilot.lco.adapters import PRIMARY_KIND
 from mal_copilot.lco.digest import DigestWriter
 from mal_copilot.lco.models import (
     ArtifactKind,
     CreatedBy,
     DecisionDraft,
     DesignDecision,
+    Diagnostic,
     GateEvent,
     ImageDescription,
     ImageDescriptionDraft,
@@ -31,6 +33,8 @@ from mal_copilot.lco.models import (
 )
 from mal_copilot.llm.base import LLMClient
 from mal_copilot.stages.common import images
+from mal_copilot.stages.common.rationale import draft_rationale
+from mal_copilot.stages.common.results import StageRunResult
 from mal_copilot.storage.base import BlobStore
 from mal_copilot.storage.repository import LCORepository
 
@@ -68,6 +72,96 @@ class StageService:
         return protocol.register_artifact(
             self.repo, self.blobs, run_id, self.stage, kind, data, media_type, ext, created_by, supersedes
         )
+
+    def store_version(
+        self,
+        run_id: str,
+        kind: ArtifactKind,
+        data: bytes,
+        media_type: str,
+        ext: str,
+        created_by: CreatedBy = "copilot",
+    ) -> StageArtifact:
+        """Store a new version of ``kind``; it supersedes the latest version of that kind (if any)."""
+        previous = self.latest(run_id, kind)
+        return self.store(
+            run_id, kind, data, media_type, ext, created_by, previous.artifact_id if previous else None
+        )
+
+    def primary_artifact_id(self, run_id: str) -> str | None:
+        primary = self.latest(run_id, PRIMARY_KIND[self.stage])
+        return primary.artifact_id if primary else None
+
+    def result(
+        self,
+        run_id: str,
+        passed: bool,
+        attempts: int,
+        diagnostics: list[Diagnostic],
+        decisions: list[DesignDecision] | None = None,
+        questions: list[OpenQuestion] | None = None,
+        message: str = "",
+    ) -> StageRunResult:
+        """Outcome of a copilot operation, pointing at the stage's latest primary artifact."""
+        lco = self.lco(run_id)
+        primary = lco.latest_artifact(self.stage, PRIMARY_KIND[self.stage])
+        return StageRunResult(
+            run_id=run_id,
+            stage=self.stage,
+            status=lco.status(self.stage),
+            passed=passed,
+            attempts=attempts,
+            primary_artifact_id=primary.artifact_id if primary else None,
+            diagnostics=diagnostics,
+            decision_ids=[d.decision_id for d in decisions or []],
+            question_ids=[q.question_id for q in questions or []],
+            message=message,
+        )
+
+    def record_human_edit(
+        self,
+        run_id: str,
+        *,
+        actor: str,
+        affected: list[str],
+        noun: str,
+        rationale: str | None,
+        change_description: str | None,
+    ) -> list[DesignDecision]:
+        """One human-directed decision for a manual edit (nothing if no element changed).
+
+        Without a rationale from the human, the light model drafts one from ``change_description`` (marked
+        ``rationale_drafted_by_llm``); with ``change_description=None`` the decision says so instead.
+        """
+        if not affected:
+            return []
+        drafted, assumptions = False, []
+        if not rationale and change_description is not None:
+            draft = draft_rationale(
+                self.llm,
+                self.settings,
+                run_id=run_id,
+                stage=self.stage,
+                change_description=change_description,
+            )
+            rationale, assumptions, drafted = draft.rationale, draft.assumptions, True
+        decisions, _ = self.persist_rationale(
+            run_id,
+            [
+                DecisionDraft(
+                    stage=self.stage,
+                    summary=f"Manual edit by {actor} ({len(affected)} {noun})"[:200],
+                    rationale=rationale or "No rationale given.",
+                    assumptions=assumptions,
+                    affected_elements=affected,
+                    origin="human_directed",
+                    rationale_drafted_by_llm=drafted,
+                    source_artifact_id=self.primary_artifact_id(run_id),
+                )
+            ],
+            [],
+        )
+        return decisions
 
     def record(self, run_id: str, artifact: StageArtifact, result: ValidationResult) -> None:
         protocol.record_validation(self.repo, run_id, artifact.artifact_id, result)

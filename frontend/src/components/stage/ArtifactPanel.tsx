@@ -181,6 +181,7 @@ function EditButton({ lco, stage }: { lco: LCO; stage: StageId }) {
   const locked = lco.stage_status[stage] === "approved";
 
   const start = async () => {
+    setRationale(""); // a new edit never inherits the rationale of a cancelled one
     setOpen(true);
     if (stage === "instance") {
       try {

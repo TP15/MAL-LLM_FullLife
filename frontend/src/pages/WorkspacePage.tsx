@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Lock, Maximize2, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { AppHeader } from "@/components/layout/AppHeader";
@@ -36,6 +36,12 @@ export default function WorkspacePage() {
   const [tab, setTab] = useState<LcoTab>("overview");
   const [focus, setFocus] = useState<string | null>(null);
   const [highlighted, setHighlighted] = useState<string | null>(null);
+  // another run: the LCO panel starts at its overview, without a focus or highlight of the previous run
+  useEffect(() => {
+    setTab("overview");
+    setFocus(null);
+    setHighlighted(null);
+  }, [runId]);
 
   const togglePanel = () => {
     setPanel((p) => {
@@ -93,9 +99,10 @@ export default function WorkspacePage() {
       </Button>
     </div>
   ) : stage === "report" ? (
-    <ResultsView lco={lco} />
+    <ResultsView key={lco.run_id} lco={lco} />
   ) : (
-    <StageView lco={lco} stage={stage as StageId} />
+    // keyed: inputs, comments, dialogs and version choices of one stage or run never carry over to another
+    <StageView key={`${lco.run_id}:${stage}`} lco={lco} stage={stage as StageId} />
   );
 
   return (
@@ -133,7 +140,7 @@ export default function WorkspacePage() {
                     </Link>
                   </Button>
                 </div>
-                <LcoPanel lco={lco} tab={tab} onTab={setTab} focus={focus} />
+                <LcoPanel key={lco.run_id} lco={lco} tab={tab} onTab={setTab} focus={focus} />
               </div>
             </aside>
           )}
@@ -144,7 +151,7 @@ export default function WorkspacePage() {
               <SheetTitle>Lifecycle Context Object</SheetTitle>
             </SheetHeader>
             <div className="mt-3">
-              <LcoPanel lco={lco} tab={tab} onTab={setTab} focus={focus} />
+              <LcoPanel key={lco.run_id} lco={lco} tab={tab} onTab={setTab} focus={focus} />
             </div>
           </SheetContent>
         </Sheet>

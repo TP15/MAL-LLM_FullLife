@@ -15,6 +15,7 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel
 
+from mal_copilot.errors import AnswerSourceMixed
 from mal_copilot.lco.models import TokenLedgerEntry, utcnow
 from mal_copilot.llm.base import CallContext, LLMClient, LLMUsage, StructuredResult, TextResult
 from mal_copilot.llm.call_record import build_record, put_record
@@ -24,6 +25,13 @@ from mal_copilot.storage.repository import LCORepository
 log = logging.getLogger(__name__)
 
 T = TypeVar("T", bound=BaseModel)
+
+
+def answer_source(provider: str, model: str | None) -> str:
+    """Where the answers of a call come from: a named replay set, the server's fixtures, or a live model."""
+    if provider != "fake":
+        return "live"
+    return model if model and model.startswith("replay:") else "fake"
 
 
 class LedgerLLMClient:
@@ -86,7 +94,24 @@ class LedgerLLMClient:
             ),
         )
 
+    def _check_source(self, ctx: CallContext, model: str | None) -> None:
+        """A run never mixes recorded and live answers (D-061): the round counting of a replay (D-055)
+        and the evaluation of a live run both assume one source per run."""
+        if ctx.run_id is None:
+            return
+        wanted = answer_source(self.provider, model)
+        for entry in self.repo.get_run(ctx.run_id).token_ledger:
+            used = answer_source(entry.provider, entry.model)
+            if used != wanted:
+                raise AnswerSourceMixed(
+                    f"run {ctx.run_id} already has answers from '{used}'; "
+                    f"it cannot continue with '{wanted}'. "
+                    "Switch the replay mode back, or start a new run (or a branch) for the other source."
+                )
+            return  # all entries were checked when they were written
+
     def generate_structured(self, *, ctx: CallContext, **kwargs: Any) -> StructuredResult[Any]:
+        self._check_source(ctx, kwargs.get("model"))
         try:
             result = self.inner.generate_structured(ctx=ctx, **kwargs)
         except Exception as exc:
@@ -99,6 +124,7 @@ class LedgerLLMClient:
         return result
 
     def generate_text(self, *, ctx: CallContext, **kwargs: Any) -> TextResult:
+        self._check_source(ctx, kwargs.get("model"))
         try:
             result = self.inner.generate_text(ctx=ctx, **kwargs)
         except Exception as exc:

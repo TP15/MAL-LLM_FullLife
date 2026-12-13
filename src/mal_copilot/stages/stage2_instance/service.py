@@ -38,7 +38,6 @@ from mal_copilot.lco.models import (
 from mal_copilot.stages.common.base import StageService
 from mal_copilot.stages.common.change_request import ChangeItem, ChangeRequest
 from mal_copilot.stages.common.language import LanguageView
-from mal_copilot.stages.common.rationale import draft_rationale
 from mal_copilot.stages.common.results import StageRunResult
 from mal_copilot.stages.common.retry import RepairLoop
 from mal_copilot.stages.stage2_instance.convert import from_toolbox_dict, to_toolbox_json
@@ -156,25 +155,16 @@ class Stage2Service(StageService):
         except Exception:
             # Not convertible: store the raw spec so the failing attempt stays auditable.
             data = spec.model_dump_json(indent=2).encode()
-        prev_model = self.latest(run_id, ArtifactKind.INSTANCE_MODEL)
-        prev_report = self.latest(run_id, ArtifactKind.GAP_REPORT)
-        self.store(
+        self.store_version(
             run_id,
             ArtifactKind.GAP_REPORT,
             report.model_dump_json(indent=2).encode(),
             "application/json",
             "json",
             created_by,
-            prev_report.artifact_id if prev_report else None,
         )
-        artifact = self.store(
-            run_id,
-            ArtifactKind.INSTANCE_MODEL,
-            data,
-            "application/json",
-            "json",
-            created_by,
-            prev_model.artifact_id if prev_model else None,
+        artifact = self.store_version(
+            run_id, ArtifactKind.INSTANCE_MODEL, data, "application/json", "json", created_by
         )
         result = checker.validate(spec, data, report)
         self.record(run_id, artifact, result)
@@ -196,23 +186,6 @@ class Stage2Service(StageService):
             mapping_notes=[MappingNote(**n) for n in raw["mapping_notes"]],
         )
         return spec, report
-
-    def _result(
-        self, run_id: str, passed: bool, attempts: int, diagnostics: list, decisions: list, questions: list
-    ) -> StageRunResult:
-        lco = self.lco(run_id)
-        primary = lco.latest_artifact(self.stage, ArtifactKind.INSTANCE_MODEL)
-        return StageRunResult(
-            run_id=run_id,
-            stage=self.stage,
-            status=lco.status(self.stage),
-            passed=passed,
-            attempts=attempts,
-            primary_artifact_id=primary.artifact_id if primary else None,
-            diagnostics=diagnostics,
-            decision_ids=[d.decision_id for d in decisions],
-            question_ids=[q.question_id for q in questions],
-        )
 
     def sync_gap_questions(self, run_id: str, spec: InstanceSpec, report: GapReport) -> list[OpenQuestion]:
         """Keep the gap questions in line with the current version (D-039).
@@ -360,7 +333,7 @@ class Stage2Service(StageService):
         if outcome.passed and outcome.value is not None:
             spec, report = self._split(outcome.value, inventory)
             decisions, questions = self._mapping_rationale(run_id, spec, report)
-        return self._result(
+        return self.result(
             run_id, outcome.passed, outcome.attempts, outcome.diagnostics, decisions, questions
         )
 
@@ -373,13 +346,16 @@ class Stage2Service(StageService):
         old_spec, old_report = current
         view = self.language(run_id)
         inventory = ComponentInventory(components=old_report.inventory)
+        current_json = old_spec.model_dump_json(indent=1)
         task = (
-            f"CURRENT INSTANCE MODEL:\n{old_spec.model_dump_json(indent=1)}\n\nCURRENT GAPS:\n"
+            f"CURRENT INSTANCE MODEL:\n{current_json}\n\nCURRENT GAPS:\n"
             f"{json.dumps([g.model_dump() for g in old_report.gaps])}\n\nCOMPONENT INVENTORY:\n"
             + "\n".join(f"- {c.component_id}: {c.name}" for c in inventory.components)
             + f"\n\nINSTRUCTION OF THE ANALYST:\n{instruction}\nReturn the complete updated instance model."
         )
-        prompt = assemble(self.lco(run_id), self.blobs, self.stage, task).render()
+        prompt = assemble(
+            self.lco(run_id), self.blobs, self.stage, task, tokens_per_char=self.settings.tokens_per_char
+        ).render()
         loop: RepairLoop = RepairLoop(
             self.llm,
             self.settings,
@@ -390,6 +366,7 @@ class Stage2Service(StageService):
             evaluate=lambda proposal, attempt: self._store_version(
                 run_id, view, *self._split(proposal, inventory)
             ),
+            sections=(("current", current_json), ("instruction", instruction)),
         )
         outcome = loop.run(prompt)
         decisions: list[DesignDecision] = []
@@ -413,7 +390,7 @@ class Stage2Service(StageService):
                     source_artifact_id=primary.artifact_id if primary else None,
                 )
                 decisions, _ = self.persist_rationale(run_id, [draft], [])
-        return self._result(
+        return self.result(
             run_id, outcome.passed, outcome.attempts, outcome.diagnostics, decisions, questions
         )
 
@@ -428,42 +405,21 @@ class Stage2Service(StageService):
                 else InstanceSpec.model_validate(spec_json)
             )
         except ValidationError as exc:
-            return self._result(run_id, False, 1, schema_diagnostics(exc), [], [])
+            return self.result(run_id, False, 1, schema_diagnostics(exc), [], [])
         current = self.current(run_id)
         report = current[1] if current else GapReport(inventory=[], gaps=[])
         affected = changed_instance_elements(current[0], spec) if current else sorted(instance_elements(spec))
         result = self._store_version(run_id, self.language(run_id), spec, report, created_by="human")
         questions = self.sync_gap_questions(run_id, spec, report) if result.passed else []
-        decisions: list[DesignDecision] = []
-        if affected:
-            drafted, assumptions = False, []
-            if not rationale:
-                draft = draft_rationale(
-                    self.llm,
-                    self.settings,
-                    run_id=run_id,
-                    stage=self.stage,
-                    change_description=f"Changed instance assets: {', '.join(affected)}",
-                )
-                rationale, assumptions, drafted = draft.rationale, draft.assumptions, True
-            primary = self.latest(run_id, ArtifactKind.INSTANCE_MODEL)
-            decisions, _ = self.persist_rationale(
-                run_id,
-                [
-                    DecisionDraft(
-                        stage=self.stage,
-                        summary=f"Manual edit by {actor} ({len(affected)} assets)"[:200],
-                        rationale=rationale,
-                        assumptions=assumptions,
-                        affected_elements=affected,
-                        origin="human_directed",
-                        rationale_drafted_by_llm=drafted,
-                        source_artifact_id=primary.artifact_id if primary else None,
-                    )
-                ],
-                [],
-            )
-        return self._result(run_id, result.passed, 1, result.diagnostics, decisions, questions)
+        decisions = self.record_human_edit(
+            run_id,
+            actor=actor,
+            affected=affected,
+            noun="assets",
+            rationale=rationale,
+            change_description=f"Changed instance assets: {', '.join(affected)}",
+        )
+        return self.result(run_id, result.passed, 1, result.diagnostics, decisions, questions)
 
     def before_approve(self, run_id: str) -> None:
         """Glossary of the instance assets - deterministic, no LLM needed."""

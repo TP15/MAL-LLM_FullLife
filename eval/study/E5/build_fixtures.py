@@ -110,30 +110,21 @@ def stage1() -> None:
     )
 
 
-#: Conditions of the corrected rounds (D-058): sections of the refinement prompt built by the stage services.
+#: Conditions of the corrected rounds (D-058, D-060): they read the named inputs of the refinement call
+#: (``CallContext.sections``: the current artifact as the prompt shows it and the analyst's instruction).
 F1_WHEN = {
     "current": {
-        "after": "CURRENT INSTANCE MODEL:\n",
-        "before": "\n\nCURRENT GAPS:",
         "fixed": r'"id": ?"feature-branches"(?:(?!"id": ?").)*?'
         r'(?:"defenses": ?\[\s*\]|"name": ?"branchProtection",\s*"enabled": ?false)',
     },
-    "instruction": {
-        "after": "INSTRUCTION OF THE ANALYST:\n",
-        "before": "\nReturn the complete updated instance model.",
-        "pattern": r"(?i)feature|protect|gesch(?:ü|ue)tzt|schutz",
-    },
+    "instruction": {"pattern": r"(?i)feature|protect|gesch(?:ü|ue)tzt|schutz"},
 }
 F2_WHEN = {
     "current": {
-        "after": "CURRENT CONFIGURATION:\n",
-        "before": "\nReturn the complete updated configuration.",
         "fixed": r'"entry_points": ?\[\s*\{\s*"asset_id": ?"dev-laptop",'
         r'\s*"attack_step": ?"installExtension"',
     },
     "instruction": {
-        "after": "ANALYSIS INTENT:\n",
-        "before": "\nCURRENT CONFIGURATION:",
         "pattern": r"(?i)laptop|\bide\b|extension|erweiterung|entry|einstieg|einfallstor"
         r"|start ?punkt|start ?point|ci-runner|executecode",
     },

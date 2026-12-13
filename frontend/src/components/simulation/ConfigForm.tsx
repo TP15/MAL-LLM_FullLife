@@ -22,14 +22,15 @@ export function ConfigForm({ lco, json, isLatest }: { lco: LCO; json: string; is
   const refresh = useRefreshRun(lco.run_id);
   const editable = isLatest && lco.stage_status.simulation !== "approved";
 
-  useEffect(() => {
+  const discard = () => {
     try {
       setConfig(JSON.parse(json) as SimulationConfig);
       setDirty(false);
     } catch {
       setConfig(null);
     }
-  }, [json]);
+  };
+  useEffect(discard, [json]);
 
   if (!config) return <p className="text-sm text-muted-foreground">The configuration is not valid JSON; use the JSON view.</p>;
   const mc = config.monte_carlo;
@@ -136,9 +137,12 @@ export function ConfigForm({ lco, json, isLatest }: { lco: LCO; json: string; is
         ))}
       </section>
       {editable && (
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-2">
           <Button onClick={save} disabled={!dirty || busy}>
             <Save className="mr-1 h-4 w-4" /> {busy ? "Saving…" : "Save as new version"}
+          </Button>
+          <Button variant="ghost" onClick={discard} disabled={!dirty || busy}>
+            Discard changes
           </Button>
         </div>
       )}

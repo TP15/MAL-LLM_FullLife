@@ -28,7 +28,7 @@ Endpoints (synchronous, D-012; handlers stay thin so they can move behind a queu
     POST /v1/runs/{run_id}/instance/send-back      send them to gate 1, in place or as a branch run
     POST /v1/runs/{run_id}/branches                reopen a stage in a branch run (run unchanged)
     GET  /v1/runs/{run_id}/instance/analysis       mal-toolbox analysis of the current instance model
-    POST /v1/runs/{run_id}/simulation/generate (= configure) | refine | edit | run | report
+    POST /v1/runs/{run_id}/simulation/generate | refine | edit | run | report
     GET  /v1/runs/{run_id}/simulation/status | metrics
     GET  /v1/runs/{run_id}/simulation/report       rendered Markdown of the validated report
     GET  /v1/runs/{run_id}/gates/{stage}           gate checklist (crossing conditions)
@@ -48,35 +48,33 @@ selections -> 422, LLM transport and provider problems -> 502.
 
 from __future__ import annotations
 
-import io
 import json
 import logging
-import zipfile
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
-from pydantic import BaseModel, SecretStr, ValidationError
-from starlette.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import SecretStr
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from mal_copilot import __version__
-from mal_copilot.analysis.report import AnalysisOptions, analyse_files
-from mal_copilot.api import access, eval_routes, project_routes
+from mal_copilot.api import access, eval_routes, project_routes, run_routes, stage_routes
 from mal_copilot.api.llm_access import (
     LLMSelection,
     LLMSelectionRejected,
     catalogue,
+    legacy_key_settings,
     redact,
     selection_from_headers,
     settings_for,
 )
 from mal_copilot.config import get_settings
 from mal_copilot.errors import (
+    AnswerSourceMixed,
     CapExceeded,
     InvalidTransition,
     LLMOutputError,
@@ -86,28 +84,17 @@ from mal_copilot.errors import (
     StageFailed,
 )
 from mal_copilot.evaluation.experiments import ExperimentConflict, ExperimentError, ExperimentNotFound
-from mal_copilot.lco import protocol
-from mal_copilot.lco.assembler import assemble
-from mal_copilot.lco.export import export_run, import_run
-from mal_copilot.lco.models import ArtifactKind, StageId
-from mal_copilot.lco.timing import gate_timings, gate_timings_csv
+from mal_copilot.lco.origin import ApiOriginMiddleware
 from mal_copilot.llm.base import CallContext
-from mal_copilot.llm.call_record import read_record
 from mal_copilot.llm.factory import LLMNotConfigured
 from mal_copilot.pipeline import (
     Copilots,
-    analyse_run,
     build_copilots,
-    handoff_package,
-    ledger_csv,
-    send_back_gaps,
     with_settings,
 )
-from mal_copilot.pipeline import reopen as pipeline_reopen
 from mal_copilot.projects import ProjectConflict, ProjectError, ProjectNotFound
-from mal_copilot.prompt_catalog import prompt_catalog
 from mal_copilot.stages.common.images import ImageRejected
-from mal_copilot.stages.stage1_dsl.base_language import BaseLanguageError, preview_base_language
+from mal_copilot.stages.stage1_dsl.base_language import BaseLanguageError
 
 log = logging.getLogger(__name__)
 
@@ -132,82 +119,6 @@ def get_copilots() -> Copilots:
     return build_copilots(get_settings())
 
 
-class PromptBody(BaseModel):
-    prompt: str
-
-
-class BaseLanguageBody(BaseModel):
-    url: str
-
-
-class InstructionBody(BaseModel):
-    instruction: str
-    actor: str = "user"
-
-
-class EditBody(BaseModel):
-    content: dict[str, Any]
-    rationale: str | None = None
-    actor: str = "user"
-
-
-class ReferenceRunBody(BaseModel):
-    actor: str
-    project_id: str | None = None
-
-
-class TextBody(BaseModel):
-    text: str
-    actor: str = "user"
-
-
-class ApproveBody(BaseModel):
-    actor: str
-    comment: str | None = None
-
-
-class OverrideBody(BaseModel):
-    actor: str
-    decision_ids: list[str]
-    reason: str
-
-
-class ReopenBody(BaseModel):
-    actor: str
-    reason: str
-
-
-class BranchBody(BaseModel):
-    stage: StageId
-    actor: str
-    reason: str
-    name: str | None = None
-
-
-class SendBackBody(BaseModel):
-    actor: str
-    components: list[str] | None = None  # gap components to send; None = all open gaps
-    include_diagnostics: bool = True
-    note: str | None = None
-    branch: bool = False  # True: keep this run unchanged, reopen stage 1 in a branch run (D-041)
-    name: str | None = None  # name of the branch run
-
-
-class ChangeRequestBody(BaseModel):
-    actor: str
-    artifact_id: str | None = None  # default: the latest change request of stage 1
-
-
-class CorrectionBody(BaseModel):
-    actor: str
-    text: str
-
-
-class AnswerBody(BaseModel):
-    actor: str
-    resolution: str
-
-
 _STATUS = {
     ProjectNotFound: 404,
     ProjectConflict: 409,
@@ -224,6 +135,7 @@ _STATUS = {
     LLMNotConfigured: 422,
     LLMTransportError: 502,
     ImageRejected: 422,
+    AnswerSourceMixed: 409,
     BaseLanguageError: 422,
 }
 
@@ -249,6 +161,8 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    app.add_middleware(ApiOriginMiddleware)  # gate events of requests have origin "api" (D-062)
 
     # Access code of a public deployment (D-033); a no-op unless MALC_ACCESS_TOKEN is set.
     access.install(app, get_settings().access_token)
@@ -340,461 +254,8 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
             return {"ok": False, "provider": provider, "model": model, "message": text[:500]}
         return {"ok": True, "provider": provider, "model": model, "message": "key and model work"}
 
-    # ---- runs --------------------------------------------------------------------------------
-
-    @app.post("/v1/runs")
-    async def create_run(
-        prompt: str = Form(...),
-        name: str | None = Form(default=None),
-        base_language_url: str | None = Form(
-            default=None, description="GitHub link of an existing MAL language used as the base (D-042)"
-        ),
-        files: list[UploadFile] = File(default=[]),
-        project_id: str | None = Form(default=None, description="project the run belongs to (D-049)"),
-        c: Copilots = C,
-    ) -> dict[str, str]:
-        project_id = (project_id or "").strip() or None
-        if project_id:
-            project_routes.projects_for(c).get(project_id)  # 404 before any upload is stored
-        uploads = [(f.filename or "upload", await f.read()) for f in files]
-        run_id = await run_in_threadpool(  # the base-language import fetches from GitHub
-            c.dsl.create_run,
-            prompt,
-            uploads,
-            name=(name or "").strip() or None,
-            base_language_url=(base_language_url or "").strip() or None,
-            project_id=project_id,
-        )
-        return {"run_id": run_id}
-
-    @app.post("/v1/base-languages/preview")
-    def base_language_preview(body: BaseLanguageBody, c: Copilots = C) -> dict[str, Any]:
-        """Fetch and compile a base language without creating a run (check a link in the UI)."""
-        return preview_base_language(body.url, c.dsl.settings)
-
-    @app.get("/v1/runs")
-    def list_runs(
-        project: str | None = Query(default=None, description="project id, or 'none' for runs without one"),
-        limit: int | None = Query(default=None, ge=1),
-        c: Copilots = C,
-    ) -> list[dict[str, Any]]:
-        project_id = None if project is None else ("" if project == "none" else project)
-        default = 200 if project_id is None else None
-        runs = c.repo.list_runs(limit=limit or default, project_id=project_id)
-        return [s.model_dump(mode="json") for s in runs]
-
-    @app.post("/v1/runs/import")
-    async def runs_import(
-        file: UploadFile = File(...), project_id: str | None = Form(default=None), c: Copilots = C
-    ) -> dict[str, str]:
-        try:
-            data = json.loads(await file.read())
-        except json.JSONDecodeError as exc:
-            raise HTTPException(422, f"not a JSON export: {exc}") from exc
-        projects = project_routes.projects_for(c)
-        project_id = (project_id or "").strip() or None
-        if project_id:
-            projects.get(project_id)
-        run_id = import_run(c.repo, c.blobs, data)
-        imported = c.repo.get_run(run_id).project_id
-        if project_id or (imported and not projects.exists(imported)):
-            c.repo.set_project(run_id, project_id)  # the project of another installation is unknown here
-        return {"run_id": run_id}
-
-    @app.get("/v1/runs/{run_id}")
-    def get_run(run_id: str, c: Copilots = C) -> dict[str, Any]:
-        return c.repo.get_run(run_id).model_dump(mode="json")
-
-    @app.get("/v1/runs/{run_id}/artifacts/{artifact_id}/content")
-    def artifact_content(run_id: str, artifact_id: str, c: Copilots = C) -> Response:
-        artifact = c.repo.get_run(run_id).artifact(artifact_id)
-        if artifact is None:
-            raise HTTPException(404, f"unknown artifact {artifact_id}")
-        return Response(c.blobs.get(artifact.blob_uri, artifact.sha256), media_type=artifact.media_type)
-
-    @app.get("/v1/runs/{run_id}/context")
-    def get_context_sections(
-        run_id: str,
-        stage: StageId,
-        task: str = "",
-        focus: list[str] = Query(default=[]),
-        c: Copilots = C,
-    ) -> dict[str, Any]:
-        context = assemble(
-            c.repo.get_run(run_id),
-            c.blobs,
-            stage,
-            task,
-            focus_elements=set(focus) or None,
-            tokens_per_char=c.settings.tokens_per_char,
-        )
-        return {**context.model_dump(mode="json"), "total_est_tokens": context.total_est_tokens()}
-
-    @app.get("/v1/runs/{run_id}/context/{stage}", response_class=PlainTextResponse)
-    def get_context(run_id: str, stage: StageId, task: str = "", c: Copilots = C) -> str:
-        return assemble(c.repo.get_run(run_id), c.blobs, stage, task).render()
-
-    @app.get("/v1/runs/{run_id}/ledger/{index}/call")
-    def get_ledger_call(run_id: str, index: int, c: Copilots = C) -> dict[str, Any]:
-        ledger = c.repo.get_run(run_id).token_ledger
-        if not 0 <= index < len(ledger):
-            raise RunNotFound(f"run {run_id} has no ledger entry {index}")
-        entry = ledger[index]
-        if not entry.call_blob_uri or not entry.call_sha256:
-            raise RunNotFound(
-                f"ledger entry {index} of run {run_id} has no stored prompt (recorded before D-050 or "
-                "with MALC_RECORD_PROMPTS=false)",
-                "NO_CALL_RECORD",
-            )
-        return read_record(c.blobs, entry.call_blob_uri, entry.call_sha256).model_dump(mode="json")
-
-    @app.post("/v1/eval/cases/{case_id}/open-as-run", status_code=201)
-    def open_case_reference(case_id: str, body: ReferenceRunBody, c: Copilots = L) -> dict[str, Any]:
-        """The reference model of a lifecycle case as an ordinary run (D-050)."""
-        from mal_copilot.evaluation.cases import CaseRegistry
-        from mal_copilot.evaluation.reference_run import REFERENCE_PROJECT, open_reference_run
-
-        registry = CaseRegistry(c.settings.evaluation_dir() / "cases")
-        if case_id not in registry.ids():
-            raise RunNotFound(f"unknown case {case_id!r}", "UNKNOWN_CASE")
-        projects = project_routes.projects_for(c)
-        if body.project_id:
-            projects.get(body.project_id)  # 404 for an unknown project
-            project_id = body.project_id
-        else:
-            project_id = projects.ensure(
-                REFERENCE_PROJECT,
-                "Reference models",
-                "Reference models of the evaluation cases, opened as runs (validated, approved on opening).",
-                "user",
-            ).project_id
-        ref = open_reference_run(c, registry.get(case_id), body.actor, project_id)
-        return {"run_id": ref.run_id, "project_id": ref.project_id}
-
-    @app.get("/v1/prompts")
-    def get_prompts(c: Copilots = C) -> dict[str, Any]:
-        return prompt_catalog(c.settings)
-
-    @app.get("/v1/runs/{run_id}/ledger", response_model=None)
-    def get_ledger(run_id: str, format: str = "json", c: Copilots = C) -> Any:
-        if format == "csv":
-            return PlainTextResponse(
-                ledger_csv(c.repo, run_id),
-                media_type="text/csv",
-                headers={"Content-Disposition": f'attachment; filename="ledger-{run_id}.csv"'},
-            )
-        return [e.model_dump(mode="json") for e in c.repo.get_run(run_id).token_ledger]
-
-    @app.get("/v1/runs/{run_id}/gate-times", response_model=None)
-    def get_gate_times(run_id: str, format: str = "json", c: Copilots = C) -> Any:
-        lco = c.repo.get_run(run_id)
-        if format == "csv":
-            return PlainTextResponse(
-                gate_timings_csv(lco),
-                media_type="text/csv",
-                headers={"Content-Disposition": f'attachment; filename="gate-times-{run_id}.csv"'},
-            )
-        return [t.model_dump(mode="json") for t in gate_timings(lco)]
-
-    @app.get("/v1/runs/{run_id}/export")
-    def get_export(run_id: str, with_blobs: bool = True, c: Copilots = C) -> dict[str, Any]:
-        return export_run(c.repo, c.blobs, run_id, with_blobs)
-
-    @app.get("/v1/runs/{run_id}/handoff/{stage}")
-    def get_handoff(run_id: str, stage: StageId, c: Copilots = C) -> Response:
-        buffer = io.BytesIO()
-        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
-            for name, data in sorted(handoff_package(c, run_id, stage).items()):
-                archive.writestr(name, data)
-        filename = f"handoff-{stage.value}-{run_id[:8]}.zip"
-        return Response(
-            buffer.getvalue(),
-            media_type="application/zip",
-            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-        )
-
-    # ---- stage 1 -----------------------------------------------------------------------------
-
-    @app.post("/v1/runs/{run_id}/dsl/generate")
-    def dsl_generate(run_id: str, c: Copilots = L) -> dict[str, Any]:
-        prompt = c.repo.get_run(run_id).user_intent.text
-        return c.dsl.generate(prompt, files=_attachments(c, run_id), run_id=run_id).model_dump(mode="json")
-
-    @app.post("/v1/runs/{run_id}/dsl/refine")
-    def dsl_refine(run_id: str, body: InstructionBody, c: Copilots = L) -> dict[str, Any]:
-        return c.dsl.refine(run_id, body.instruction, body.actor).model_dump(mode="json")
-
-    @app.post("/v1/runs/{run_id}/dsl/edit")
-    def dsl_edit(run_id: str, body: EditBody, c: Copilots = L) -> dict[str, Any]:
-        return c.dsl.submit_human_edit(run_id, body.content, body.rationale, body.actor).model_dump(
-            mode="json"
-        )
-
-    @app.post("/v1/runs/{run_id}/dsl/apply-change-request")
-    def dsl_apply_change_request(run_id: str, body: ChangeRequestBody, c: Copilots = L) -> dict[str, Any]:
-        """The stage-1 copilot extends the language with the findings sent back (D-040)."""
-        return c.dsl.apply_change_request(run_id, body.actor, body.artifact_id).model_dump(mode="json")
-
-    @app.get("/v1/runs/{run_id}/dsl", response_class=PlainTextResponse)
-    def dsl_source(run_id: str, c: Copilots = C) -> str:
-        return c.dsl.current_source(run_id) or ""
-
-    # ---- stage 2 -----------------------------------------------------------------------------
-
-    @app.post("/v1/runs/{run_id}/instance/generate")
-    def instance_generate(run_id: str, body: TextBody, c: Copilots = L) -> dict[str, Any]:
-        return c.instance.generate(run_id, body.text, body.actor).model_dump(mode="json")
-
-    @app.post("/v1/runs/{run_id}/instance/refine")
-    def instance_refine(run_id: str, body: InstructionBody, c: Copilots = L) -> dict[str, Any]:
-        return c.instance.refine(run_id, body.instruction, body.actor).model_dump(mode="json")
-
-    @app.post("/v1/runs/{run_id}/instance/edit")
-    def instance_edit(run_id: str, body: EditBody, c: Copilots = L) -> dict[str, Any]:
-        return c.instance.submit_human_edit(run_id, body.content, body.rationale, body.actor).model_dump(
-            mode="json"
-        )
-
-    @app.get("/v1/runs/{run_id}/instance")
-    def instance_get(run_id: str, c: Copilots = C) -> dict[str, Any]:
-        current = c.instance.current(run_id)
-        if current is None:
-            raise HTTPException(404, "no instance model yet")
-        return {"instance": current[0].model_dump(), "gap_report": current[1].model_dump()}
-
-    @app.get("/v1/runs/{run_id}/instance/send-back")
-    def instance_send_back_preview(run_id: str, c: Copilots = C) -> dict[str, Any]:
-        """What sending back to gate 1 would contain (D-040); deterministic, no LLM."""
-        try:
-            request = c.instance.change_request(run_id, actor="preview")
-        except InvalidTransition as exc:
-            if exc.code != "SEND_BACK_EMPTY":
-                raise
-            return {"items": [], "instruction": "", "stale_stages": []}
-        lco = c.repo.get_run(run_id)
-        stale, decisions, questions = protocol.later_work(lco, StageId.DSL)
-        return {
-            "items": [i.model_dump() for i in request.items],
-            "instruction": request.instruction(),
-            "dsl_status": lco.status(StageId.DSL).value,
-            "stale_stages": [s.value for s in stale],
-            "superseded_decision_ids": decisions,
-            "superseded_question_ids": questions,
-        }
-
-    @app.post("/v1/runs/{run_id}/instance/send-back")
-    def instance_send_back(run_id: str, body: SendBackBody, c: Copilots = C) -> dict[str, Any]:
-        """Send the gaps of stage 2 to gate 1, in place or in a branch run (D-040, D-041).
-
-        Reopens stage 1 and stores the change request; the stage-1 copilot then works on it via
-        ``POST /v1/runs/{run_id}/dsl/apply-change-request`` (an LLM call, so a separate request).
-        """
-        if not body.actor.strip():
-            raise InvalidTransition("ACTOR_REQUIRED", "a supervisor name is required")
-        return send_back_gaps(
-            c,
-            run_id,
-            body.actor.strip(),
-            body.components,
-            body.include_diagnostics,
-            body.note,
-            body.branch,
-            body.name,
-        ).to_json()
-
-    @app.get("/v1/runs/{run_id}/instance/analysis")
-    def instance_analysis(run_id: str, c: Copilots = C) -> dict[str, Any]:
-        """mal-toolbox validation and analysis; entry points/targets from the stage-3 config."""
-        try:
-            report = analyse_run(c, run_id)
-        except (ValueError, LookupError) as exc:
-            raise HTTPException(422, str(exc)) from exc
-        if report is None:
-            raise HTTPException(404, "no language and instance model yet")
-        return report.model_dump(mode="json")
-
-    # ---- mal-toolbox (WP4b) ------------------------------------------------------------------
-
-    @app.post("/v1/toolbox/validate")
-    async def toolbox_validate(
-        language: UploadFile = File(...), model: UploadFile = File(...)
-    ) -> dict[str, Any]:
-        """Validate any mal-toolbox model file (JSON/YAML) against a language (.mal/.mar/.json/.yml)."""
-        _, report = analyse_files(
-            await language.read(), language.filename or "language.mal", await model.read()
-        )
-        return report.model_dump(mode="json")
-
-    @app.post("/v1/toolbox/analyze")
-    async def toolbox_analyze(
-        language: UploadFile = File(...),
-        model: UploadFile = File(...),
-        options: str = Form("{}", description="JSON of AnalysisOptions"),
-        c: Copilots = C,
-    ) -> dict[str, Any]:
-        """Validate, then analyse reachability, defenses, variants and association cuts."""
-        try:
-            request = AnalysisOptions.model_validate(json.loads(options)).to_request(
-                c.settings.analysis_max_cut_size
-            )
-            _, report = analyse_files(
-                await language.read(), language.filename or "language.mal", await model.read(), request
-            )
-        except (json.JSONDecodeError, ValidationError, ValueError, LookupError) as exc:
-            raise HTTPException(422, str(exc)) from exc
-        return report.model_dump(mode="json")
-
-    # ---- stage 3 -----------------------------------------------------------------------------
-
-    @app.post("/v1/runs/{run_id}/simulation/configure")
-    def sim_configure(run_id: str, body: TextBody, c: Copilots = L) -> dict[str, Any]:
-        return c.simulation.configure(run_id, body.text, body.actor).model_dump(mode="json")
-
-    @app.post("/v1/runs/{run_id}/simulation/generate")
-    def sim_generate(run_id: str, body: TextBody, c: Copilots = L) -> dict[str, Any]:
-        """Same as ``configure``; the UI uses one verb for all three stages."""
-        return c.simulation.configure(run_id, body.text, body.actor).model_dump(mode="json")
-
-    @app.post("/v1/runs/{run_id}/simulation/refine")
-    def sim_refine(run_id: str, body: InstructionBody, c: Copilots = L) -> dict[str, Any]:
-        return c.simulation.refine(run_id, body.instruction, body.actor).model_dump(mode="json")
-
-    @app.post("/v1/runs/{run_id}/simulation/edit")
-    def sim_edit(run_id: str, body: EditBody, c: Copilots = L) -> dict[str, Any]:
-        return c.simulation.submit_human_edit(run_id, body.content, body.rationale, body.actor).model_dump(
-            mode="json"
-        )
-
-    @app.post("/v1/runs/{run_id}/simulation/run")
-    def sim_run(run_id: str, c: Copilots = L) -> dict[str, Any]:
-        return c.simulation.run_simulation(run_id)
-
-    @app.get("/v1/runs/{run_id}/simulation/status")
-    def sim_status(run_id: str, c: Copilots = C) -> dict[str, Any]:
-        """Which results exist (the MVP runs synchronously; WP6 adds progress reporting)."""
-        lco = c.repo.get_run(run_id)
-
-        def latest(kind: ArtifactKind) -> dict[str, Any] | None:
-            artifact = lco.latest_artifact(StageId.SIMULATION, kind)
-            return artifact.model_dump(mode="json") if artifact else None
-
-        metrics = latest(ArtifactKind.METRICS)
-        return {
-            "state": "done" if metrics else "not_run",
-            "config_approved": lco.status(StageId.SIMULATION).value == "approved",
-            "sim_results": latest(ArtifactKind.SIM_RESULTS),
-            "metrics": metrics,
-            "report": latest(ArtifactKind.ANALYST_REPORT),
-        }
-
-    @app.get("/v1/runs/{run_id}/simulation/metrics")
-    def sim_metrics(run_id: str, c: Copilots = C) -> dict[str, Any]:
-        """Metrics plus the top attack paths linked to design decisions (WP5 M6)."""
-        return {"metrics": c.simulation.metrics(run_id), "findings": c.simulation.findings(run_id)}
-
-    @app.post("/v1/runs/{run_id}/simulation/report")
-    def sim_report(run_id: str, c: Copilots = L) -> dict[str, Any]:
-        return c.simulation.write_report(run_id).model_dump(mode="json")
-
-    @app.get("/v1/runs/{run_id}/simulation/report", response_class=PlainTextResponse)
-    def sim_report_text(run_id: str, links: bool = True, c: Copilots = C) -> str:
-        return c.simulation.render_report(run_id, links=links)
-
-    # ---- gates -------------------------------------------------------------------------------
-
-    @app.get("/v1/runs/{run_id}/gates/{stage}")
-    def gate_status(run_id: str, stage: StageId, c: Copilots = C) -> dict[str, Any]:
-        return protocol.gate_conditions(c.repo.get_run(run_id), stage)
-
-    @app.post("/v1/runs/{run_id}/gates/{stage}/approve")
-    def gate_approve(run_id: str, stage: StageId, body: ApproveBody, c: Copilots = L) -> dict[str, Any]:
-        return c.service(stage).approve(run_id, body.actor, body.comment).model_dump(mode="json")
-
-    @app.post("/v1/runs/{run_id}/gates/{stage}/regenerate-digest")
-    def gate_regenerate_digest(run_id: str, stage: StageId, c: Copilots = L) -> dict[str, Any]:
-        return c.service(stage).regenerate_digest(run_id).model_dump(mode="json")
-
-    @app.post("/v1/runs/{run_id}/gates/{stage}/override")
-    def gate_override(run_id: str, stage: StageId, body: OverrideBody, c: Copilots = C) -> dict[str, Any]:
-        return (
-            c.service(stage)
-            .override(run_id, body.actor, body.decision_ids, body.reason)
-            .model_dump(mode="json")
-        )
-
-    @app.post("/v1/runs/{run_id}/gates/{stage}/reopen")
-    def gate_reopen(run_id: str, stage: StageId, body: ReopenBody, c: Copilots = C) -> dict[str, Any]:
-        return protocol.reopen(c.repo, run_id, stage, body.actor, body.reason).model_dump(mode="json")
-
-    @app.post("/v1/runs/{run_id}/branches")
-    def create_branch(run_id: str, body: BranchBody, c: Copilots = C) -> dict[str, Any]:
-        """Reopen ``stage`` in a new branch run; this run stays as it is (D-041)."""
-        if not body.actor.strip():
-            raise InvalidTransition("ACTOR_REQUIRED", "a supervisor name is required")
-        return pipeline_reopen(
-            c, run_id, body.stage, body.actor.strip(), body.reason, branch=True, name=body.name
-        ).to_json()
-
-    # ---- images (D-037) ----------------------------------------------------------------------
-
-    @app.post("/v1/runs/{run_id}/images")
-    async def image_describe(
-        run_id: str,
-        stage: StageId = Form(...),
-        file: UploadFile | None = File(default=None),
-        attachment_sha256: str | None = Form(default=None),
-        c: Copilots = L,
-    ) -> dict[str, Any]:
-        """Describe an uploaded image (or an image attachment of the user intent) as text."""
-        if file is not None:
-            filename, data = file.filename or "image", await file.read()
-        elif attachment_sha256:
-            intent = c.repo.get_run(run_id).user_intent
-            ref = next((a for a in intent.attachments if a.sha256 == attachment_sha256), None)
-            if ref is None:
-                raise InvalidTransition("UNKNOWN_ATTACHMENT", f"no attachment {attachment_sha256}")
-            filename, data = ref.filename, c.blobs.get(ref.blob_uri, ref.sha256)
-        else:
-            raise InvalidTransition("NO_IMAGE", "send a file or an attachment_sha256")
-        return c.service(stage).describe_image(run_id, filename, data).model_dump(mode="json")
-
-    @app.post("/v1/runs/{run_id}/images/{image_id}/correct")
-    def image_correct(run_id: str, image_id: str, body: CorrectionBody, c: Copilots = C) -> dict[str, Any]:
-        """The supervisor's correction of a description; it supersedes the model's text."""
-        if not body.actor.strip():
-            raise InvalidTransition("ACTOR_REQUIRED", "a supervisor name is required")
-        previous = c.repo.get_run(run_id).image_description(image_id)
-        if previous is None:
-            raise InvalidTransition("UNKNOWN_IMAGE", f"unknown image description {image_id}")
-        service = c.service(previous.stage)
-        return service.correct_image_description(run_id, image_id, body.text, body.actor.strip()).model_dump(
-            mode="json"
-        )
-
-    @app.get("/v1/runs/{run_id}/images/{image_id}/content")
-    def image_content(run_id: str, image_id: str, c: Copilots = C) -> Response:
-        image = c.repo.get_run(run_id).image_description(image_id)
-        if image is None:
-            raise HTTPException(404, f"unknown image description {image_id}")
-        return Response(c.blobs.get(image.blob_uri, image.sha256), media_type=image.media_type)
-
-    @app.get("/v1/runs/{run_id}/attachments/{sha256}/content")
-    def attachment_content(run_id: str, sha256: str, c: Copilots = C) -> Response:
-        intent = c.repo.get_run(run_id).user_intent
-        ref = next((a for a in intent.attachments if a.sha256 == sha256), None)
-        if ref is None:
-            raise HTTPException(404, f"no attachment {sha256}")
-        return Response(c.blobs.get(ref.blob_uri, ref.sha256), media_type=ref.media_type)
-
-    # ---- open questions ----------------------------------------------------------------------
-
-    @app.post("/v1/runs/{run_id}/questions/{question_id}/answer")
-    def answer_question(run_id: str, question_id: str, body: AnswerBody, c: Copilots = C) -> dict[str, Any]:
-        """The supervisor answers an open question (D-034); no LLM call, no stage transition."""
-        if not body.actor.strip():
-            raise InvalidTransition("ACTOR_REQUIRED", "a supervisor name is required")
-        question = c.repo.resolve_open_question(run_id, question_id, body.resolution, body.actor.strip())
-        return question.model_dump(mode="json")
+    run_routes.install(app, C, L)
+    stage_routes.install(app, C, L)
 
     # ---- legacy MAL-LLM contract -------------------------------------------------------------
 
@@ -828,15 +289,7 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
 
 def _with_request_key(c: Copilots, api_key: str) -> Copilots:
     """Services for one legacy request that uses the caller's Gemini API key (same storage)."""
-    settings = c.settings.model_copy(
-        update={"llm_provider": "gemini", "gemini_use_vertex": False, "gemini_api_key": SecretStr(api_key)}
-    )
-    return with_settings(c, settings)
-
-
-def _attachments(c: Copilots, run_id: str) -> list[tuple[str, bytes]]:
-    intent = c.repo.get_run(run_id).user_intent
-    return [(a.filename, c.blobs.get(a.blob_uri, a.sha256)) for a in intent.attachments]
+    return with_settings(c, legacy_key_settings(c.settings, api_key))
 
 
 API_PREFIXES = ("v1/", "health", "generate-mal", "docs", "redoc", "openapi.json")

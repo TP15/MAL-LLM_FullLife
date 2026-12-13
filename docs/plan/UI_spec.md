@@ -323,6 +323,18 @@ enough for the MVP; WP6 replaces this with `run_id` + polling/SSE.
 | Backend/LLM error | toast (sonner) with message; details expandable; nothing lost from the form |
 | Empty LCO tabs | one line explaining when the tab fills ("Decisions appear after the first generation") |
 
+**Resetting fields (WP8 M8).** A field belongs to the action it feeds and returns to its default when that
+action is done or abandoned:
+
+| Where | Reset |
+|---|---|
+| Dialogs (new run, project, override, reopen, send back, edit, settings) | every opening starts empty (`useResetOnOpen`), so a cancelled entry never reappears; a run created from a use case no longer leaves the case selected for the next run |
+| Stage view, LCO panel, results | keyed by run and stage: inputs, comments and choices of one stage or run never carry over to another |
+| Copilot panel | instruction cleared after a refinement; attached files cleared after a generation; the stage input stays (it is the editable source text) |
+| Questions, image descriptions, config form | Cancel clears the draft; the config form has "Discard changes" |
+| Evaluation: new experiment | after Create the ID and the settings form return to the template |
+| Evaluation: controls of an experiment | changing pilot or budget drops the dry run; after Start, Pause or Cancel pilot, budget and dry run return to their defaults, so a restart needs a new dry run; another experiment starts with fresh controls and filters |
+
 ---
 
 ## 12. Research instrumentation (for WP7, E5)

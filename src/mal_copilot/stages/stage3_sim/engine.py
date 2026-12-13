@@ -6,14 +6,20 @@ For every iteration, each attack step ``v`` of the attack graph receives a sampl
 time-to-compromise ``ttc(v)`` from its distribution (language default or override). The earliest
 compromise time ``T(v)`` then follows the classic MAL semantics:
 
-* entry points:   ``T(v) = 0``
+* entry points:   ``T(v) = 0`` (an assumption about what the attacker holds: never blocked)
 * OR step:        ``T(v) = min_{p in parents(v)} T(p) + ttc(v)``
-* AND step:       ``T(v) = max_{p in parents(v)} T(p) + ttc(v)``  (all attack-step parents needed)
-* any step with an *enabled* defense among its parents is blocked: ``T(v) = inf``.
+* AND step:       ``T(v) = max_{p in necessary parents(v)} T(p) + ttc(v)``
+* a step that mal-simulator considers *blocked* is never reached: ``T(v) = inf``.
+
+Which steps are blocked and which parents are necessary is not decided here: the engine calls the rules of
+mal-simulator (``node_is_blocked``, ``calculate_necessity``; D-059) on the mal-toolbox attack graph. In
+short: a condition (enabled defense, unmet ``E``, met ``!E``) blocks an AND child; it blocks an OR child only
+if *all* parents of that child are blocking conditions, so a defense never blocks an OR step that has an
+attack-step parent. A disabled defense or a met ``E``/``!E`` requirement is not necessary for its AND child.
 
 ``T`` is computed with a Dijkstra-style label-setting algorithm (all ``ttc >= 0``). A target counts as
 compromised if ``T(target) <= time_horizon``. For each reached target the *critical path* is kept:
-the predecessor that determined ``T`` (for AND steps the parent with the largest time).
+the predecessor that determined ``T`` (for AND steps the necessary parent with the largest time).
 
 Distributions: ``Exponential(rate)``, ``Gamma(shape, scale)``, ``LogNormal(mu, sigma)``,
 ``Uniform(a, b)``, ``Pareto(min, shape)``, ``TruncatedNormal(mean, sd)`` (resampled until >= 0),
@@ -41,6 +47,7 @@ import heapq
 import math
 import random
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 from typing import Any
 
 from mal_copilot.stages.common.language import LanguageView
@@ -48,9 +55,10 @@ from mal_copilot.stages.stage1_dsl.mal_schema import TTCDistribution
 from mal_copilot.stages.stage2_instance.convert import attack_graph
 from mal_copilot.stages.stage2_instance.models import InstanceSpec
 from mal_copilot.stages.stage3_sim.config_schema import SimulationConfig
+from mal_copilot.validators.maltoolbox_env import malsim_rules
 
 INF = math.inf
-ENGINE_VERSION = "mal-copilot-mc-1.0"
+ENGINE_VERSION = "mal-copilot-mc-1.1"  # 1.1: blocking and necessity from mal-simulator (D-059)
 
 _NAMED: dict[str, dict[str, Any]] = {
     "EasyAndCertain": {"type": "function", "name": "Exponential", "arguments": [1.0]},
@@ -148,13 +156,48 @@ class Node:
 
 
 @dataclass
+class Rules:
+    """MAL traversal rules for one set of enabled defenses (from mal-simulator, D-059)."""
+
+    blocked: frozenset[str]  # attack steps that can never be compromised
+    necessary: dict[str, bool]  # node key -> necessary for its AND children
+
+
+@dataclass
 class Graph:
     nodes: dict[str, Node]
     model_defenses: dict[str, float]  # "inst:<asset>.<defense>" -> value in the instance model
+    toolbox: Any = None  # the mal-toolbox AttackGraph the nodes were built from
+    toolbox_nodes: dict[str, Any] = field(default_factory=dict)  # key -> AttackGraphNode
+    _rules: dict[frozenset[str], Rules] = field(default_factory=dict, repr=False)
 
     @property
     def order(self) -> list[str]:
         return sorted(self.nodes)
+
+    def rules(self, enabled: dict[str, bool]) -> Rules:
+        """Blocked steps and necessity for the enabled defenses (cached per defense state)."""
+        on = frozenset(k for k, v in enabled.items() if v and k in self.toolbox_nodes)
+        cached = self._rules.get(on)
+        if cached is not None:
+            return cached
+        malsim = malsim_rules()
+        defenses = frozenset(self.toolbox_nodes[k] for k in on)
+        by_node = {id(n): k for k, n in self.toolbox_nodes.items()}
+        necessity = malsim.calculate_necessity(self.toolbox, defenses)
+        state = SimpleNamespace(
+            enabled_defenses=defenses, graph_state=SimpleNamespace(impossible_attack_steps=frozenset())
+        )
+        rules = Rules(
+            blocked=frozenset(
+                k
+                for k, n in self.toolbox_nodes.items()
+                if malsim.is_attack_step(n) and malsim.node_is_blocked(state, n)
+            ),
+            necessary={by_node[id(n)]: bool(v) for n, v in necessity.items()},
+        )
+        self._rules[on] = rules
+        return rules
 
 
 def build_graph(view: LanguageView, spec: InstanceSpec, config: SimulationConfig) -> Graph:
@@ -189,7 +232,7 @@ def build_graph(view: LanguageView, spec: InstanceSpec, config: SimulationConfig
     model_defenses = {
         f"inst:{a.id}.{d.name}": (1.0 if d.enabled else 0.0) for a in spec.assets for d in a.defenses
     }
-    return Graph(nodes, model_defenses)
+    return Graph(nodes, model_defenses, ag, {by_obj[id(n)]: n for n in ag.nodes.values()})
 
 
 @dataclass
@@ -227,18 +270,18 @@ def _defense_states(
 def _propagate(
     graph: Graph, entries: list[str], ttc: dict[str, float], enabled: dict[str, bool]
 ) -> tuple[dict[str, float], dict[str, str]]:
-    """Earliest compromise times and critical predecessors (label-setting, Dijkstra-style)."""
+    """Earliest compromise times and critical predecessors (label-setting, Dijkstra-style).
+
+    Blocking and necessity come from mal-simulator (:meth:`Graph.rules`); entry points are reached
+    unconditionally, as in mal-simulator and the qualitative reachability (D-027).
+    """
     nodes = graph.nodes
+    rules = graph.rules(enabled)
     best: dict[str, float] = {}
     pred: dict[str, str] = {}
-    and_reached: dict[str, int] = {}
     queue: list[tuple[float, str]] = []
-
-    def blocked(key: str) -> bool:
-        return any(nodes[p].step_type == "defense" and enabled.get(p, False) for p in nodes[key].parents)
-
     for key in sorted(set(entries)):
-        if key in nodes and not blocked(key):
+        if key in nodes:
             best[key] = 0.0
             heapq.heappush(queue, (0.0, key))
     done: set[str] = set()
@@ -249,13 +292,12 @@ def _propagate(
         done.add(key)
         for child in nodes[key].children:
             node = nodes[child]
-            if node.step_type == "defense" or child in done or blocked(child):
+            if node.step_type not in ("or", "and") or child in done or child in rules.blocked:
                 continue
-            if node.step_type == "and":
-                and_reached[child] = and_reached.get(child, 0) + 1
-                needed = sum(1 for p in node.parents if nodes[p].step_type not in ("defense",))
-                if and_reached[child] < needed:
-                    continue
+            if node.step_type == "and" and not all(
+                p in done for p in node.parents if rules.necessary.get(p, True)
+            ):
+                continue  # t is the largest parent time once the last necessary parent is settled
             candidate = t + ttc[child]
             if candidate < best.get(child, INF):
                 best[child] = candidate

@@ -46,18 +46,10 @@ Conditions never block OR steps: an enabled defense only blocks AND steps (MAL s
 stage-1 lint `MAL_DEFENSE_GUARDS_OR_STEP` warns about defenses on OR steps). Time-to-compromise
 distributions are ignored.
 
-**Differences to the Monte Carlo engine.** The engine of WP5 (left unchanged until the owner provides
-the simulation context) treats three cases differently:
-
-| Case | This analysis | Engine (WP5) |
-|---|---|---|
-| OR step with an enabled defense parent | reachable via its other parents | blocked ([simulation_engine.md](simulation_engine.md), open point) |
-| entry point guarded by an enabled defense | reached (assumption) | skipped |
-| AND step with an `E`/`!E` parent | condition evaluated from `existence_status` | the existence step counts as an attack parent that is never reached, so the AND step is never reached |
-
-Results of the two can therefore be compared only for models in which none of these cases occurs. The
-demo case with its configured entry points (`alice:receivePhishing`, `office-lan:access`) is such a
-model; an entry point like `alice:clickLink` with `alice:securityAwarenessTraining` enabled is not.
+**Agreement with the Monte Carlo engine (D-059).** Since engine 1.1 the stage-3 engine takes blocking
+and necessity from mal-simulator; these are the same rules as above. With TTCs ignored both reach the
+same steps (`tests/unit/test_semantics_agreement.py`). The three differences of engine 1.0 (OR steps with
+an enabled defense parent, guarded entry points, existence steps) are gone.
 
 ## 3. Algorithms
 

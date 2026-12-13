@@ -53,6 +53,13 @@ class CallContext:
     attempt: int = 1
     #: Output-token budget of this call; ``None`` uses the provider default (``MALC_LLM_MAX_OUTPUT_TOKENS``).
     max_output_tokens: int | None = None
+    #: Named inputs the prompt was built from, e.g. ``("current", <artifact>)``, ``("instruction", <text>)``
+    #: of a refinement. Never sent as such; the replay conditions (D-058, D-060) read them instead of
+    #: cutting the prompt text apart.
+    sections: tuple[tuple[str, str], ...] = ()
+
+    def section(self, name: str) -> str | None:
+        return next((text for key, text in self.sections if key == name), None)
 
 
 @dataclass(frozen=True)

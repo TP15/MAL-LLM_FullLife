@@ -183,7 +183,7 @@ def test_api_full_flow(client: TestClient) -> None:
     assert client.post(f"/v1/runs/{run_id}/instance/generate", json={"text": system}).json()["passed"]
     client.post(f"/v1/runs/{run_id}/gates/instance/approve", json={"actor": "analyst"})
     analysis = (DEMO / "analysis.md").read_text()
-    assert client.post(f"/v1/runs/{run_id}/simulation/configure", json={"text": analysis}).json()["passed"]
+    assert client.post(f"/v1/runs/{run_id}/simulation/generate", json={"text": analysis}).json()["passed"]
     client.post(f"/v1/runs/{run_id}/gates/simulation/approve", json={"actor": "analyst"})
     toolbox = client.get(f"/v1/runs/{run_id}/instance/analysis").json()
     assert toolbox["passed"]

@@ -354,6 +354,8 @@ class GateEventDraft(_Model):
     superseded_decision_ids: list[str] = []
     superseded_question_ids: list[str] = []
     source_stage: StageId | None = None  # send_back: the stage whose findings were sent back
+    #: Code path that produced the event (D-062): api, cli or eval; ``None`` for events before D-062.
+    origin: Literal["api", "cli", "eval"] | None = None
 
 
 class GateEvent(GateEventDraft):

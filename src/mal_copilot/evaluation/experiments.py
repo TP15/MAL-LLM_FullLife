@@ -14,19 +14,13 @@ Normal runs are never touched: units create their own runs, tagged with :class:`
 
 from __future__ import annotations
 
-import hashlib
 import json
 import logging
-import os
-import socket
-import subprocess
 import threading
-import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import timedelta
-from pathlib import Path
 from typing import Any
 
 import yaml
@@ -52,9 +46,19 @@ from mal_copilot.evaluation.models import (
     Manifest,
     Unit,
 )
+from mal_copilot.evaluation.provenance import (  # noqa: F401 - re-exported for callers and tests
+    WORKER_ID,
+    _dead_on_this_host,
+    git_commit,
+    ledger_cost,
+    price,
+    prompt_hashes,
+    sha256_text,
+)
 from mal_copilot.evaluation.store import EvalStore
 from mal_copilot.lco.branch import branch_run
-from mal_copilot.lco.models import EvalTag, LifecycleContext, StageId, TokenLedgerEntry, utcnow
+from mal_copilot.lco.models import EvalTag, LifecycleContext, StageId, utcnow
+from mal_copilot.lco.origin import EVAL_ACTOR, gate_origin
 from mal_copilot.llm.base import LLMClient
 from mal_copilot.llm.factory import build_provider
 from mal_copilot.pipeline import Copilots
@@ -67,32 +71,8 @@ from mal_copilot.storage.repository import LCORepository
 
 log = logging.getLogger(__name__)
 
-ACTOR = "eval-auto"
+ACTOR = EVAL_ACTOR
 APPROVAL_COMMENT = "approved automatically: the independent validator passed (evaluation run, FR-12)"
-SRC = Path(__file__).resolve().parents[1]
-#: Identity of this process; stored in a running experiment to detect a vanished worker (D-048).
-WORKER_ID = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
-
-
-def _dead_on_this_host(worker: str) -> bool:
-    """The worker ran on this host and its process is gone (a restarted server; in a container the new
-    process may even get the same pid, then only the random part differs)."""
-    host, _, rest = worker.partition(":")
-    pid_text = rest.partition(":")[0]
-    if host != socket.gethostname() or not pid_text.isdigit():
-        return False
-    pid = int(pid_text)
-    if pid == os.getpid():
-        return True  # same pid, other random id: an earlier process of this host
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return True
-    except PermissionError:
-        return False  # exists, owned by someone else
-    return False
-
-
 INTERRUPTED_MESSAGE = (
     "interrupted: the worker stopped (server restart or instance shutdown). Finished units are kept; "
     "press Start to resume the remaining ones."
@@ -124,45 +104,6 @@ class ExperimentNotFound(ExperimentError):
 
 class ExperimentConflict(ExperimentError):
     """The experiment exists or is running (HTTP 409)."""
-
-
-def git_commit() -> str | None:
-    env = os.environ.get("MALC_GIT_COMMIT")
-    if env:
-        return env
-    try:
-        out = subprocess.run(
-            ["git", "rev-parse", "HEAD"], cwd=SRC, capture_output=True, text=True, timeout=5, check=True
-        )
-    except (OSError, subprocess.SubprocessError):
-        return None
-    return out.stdout.strip() or None
-
-
-def _sha(data: str | bytes) -> str:
-    return hashlib.sha256(data.encode() if isinstance(data, str) else data).hexdigest()
-
-
-def prompt_hashes(eval_dir: Path) -> dict[str, str]:
-    """Hashes of every prompt that can shape an evaluation result (FR-16)."""
-    files = sorted(SRC.glob("stages/**/*.py")) + [SRC / "lco" / "digest.py"]
-    hashes = {str(p.relative_to(SRC)): _sha(p.read_bytes()) for p in files}
-    hashes["baseline/mal_llm_2025"] = baseline.prompt_hash(eval_dir)
-    for path in sorted((eval_dir / "prompts").rglob("*.txt")):
-        hashes[f"eval/prompts/{path.relative_to(eval_dir / 'prompts')}"] = _sha(path.read_bytes())
-    return hashes
-
-
-def price(settings: Settings, model: str, input_tokens: int, output_tokens: int) -> float | None:
-    rate = settings.eval_prices.get(model)
-    if not rate or len(rate) != 2:
-        return None
-    return (input_tokens * rate[0] + output_tokens * rate[1]) / 1_000_000
-
-
-def ledger_cost(settings: Settings, ledger: list[TokenLedgerEntry]) -> float | None:
-    costs = [price(settings, e.model, e.input_tokens, e.output_tokens) for e in ledger]
-    return None if any(c is None for c in costs) else sum(c for c in costs if c is not None)
 
 
 @dataclass
@@ -238,7 +179,7 @@ class ExperimentEngine:
             },
             "prompt_hashes": prompt_hashes(self.eval_dir),
         }
-        digest = _sha(json.dumps(body, sort_keys=True))
+        digest = sha256_text(json.dumps(body, sort_keys=True))
         return Manifest.model_validate(body | {"commit": git_commit(), "hash": digest})
 
     def judge_model(self, judge: str) -> str:
@@ -678,6 +619,10 @@ class ExperimentEngine:
         workers = max(1, sum(self.settings.eval_concurrency.get(p, 1) for p in semaphores))
 
         def job(unit: Unit) -> None:
+            with gate_origin("eval"):  # automatic approvals are recorded as such (D-062)
+                _job(unit)
+
+        def _job(unit: Unit) -> None:
             current = self.get(experiment_id)
             if current.status in ("paused", "cancelled"):
                 return

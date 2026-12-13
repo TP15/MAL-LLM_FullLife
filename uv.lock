@@ -1510,6 +1510,7 @@ source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
     { name = "jsonpatch" },
+    { name = "mal-simulator" },
     { name = "mal-toolbox" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
@@ -1569,6 +1570,7 @@ requires-dist = [
     { name = "google-genai", marker = "extra == 'gemini'", specifier = ">=1.0" },
     { name = "jsonpatch", specifier = ">=1.33" },
     { name = "mal-copilot", extras = ["gemini", "anthropic", "openai", "gcp", "ingest"], marker = "extra == 'all'" },
+    { name = "mal-simulator", specifier = "==3.3.1" },
     { name = "mal-toolbox", specifier = "==2.11.0" },
     { name = "openai", marker = "extra == 'openai'", specifier = ">=1.50" },
     { name = "pydantic", specifier = ">=2.7" },
@@ -1592,6 +1594,26 @@ dev = [
     { name = "mypy", specifier = ">=1.10" },
     { name = "pytest", specifier = ">=8" },
     { name = "ruff", specifier = ">=0.5" },
+]
+
+[[package]]
+name = "mal-simulator"
+version = "3.3.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "mal-toolbox" },
+    { name = "networkx", version = "3.6.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "networkx", version = "3.7", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "pyyaml" },
+    { name = "requests" },
+    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/4d/a0/d319aff9f26ae8f860c9af9feca54f380e2c6a7451a402b2d53bf601ae40/mal_simulator-3.3.1.tar.gz", hash = "sha256:402625693e4fd0cd3bbb8c9330d7b44f68c5c5bd4a9f8e8b89689d8933fbf952", size = 101090, upload-time = "2026-11-19T09:35:03.816Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ad/2d/a31efb4d10c564177ac2cf53cbe72f465efc5d01cd09f591420b06d8cbca/mal_simulator-3.3.1-py3-none-any.whl", hash = "sha256:f1f3ee056681b361c9a5108e8197e926cb93656e84048a3dd5bfdeb835143266", size = 96489, upload-time = "2026-11-19T09:35:02.295Z" },
 ]
 
 [[package]]

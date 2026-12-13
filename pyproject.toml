@@ -15,6 +15,7 @@ dependencies = [
     "jsonpatch>=1.33",
     "typer>=0.12",
     "mal-toolbox==2.11.0",
+    "mal-simulator==3.3.1",  # MAL traversal rules (blocking, necessity) for the stage-3 engine (D-059)
     "pyyaml>=6",  # model files in YAML (also a mal-toolbox dependency)
 ]
 

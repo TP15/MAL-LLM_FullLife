@@ -176,6 +176,22 @@ def _replay_settings(settings: Settings, selection: LLMSelection) -> Settings:
     return settings.model_copy(update=update)
 
 
+def legacy_key_settings(settings: Settings, api_key: str) -> Settings:
+    """Settings for one ``/generate-mal`` request with the deprecated ``api_key`` form field (Gemini key).
+
+    Works whether or not client-side selection is enabled (the legacy contract predates it); like a
+    client key, it is never recorded as a fixture.
+    """
+    return settings.model_copy(
+        update={
+            "llm_provider": "gemini",
+            "gemini_use_vertex": False,
+            "gemini_api_key": SecretStr(api_key),
+            "record_fixtures_dir": None,
+        }
+    )
+
+
 def redact(text: str, selection: LLMSelection | None) -> str:
     """Remove the request's key from a message (provider errors sometimes echo request data)."""
     if selection is None or selection.api_key is None:

@@ -45,7 +45,7 @@ from mal_copilot.stages.common import images
 from mal_copilot.stages.common.base import StageService
 from mal_copilot.stages.common.change_request import ChangeRequest
 from mal_copilot.stages.common.glossary import build_glossary
-from mal_copilot.stages.common.rationale import draft_rationale, extract_rationale
+from mal_copilot.stages.common.rationale import extract_rationale
 from mal_copilot.stages.common.results import StageRunResult
 from mal_copilot.stages.common.retry import PatchOperation, RepairLoop, apply_patch
 from mal_copilot.stages.stage1_dsl import prompts, rag
@@ -131,54 +131,20 @@ class Stage1Service(StageService):
     ) -> ValidationResult:
         """Store ``model`` as new ``mal_json`` + ``mal_source`` versions and validate the source."""
         source = self.render(run_id, model)
-        prev_json = self.latest(run_id, ArtifactKind.MAL_JSON)
-        prev_src = self.latest(run_id, ArtifactKind.MAL_SOURCE)
-        self.store(
+        self.store_version(
             run_id,
             ArtifactKind.MAL_JSON,
             model.model_dump_json(indent=2).encode(),
             "application/json",
             "json",
             created_by,
-            prev_json.artifact_id if prev_json else None,
         )
-        artifact = self.store(
-            run_id,
-            ArtifactKind.MAL_SOURCE,
-            source.encode("utf-8"),
-            "text/x-mal",
-            "mal",
-            created_by,
-            prev_src.artifact_id if prev_src else None,
+        artifact = self.store_version(
+            run_id, ArtifactKind.MAL_SOURCE, source.encode("utf-8"), "text/x-mal", "mal", created_by
         )
         result = self.validator.validate(source)
         self.record(run_id, artifact, result)
         return result
-
-    def _result(
-        self,
-        run_id: str,
-        outcome_passed: bool,
-        attempts: int,
-        diagnostics: list,
-        decisions: list,
-        questions: list,
-        message: str = "",
-    ) -> StageRunResult:  # noqa: E501
-        lco = self.lco(run_id)
-        primary = lco.latest_artifact(self.stage, ArtifactKind.MAL_SOURCE)
-        return StageRunResult(
-            run_id=run_id,
-            stage=self.stage,
-            status=lco.status(self.stage),
-            passed=outcome_passed,
-            attempts=attempts,
-            primary_artifact_id=primary.artifact_id if primary else None,
-            diagnostics=diagnostics,
-            decision_ids=[d.decision_id for d in decisions],
-            question_ids=[q.question_id for q in questions],
-            message=message,
-        )
 
     def _loop(self, run_id: str, system: str) -> RepairLoop[MALModel]:
         return RepairLoop(
@@ -284,7 +250,7 @@ class Stage1Service(StageService):
                 source_artifact_id=primary.artifact_id,
             )
             decisions, questions = self.persist_rationale(run_id, drafts, qdrafts)
-        return self._result(
+        return self.result(
             run_id, outcome.passed, outcome.attempts, outcome.diagnostics, decisions, questions
         )
 
@@ -379,7 +345,7 @@ class Stage1Service(StageService):
             ]
             decisions, _ = self.persist_rationale(run_id, drafts, [])
             self._propose_answers(run_id, proposal, offered, model_name)
-        return self._result(run_id, outcome.passed, outcome.attempts, outcome.diagnostics, decisions, [])
+        return self.result(run_id, outcome.passed, outcome.attempts, outcome.diagnostics, decisions, [])
 
     def submit_human_edit(
         self, run_id: str, mal_json: dict | str, rationale: str | None = None, actor: str = "user"
@@ -393,37 +359,21 @@ class Stage1Service(StageService):
                 else MALModel.model_validate(mal_json)
             )
         except ValidationError as exc:
-            return self._result(run_id, False, 1, schema_diagnostics(exc), [], [], "edit rejected: schema")
+            return self.result(run_id, False, 1, schema_diagnostics(exc), [], [], "edit rejected: schema")
         old = self.current_model(run_id)
         affected = changed_elements(old, model) if old else sorted(model_elements(model))
         result = self._store_version(run_id, model, created_by="human")
-        decisions: list[DesignDecision] = []
-        if affected:
-            drafted, assumptions = False, []
-            if not rationale:
-                change = f"Changed elements: {', '.join(affected)}\n\nNEW LANGUAGE:\n{json_to_mal(model)}"
-                draft = draft_rationale(
-                    self.llm, self.settings, run_id=run_id, stage=self.stage, change_description=change
-                )
-                rationale, assumptions, drafted = draft.rationale, draft.assumptions, True
-            primary = self.latest(run_id, ArtifactKind.MAL_SOURCE)
-            decisions, _ = self.persist_rationale(
-                run_id,
-                [
-                    DecisionDraft(
-                        stage=self.stage,
-                        summary=f"Manual edit by {actor} ({len(affected)} elements)"[:200],
-                        rationale=rationale,
-                        assumptions=assumptions,
-                        affected_elements=affected,
-                        origin="human_directed",
-                        rationale_drafted_by_llm=drafted,
-                        source_artifact_id=primary.artifact_id if primary else None,
-                    )
-                ],
-                [],
-            )
-        return self._result(run_id, result.passed, 1, result.diagnostics, decisions, [])
+        decisions = self.record_human_edit(
+            run_id,
+            actor=actor,
+            affected=affected,
+            noun="elements",
+            rationale=rationale,
+            change_description=(
+                f"Changed elements: {', '.join(affected)}\n\nNEW LANGUAGE:\n{json_to_mal(model)}"
+            ),
+        )
+        return self.result(run_id, result.passed, 1, result.diagnostics, decisions, [])
 
     def before_approve(self, run_id: str) -> None:
         model = self.current_model(run_id)

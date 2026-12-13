@@ -52,6 +52,8 @@ def test_q6_context_ablation_with_fixed_stage1(engine, repo):
     runs = [repo.get_run(u.run_id) for u in doc.units if not u.unit_id.startswith("fixed:")]
     assert {r.context_mode for r in runs} == {"full", "artifact_only", "no_decisions"}
     assert all(r.forked_from is not None and r.forked_from.run_id == fixed.run_id for r in runs)
+    approvals = [g for r in runs for g in r.gate_events if g.action == "approve"]
+    assert approvals and {(g.actor, g.origin) for g in approvals} == {("eval-auto", "eval")}  # D-062
     for mode in ("full", "artifact_only", "no_decisions"):
         probes = values[(f"L1|{mode}|1", "probes")]
         assert probes["probes"] == 8 and probes["holds"] == 8  # the fake replays the same answers
