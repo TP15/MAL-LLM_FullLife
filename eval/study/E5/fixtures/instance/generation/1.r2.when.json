@@ -1,0 +1,12 @@
+{
+ "current": {
+  "after": "CURRENT INSTANCE MODEL:\n",
+  "before": "\n\nCURRENT GAPS:",
+  "fixed": "\"id\": ?\"feature-branches\"(?:(?!\"id\": ?\").)*?(?:\"defenses\": ?\\[\\s*\\]|\"name\": ?\"branchProtection\",\\s*\"enabled\": ?false)"
+ },
+ "instruction": {
+  "after": "INSTRUCTION OF THE ANALYST:\n",
+  "before": "\nReturn the complete updated instance model.",
+  "pattern": "(?i)feature|protect|gesch(?:ü|ue)tzt|schutz"
+ }
+}

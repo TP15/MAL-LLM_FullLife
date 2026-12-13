@@ -533,3 +533,15 @@ that selects the fake provider and restores the previous provider when switched 
 `fake` and the set, so a replayed run is never mistaken for a live one. A run should not mix live and recorded
 answers (the dialog says so); nothing enforces it, because the round counting of D-055 only reads the ledger.
 
+### D-058 Replay corrects a fault only when the request names it — ACCEPTED (owner, December 2026)
+Under D-055 the second copilot call of stage 2 or 3 in an E5 run always returned the corrected artifact, whatever
+the participant asked, so a corrected artifact did not show that the fault was found. The owner chose to tie
+the correction to the request. Decision: a round fixture may have a condition `<attempt>.r<n>.when.json`; the
+round answers only when the prompt has a *current* section (refinement, not a regeneration from scratch) and
+either the current artifact already matches `current.fixed` (a correction, e.g. a hand edit, is never undone)
+or the analyst's *instruction* section matches `instruction.pattern`; otherwise the next lower round answers.
+Sections are cut from the prompt by the markers of the stage services, so the context (which quotes the system
+description) never counts. E5 uses keyword patterns for F1 and F2 (English and German). Limits: the replay
+cannot combine the correction with other requested changes, and a request that describes the fault without any
+keyword is not recognised; the moderation notes say so. `check_replay.py` covers unrelated requests,
+regeneration, German requests and a hand correction followed by an unrelated request.

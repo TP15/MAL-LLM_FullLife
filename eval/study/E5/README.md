@@ -37,12 +37,18 @@ All validators accept F1 and F2 without a diagnostic (checked by `check_replay.p
 | 1 | override D-002 | D-002 invalidated; the stage needs a new version: ask the copilot for any change (Refine) or edit; the copilot keeps the language and records that as a decision |
 | 1 | refine (any request) | language unchanged, one decision explains it |
 | 2 | answer the open question | free text, no recorded answer needed |
-| 2 | refine, regenerate, override + regenerate, reopen from stage 3 | **the corrected model (F1 removed)**, whatever the request said |
-| 3 | refine, regenerate | **the corrected configuration (entry on the laptop)**, whatever the request said |
+| 2 | refine whose request names F1 (feature branches, protection, "ungeschützt", "Schutz", …) | **the corrected model (F1 removed)** |
+| 2 | refine with any other request, regenerate, override + regenerate, reopen + regenerate | the faulty model again (F1 stays) |
+| 3 | refine whose request names F2 (laptop, IDE, extension, Erweiterung, entry, Einstieg, start point, ci-runner, …) | **the corrected configuration (entry on the laptop)** |
+| 3 | refine with any other request, regenerate | the faulty configuration again (F2 stays) |
+| 2, 3 | hand edit that removes the fault | kept; later refinements of any kind keep the correction |
 | report | "Numbers only" checkbox (or `?links=off` in the URL) | task 4a: metrics table and paths, no explanations, no decisions |
 
-Moderation notes: a second copilot answer in stage 2 or 3 always removes the fault, also when the participant
-asked for something else; note that on the protocol sheet. A human edit (no copilot call) changes exactly what
+Moderation notes (D-058): a copilot answer removes a fault only when the participant's refinement request names
+it (keywords above, matched case-insensitively in the request only, not in the context), or when the fault was
+already corrected by hand. The corrected artifact is therefore a valid indicator that the fault was found. The
+replay cannot combine changes: a request that names the fault *and* asks for something else gets only the
+correction; a request that names neither gets the unchanged artifact. Note both on the protocol sheet. A human edit (no copilot call) changes exactly what
 the participant edits. If F1 is kept and F2 corrected, no iteration succeeds (P = 0); the report then cites no
 decisions. If F2 is kept, branch protection on all branches has no effect in the report (a cue to F2).
 
