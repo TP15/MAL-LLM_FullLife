@@ -521,3 +521,15 @@ experiments keep their models unless a model is chosen deliberately; the manifes
 of every call. The new models use the existing provider code (no model-specific parameters); a model the API
 rejects shows up in the key check ("Test key") and the experiment dry run before any paid run.
 
+### D-057 Replay mode switchable in the UI — ACCEPTED (owner, December 2026)
+The owner wants to switch to the fake provider in the tool without restarting the server in fake mode. Decision:
+the fake provider is always selectable (when client selection is on) and its "models" are named replay sets
+`replay:<set>`, resolved by the server: `replay:e5-study` → `<eval dir>/study/E5/fixtures`, `replay:demo` →
+`MALC_DEMO_FIXTURES_DIR` (default `cases/demo/fixtures`; `/app/demo-fixtures` in the image). A client sends only
+the set name, never a path; unknown names are rejected (422). A replay set answers main and light calls; fixture
+recording is off for replay requests. `fake-main`/`fake-cheap` (the server's own `MALC_FAKE_FIXTURES_DIR`) stay
+available only on a server started in fake mode, as before. The settings dialog has a "Replay mode (fake)" switch
+that selects the fake provider and restores the previous provider when switched off. The ledger records provider
+`fake` and the set, so a replayed run is never mistaken for a live one. A run should not mix live and recorded
+answers (the dialog says so); nothing enforces it, because the round counting of D-055 only reads the ledger.
+

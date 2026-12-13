@@ -328,6 +328,9 @@ frontend/src/routes/eval/…
 - [x] **M25 Newest models selectable (D-056).** The settings dialog offers the newest models of Gemini, Claude
   and OpenAI next to the unchanged defaults (`config.EXTRA_MODELS`).
   *Check:* `test_newest_models_are_offered_next_to_the_defaults`.
+- [x] **M26 Replay mode switch (D-057).** Settings dialog switch "Replay mode (fake)" with replay sets
+  `replay:e5-study` and `replay:demo`; works on a server started with a real provider.
+  *Check:* `test_replay_mode_can_be_switched_on_without_a_fake_server`; click-through on a Gemini-configured server.
 
 ## 8. Definition of done
 M1–M9 ticked; Q1–Q10 runnable from UI and CLI with the fake provider; tables A–C reproduce the ER 2025

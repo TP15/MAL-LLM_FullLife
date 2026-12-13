@@ -91,6 +91,9 @@ class Settings(BaseSettings):
     #: its assets and attack steps, and thinking tokens count against the budget on Gemini.
     llm_max_output_tokens_language: int = 65536
     fake_fixtures_dir: str | None = None
+    #: Fixtures of the demo case, offered as the replay set ``replay:demo`` in the UI (D-057); default:
+    #: ``cases/demo/fixtures`` of the repository.
+    demo_fixtures_dir: str | None = None
     record_fixtures_dir: str | None = None
     #: store every model call (system prompt, prompt, schema, answer) as a blob linked from the ledger (D-050)
     record_prompts: bool = True
