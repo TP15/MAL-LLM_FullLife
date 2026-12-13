@@ -196,7 +196,7 @@ def install(app: FastAPI, C: Any, L: Any) -> None:  # noqa: N803 - the dependenc
 
     @app.get("/v1/runs/{run_id}/simulation/status")
     def sim_status(run_id: str, c: Copilots = C) -> dict[str, Any]:
-        """Which results exist (the MVP runs synchronously; WP6 adds progress reporting)."""
+        """Which results exist (the simulation runs synchronously in the request)."""
         lco = c.repo.get_run(run_id)
 
         def latest(kind: ArtifactKind) -> dict[str, Any] | None:

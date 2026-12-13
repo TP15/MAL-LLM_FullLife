@@ -297,8 +297,8 @@ PROJECT_ID=<project> ./deploy/deploy.sh         # build + deploy UI and API, pro
 * The default model IDs are configuration and must be checked against the providers' current
   catalogues before an experiment.
 * The simulation engine implements the standard MAL earliest-compromise semantics (OR = min,
-  AND = max, enabled defenses block); MAL extensions such as `E`/`!E` existence steps and model
-  effects are not simulated (ADR D-010, [docs/notes/simulation_engine.md](docs/notes/simulation_engine.md)).
+  AND = max); which steps an enabled defense or an `E`/`!E` condition blocks comes from mal-simulator
+  (ADR D-059). Model effects are not simulated ([docs/notes/simulation_engine.md](docs/notes/simulation_engine.md)).
 * The prototype keeps the API synchronous; long LLM calls block an HTTP request (Cloud Run timeout
   is set to 60 minutes).
 

@@ -61,6 +61,8 @@ StageArtifact · StageDigest · DesignDecision · ValidationResult · Tier 0 / T
   silently recovers from syntax errors — keep the tree-sitter check first. In MAL an enabled defense only
   blocks AND steps: guarded steps must be `&` steps (lint `MAL_DEFENSE_GUARDS_OR_STEP`).
 - Import mal-toolbox only via `validators/maltoolbox_env.maltoolbox_modules()` (avoids a `logs/` dir in cwd).
+- Import mal-simulator only via `validators/maltoolbox_env.malsim_rules()` (its package opens `logs/malsim_log.txt`
+  relative to cwd). The stage-3 engine takes blocking and necessity from it (D-059); keep own MAL rules out.
 - Changing fixtures or deterministic code changes `cases/demo/expected/`; regenerate with the e2e command and review the diff.
 - mal-toolbox and mal-simulator APIs changed a lot between versions. Pin versions and inspect the installed API
   before coding against it; write findings to `docs/notes/`.

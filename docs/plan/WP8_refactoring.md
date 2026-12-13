@@ -31,4 +31,4 @@ No milestone changes a claim of the paper; behaviour changes are recorded as ADR
 - [x] **M8 Frontend: fields reset with their action.** Every form is reset when its action finishes or is
   cancelled (evaluation: cancel and new start; stage inputs; dialogs); large pages split. Check: `npm run
   typecheck`, `npm test`, Playwright `demo.spec.ts` and `resets.spec.ts`; rules in `UI_spec.md` §11.
-- [ ] **M9 Dead code and stale documentation.** Check: docs reviewed, `ruff`, `mypy`.
+- [x] **M9 Dead code and stale documentation.** Check: docs reviewed, `ruff`, `mypy`.

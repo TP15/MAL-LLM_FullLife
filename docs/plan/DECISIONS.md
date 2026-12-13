@@ -531,7 +531,7 @@ recording is off for replay requests. `fake-main`/`fake-cheap` (the server's own
 available only on a server started in fake mode, as before. The settings dialog has a "Replay mode (fake)" switch
 that selects the fake provider and restores the previous provider when switched off. The ledger records provider
 `fake` and the set, so a replayed run is never mistaken for a live one. A run should not mix live and recorded
-answers (the dialog says so); nothing enforces it, because the round counting of D-055 only reads the ledger.
+answers (the dialog says so); since D-061 the token ledger enforces it.
 
 ### D-058 Replay corrects a fault only when the request names it — ACCEPTED (owner, December 2026)
 Under D-055 the second copilot call of stage 2 or 3 in an E5 run always returned the corrected artifact, whatever
