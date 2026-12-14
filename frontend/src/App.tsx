@@ -9,6 +9,8 @@ import WorkspacePage from "@/pages/WorkspacePage";
 import LcoPage from "@/pages/LcoPage";
 import ClassicPage from "@/pages/ClassicPage";
 import EvalPage from "@/pages/EvalPage";
+import EvalNewPage from "@/pages/EvalNewPage";
+import EvalExperimentPage from "@/pages/EvalExperimentPage";
 import PromptsPage from "@/pages/PromptsPage";
 import DocsPage from "@/pages/DocsPage";
 import ServerSettingsPage from "@/pages/ServerSettingsPage";
@@ -37,6 +39,8 @@ export default function App() {
             <Routes>
               <Route path="/" element={<RunsPage />} />
               <Route path="/eval" element={<EvalPage />} />
+              <Route path="/eval/new" element={<EvalNewPage />} />
+              <Route path="/eval/:experimentId" element={<EvalExperimentPage />} />
               <Route path="/prompts" element={<PromptsPage />} />
               <Route path="/docs" element={<DocsPage />} />
               <Route path="/settings" element={<ServerSettingsPage />} />

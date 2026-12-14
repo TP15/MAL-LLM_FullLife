@@ -175,6 +175,10 @@ class Settings(BaseSettings):
     #: stays the fake provider.
     eval_main_provider: str = "openai"
     eval_main_model: str = "gpt-5.5-2026-04-23"
+    #: Model of the factor level "cheap" on the main provider (Q3, D-076), fixed here so that a change of
+    #: ``DEFAULT_MODELS`` or ``MALC_MODEL_CHEAP`` never changes an experiment. OpenAI publishes no dated
+    #: snapshot of GPT-6.1 Terra; the ID is its only snapshot and is recorded in the manifest.
+    eval_cheap_model: str = "gpt-6.1-terra"
     #: Judges run at temperature 0 (NFR-2); ``None`` for models that reject a temperature.
     eval_judge_temperature: float | None = 0.0
     #: Per-judge override of ``eval_judge_temperature`` (D-067). OpenAI's GPT-5 reasoning models accept only

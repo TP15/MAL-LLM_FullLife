@@ -129,7 +129,7 @@ export function ExperimentForm({ tpl, providers, onCreate }: {
       </div>
 
       {tpl.cases.length > 0 && (
-        <CheckGroup label="Cases" help="Details and documents in the Cases tab." options={tpl.cases} value={form.cases} onChange={(cases) => setForm((f) => ({ ...f, cases }))} />
+        <CheckGroup label="Cases" help="Details and documents under Evaluation › Reference cases." options={tpl.cases} value={form.cases} onChange={(cases) => setForm((f) => ({ ...f, cases }))} />
       )}
 
       {generates &&

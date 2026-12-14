@@ -379,6 +379,9 @@ action is done or abandoned:
 - [x] **UI-M12 Server settings (D-074).** Sidebar entry "Server settings" (`/settings`): every setting that is
   not a secret, a storage location, a server path or a security switch is changed in the running tool
   (`GET|PUT|DELETE /v1/settings`), stored on the server and applied from the next request without a restart.
+- [x] **UI-M13 Evaluation as list and experiment page (D-075).** Experiments as a table, reference cases behind
+  a switch, the form on its own page, one page per experiment with the status action and export in the header
+  and the tabs Run, Results and Judges. The MAL-LLM helmet is the favicon.
 
 Acceptance for the MVP: a supervisor can complete `cases/demo` from intent to report without leaving the UI,
 override one decision at gate 2 and see it disappear from "Next context", and export the LCO and token ledger.

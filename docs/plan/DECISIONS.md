@@ -735,3 +735,19 @@ eval and docs folders), the deployment's security switches (`client_llm_selectio
 `context_mode` (fixed per evaluation condition, D-045). Settings the LLM client does not use keep the client;
 a running experiment reads the current values, so change evaluation settings between experiments. The CLI
 keeps reading the environment only.
+
+### D-075 Evaluation as a list of experiments and one page per experiment — ACCEPTED (owner, December 2026; refines FR-33)
+The six tabs mixed a library (cases), steps (experiments, progress) and an action (export), and the selected
+experiment appeared and disappeared with the tab. Following the list–detail pattern for objects (NN/g "Tabs,
+Used Right"; Carbon; Material), `/eval` is now a table of experiments with **New experiment** and, behind a
+switch, the reference cases; `/eval/new` is the form; `/eval/<id>` is one experiment with the action that fits
+its status and the export menu in the header and three tabs for the same experiment: Run, Results, Judges.
+Cancel asks for confirmation. A draft whose pilot has run is labelled "Pilot done". Old `/eval?exp=…` links
+redirect. No function was removed; the UI change does not affect results.
+
+### D-076 The evaluation's cheap model is fixed in the code — ACCEPTED (owner, December 2026; refines D-068, D-071)
+The factor level "cheap" (Q3) on the main provider no longer follows `DEFAULT_MODELS` or `MALC_MODEL_CHEAP` of
+ordinary runs: it is `eval_cheap_model`, default `gpt-6.1-terra`, editable on *Server settings* (D-074).
+OpenAI publishes no dated snapshot of GPT-6.1 Terra (only `gpt-6.1-terra`, checked December 2026), so this ID
+is the most precise pin available; every run's manifest records it, and a later snapshot means a new ADR.
+

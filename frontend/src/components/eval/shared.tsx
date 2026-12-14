@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Banner, EmptyState } from "@/components/common/Feedback";
+import { Banner } from "@/components/common/Feedback";
 import { Button } from "@/components/ui/button";
 import { notifyError } from "@/hooks/useAction";
 import { useSettings } from "@/hooks/useSettings";
@@ -10,9 +10,6 @@ import { evalApi, evalKeyHeaders } from "@/lib/api";
 import type { JudgeStatus } from "@/lib/types";
 
 export const SELECT = "h-9 rounded-md border border-input bg-background px-2 text-sm";
-export function NoExperiment() {
-  return <EmptyState>No experiment yet. Create one from a template in the Experiments tab.</EmptyState>;
-}
 
 export function SimpleTable({ columns, rows }: { columns: string[]; rows: string[][] }) {
   return (
