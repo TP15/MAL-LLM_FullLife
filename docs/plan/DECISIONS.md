@@ -716,3 +716,9 @@ runs after a normal deploy. The image is larger (faiss, embedding model); `WITH_
 Ordinary runs on the image now use CAPEC retrieval as the original MAL-LLM did (the index path was already
 set; without the extra it was ignored). Q1 and Q2 stay at retrieval "off" for both pipelines.
 
+### D-073 Retrieval is explicit in every experiment template — ACCEPTED (owner, December 2026; refines D-069, D-072)
+With retrieval built into the image (D-072), the factor level "default" (= the server setting) would have turned
+retrieval on in Q3, Q6, Q6b, Q7 and Q9 and in the fixed stage-1 run of Q6. All templates now set retrieval
+"off" explicitly; only Q4 varies it ("on" and "off"). Results therefore do not depend on how the server is
+built or configured.
+

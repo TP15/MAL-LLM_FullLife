@@ -7,6 +7,7 @@ generation: lifecycle
 cases: [L1]
 factors:
   provider: [anthropic]
+  retrieval: ["off"]
   context_mode: [full, artifact_only]
 fixed_stage: dsl
 repetitions: 5

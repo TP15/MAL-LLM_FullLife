@@ -61,7 +61,7 @@ The other judges keep their configured defaults: `claude-opus-5-5` and `gemini-3
 | Setting | Value |
 |---|---|
 | Repetitions | 5 per condition (Q1–Q4, Q6, Q6b, Q7, Q9) |
-| Retrieval | Off in Q1 and Q2 for both pipelines (the baseline has none). Q4 measures retrieval; the image is built with retrieval by default (D-072), without it the experiment is refused. |
+| Retrieval | Off in every experiment except Q4 (explicit in each template, D-073; the server setting does not matter). Q1 and Q2: off for both pipelines (the baseline has none). Q4 measures retrieval; the image is built with retrieval by default (D-072), without it the experiment is refused. |
 | Generator temperature | Provider default (none sent), recorded in the manifest |
 | Judges | `gemini`, `anthropic`, `openai`, at temperature 0, except OpenAI (provider default, D-067) |
 | ExPerT alignment | `combined`, once over all matched evidence, as in ER 2025 (D-066) |
