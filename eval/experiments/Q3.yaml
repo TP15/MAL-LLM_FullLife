@@ -8,6 +8,7 @@ generation: stage1
 cases: [T1, T2, T3, T4, T5]
 factors:
   provider: [main]
+  retrieval: ["off"]
   model: [cheap]
   repair: ["0", "3-patch", "3-full"]
 repetitions: 5

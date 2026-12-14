@@ -710,8 +710,19 @@ the provider of ordinary runs: it is `eval_main_provider` / `eval_main_model` (d
 Q1 use the same pinned snapshot. The Cloud Build file also takes the commit from a trigger's `COMMIT_SHA`.
 Q4 still needs an image with `WITH_RAG=true`, because retrieval is built into the image.
 
+### D-072 Retrieval is built into the image by default — ACCEPTED (owner, December 2026; refines D-071)
+`WITH_RAG` now defaults to `true` in the Dockerfile, `deploy/cloudbuild.yaml` and `deploy/deploy.sh`, so Q4
+runs after a normal deploy. The image is larger (faiss, embedding model); `WITH_RAG=false` builds it without.
+Ordinary runs on the image now use CAPEC retrieval as the original MAL-LLM did (the index path was already
+set; without the extra it was ignored). Q1 and Q2 stay at retrieval "off" for both pipelines.
 
-### D-072 Settings are changed in the running tool, not by environment variables — ACCEPTED (owner, December 2026)
+### D-073 Retrieval is explicit in every experiment template — ACCEPTED (owner, December 2026; refines D-069, D-072)
+With retrieval built into the image (D-072), the factor level "default" (= the server setting) would have turned
+retrieval on in Q3, Q6, Q6b, Q7 and Q9 and in the fixed stage-1 run of Q6. All templates now set retrieval
+"off" explicitly; only Q4 varies it ("on" and "off"). Results therefore do not depend on how the server is
+built or configured.
+
+### D-074 Settings are changed in the running tool, not by environment variables — ACCEPTED (owner, December 2026)
 The owner wants no environment variable to be needed for using or evaluating the tool. Every setting that is
 not needed to start the service and is safe to set from a browser is editable on the UI page *Server
 settings* (`/settings`) through `GET|PUT|DELETE /v1/settings`. Overrides are one JSON document in the

@@ -6,7 +6,7 @@ Endpoints (synchronous, D-012; handlers stay thin so they can move behind a queu
     GET|POST|DELETE /v1/session                    access-code session of a public deployment (D-033)
     GET  /v1/llm/models                            selectable providers and models (UI settings)
     POST /v1/llm/check                             test the key/model given in the X-LLM-* headers
-    GET|PUT|DELETE /v1/settings                    settings changed in the running tool (D-072)
+    GET|PUT|DELETE /v1/settings                    settings changed in the running tool (D-074)
     POST /v1/runs                                  create a run (user intent + files, optional name,
                                                    optional base_language_url: GitHub link, D-042)
     POST /v1/base-languages/preview                fetch + compile a base language without a run
@@ -224,7 +224,7 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
             return _error(502, "LLM_PROVIDER_ERROR", message)
         return _error(500, "INTERNAL_ERROR", message)
 
-    # D-072: /v1/settings works on the start configuration; every other route sees the stored overrides.
+    # D-074: /v1/settings works on the start configuration; every other route sees the stored overrides.
     settings_routes.install(app, copilots_dependency)
     copilots_dependency = settings_routes.configured(copilots_dependency)
     C = Depends(copilots_dependency)

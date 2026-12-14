@@ -15,7 +15,7 @@ import { draftOf, valuesToSave, type Draft } from "@/lib/serverSettings";
 import type { ServerSetting, ServerSettings } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-/** Settings of the running service (D-072): stored on the server, no environment variable and no restart needed. */
+/** Settings of the running service (D-074): stored on the server, no environment variable and no restart needed. */
 export default function ServerSettingsPage() {
   const client = useQueryClient();
   const { settings: local } = useSettings();

@@ -154,7 +154,7 @@ on Vertex AI, or the key in Secret Manager for `PROVIDER=anthropic|openai`). Res
 models with `MALC_LLM_ALLOWED_MODELS='{"gemini":["gemini-3.1-pro-preview","gemini-3.1-flash-lite"]}'`
 or disable client-side selection completely with `MALC_CLIENT_LLM_SELECTION=false`.
 
-**Settings in the running tool (D-072).** Apart from storage, secrets, server paths and the security
+**Settings in the running tool (D-074).** Apart from storage, secrets, server paths and the security
 switches above, every setting (default provider and models, Vertex project/location, repair attempts,
 limits, simulation and analysis bounds, evaluation settings such as the ExPerT alignment, judge models,
 concurrency and prices, length caps) is changed on the page *Server settings* of the UI. The values are
@@ -198,8 +198,9 @@ stays in `europe-west1` (ADR D-006). Record any deviation for the paper.
   requests per hour per IP; the import then still works for the usual layout but records the branch
   instead of the commit. For private repositories or a higher limit, put a token in Secret Manager
   and expose it as `MALC_GITHUB_TOKEN`.
-* **RAG index.** Build an index with `mal_copilot.stages.stage1_dsl.rag.build_index`, install the
-  `rag` extra and mount/download it; set `MALC_RAG_INDEX_PATH`.
+* **RAG index.** The image contains the CAPEC index of the original MAL-LLM and the `rag` extra by default
+  (D-072; `WITH_RAG=false` builds without). Own index: `mal_copilot.stages.stage1_dsl.rag.build_index`, then set
+  `MALC_RAG_INDEX_PATH`.
 * **Separate frontend.** The original MAL-LLM frontend (`MAL-LLM Frontend/`) calls `POST /generate-mal`
   from another origin; set `MALC_CORS_ORIGINS='["https://<frontend>"]'` if you keep using it.
 

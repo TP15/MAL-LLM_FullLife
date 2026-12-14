@@ -283,3 +283,17 @@ def test_evaluation_main_is_pinned_without_any_deployment_setting(settings):
     assert generator_models("openai", server)["main"] == "gpt-5.5-2026-04-23"
     assert judge_model(server, "openai") == "gpt-5.5-2026-04-23"
     assert resolve_provider("main", settings) == "fake"  # offline tests and demos
+
+
+def test_retrieval_is_explicit_in_every_template():
+    """D-073: retrieval is off in every template except Q4, which compares on and off."""
+    import yaml
+
+    from mal_copilot.evaluation.models import ExperimentSpec
+
+    for path in sorted((ROOT / "eval" / "experiments").glob("*.yaml")):
+        spec = ExperimentSpec.model_validate(yaml.safe_load(path.read_text()))
+        if spec.generation not in ("stage1", "lifecycle"):
+            continue
+        expected = ["on", "off"] if spec.id == "Q4" else ["off"]
+        assert spec.factors.retrieval == expected, spec.id

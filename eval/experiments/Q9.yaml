@@ -5,6 +5,7 @@ generation: lifecycle
 cases: [L1, L2, L3]
 factors:
   provider: [main]
+  retrieval: ["off"]
   context_mode: [full, artifact_only]
 repetitions: 5
 scorers: [validity, reference, probes, cost]

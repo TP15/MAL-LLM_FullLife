@@ -1,6 +1,6 @@
 # MAL Copilot - one container image for Google Cloud Run: API + web UI (ADR D-030).
 # Build:  docker build -t mal-copilot .                       (without retrieval, small image)
-#         docker build --build-arg WITH_RAG=true -t mal-copilot .   (+ CAPEC retrieval as in MAL-LLM)
+#         docker build --build-arg WITH_RAG=false -t mal-copilot .  (without retrieval, small image; default: with, D-072)
 #         add --build-arg GIT_COMMIT=$(git rev-parse HEAD) so experiment manifests name the commit
 # Run:    docker run -p 8080:8080 -e MALC_STORAGE_BACKEND=local \
 #           -e MALC_LLM_PROVIDER=fake -e MALC_FAKE_FIXTURES_DIR=/app/demo-fixtures mal-copilot
@@ -28,7 +28,7 @@ RUN mkdir -p /out && find . \( -name node_modules -o -name .venv -o -name .git -
 # ---- stage 3: API ---------------------------------------------------------------------------------
 FROM ${PYTHON_IMAGE}
 
-ARG WITH_RAG=false
+ARG WITH_RAG=true
 # Commit of the source, recorded in every experiment manifest (FR-16; the image has no .git, D-067).
 ARG GIT_COMMIT=""
 ENV MALC_GIT_COMMIT=${GIT_COMMIT} \

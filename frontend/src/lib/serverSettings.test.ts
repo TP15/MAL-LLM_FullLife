@@ -17,7 +17,7 @@ const field = (key: string, kind: ServerSetting["kind"], value: unknown): Server
   overridden: false,
 });
 
-describe("server settings form (D-072)", () => {
+describe("server settings form (D-074)", () => {
   const fields = [field("max_retries", "int", 3), field("record_prompts", "bool", true), field("eval_concurrency", "json", {}), field("temperature", "float", null)];
   const initial = draftOf(fields);
 

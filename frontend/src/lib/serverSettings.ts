@@ -1,6 +1,6 @@
 import type { ServerSetting } from "./types";
 
-/** Editable text (or switch state) per setting key of the server settings page (D-072). */
+/** Editable text (or switch state) per setting key of the server settings page (D-074). */
 export type Draft = Record<string, string | boolean>;
 
 /** The form value of a setting: switches stay booleans, JSON is shown as text, ``null`` as an empty field. */

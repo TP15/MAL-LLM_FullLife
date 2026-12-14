@@ -1,4 +1,4 @@
-"""Settings changed in the running tool instead of environment variables (D-072).
+"""Settings changed in the running tool instead of environment variables (D-074).
 
 The environment (``MALC_*``, ``.env``) still provides the *start* configuration. Every value that is not
 needed to start the service or that would be unsafe to set from a browser can be overridden in the UI

@@ -672,7 +672,7 @@ export interface DocEntry {
   group: "README" | "Documentation";
 }
 
-/** One setting that can be changed in the running tool (D-072, ``GET /v1/settings``). */
+/** One setting that can be changed in the running tool (D-074, ``GET /v1/settings``). */
 export interface ServerSetting {
   key: string;
   group: string;

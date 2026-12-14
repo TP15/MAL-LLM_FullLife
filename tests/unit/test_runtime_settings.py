@@ -1,4 +1,4 @@
-"""D-072: settings changed in the running tool (``/v1/settings``) instead of environment variables."""
+"""D-074: settings changed in the running tool (``/v1/settings``) instead of environment variables."""
 
 from __future__ import annotations
 

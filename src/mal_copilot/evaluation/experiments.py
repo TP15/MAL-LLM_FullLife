@@ -868,7 +868,10 @@ class ExperimentEngine:
                 return existing.run_id
             provider = resolve_provider("main", self.settings)
             cond = Condition(
-                id="fixed-stage1", provider=provider, model=generator_models(provider, self.settings)["main"]
+                id="fixed-stage1",
+                provider=provider,
+                model=generator_models(provider, self.settings)["main"],
+                retrieval="off",  # retrieval is off everywhere except Q4 (D-073)
             )
             settings = settings_for_condition(self.settings, cond, keys, case.fixtures_dir())
             copilots, _ = self.copilots(settings)

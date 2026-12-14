@@ -1,4 +1,4 @@
-"""Settings changed in the running tool (D-072): ``/v1/settings``.
+"""Settings changed in the running tool (D-074): ``/v1/settings``.
 
 ``GET`` lists every editable setting with its start value (environment / defaults) and its current value,
 ``PUT`` stores overrides (``null`` returns a setting to its start value), ``DELETE`` removes all overrides.

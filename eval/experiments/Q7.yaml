@@ -5,6 +5,7 @@ generation: lifecycle
 cases: [L1, L2, L3]
 factors:
   provider: [main]
+  retrieval: ["off"]
   context_mode: [full]
 fixed_stage: dsl
 perturbation: override_probe_decision
