@@ -13,6 +13,8 @@ import { ElementChip } from "@/components/common/Chips";
 import { QuestionItem } from "@/components/common/QuestionItem";
 import { ValidationChip } from "@/components/common/StatusChip";
 import { InstanceViews } from "@/components/instance/InstanceViews";
+import { LanguageGraph } from "@/components/language/LanguageGraph";
+import { parseLanguage } from "@/lib/language";
 import { ConfigForm } from "@/components/simulation/ConfigForm";
 import { notifyError } from "@/hooks/useAction";
 import { useArtifactContent, useRefreshRun } from "@/hooks/useRun";
@@ -34,14 +36,19 @@ function pretty(text: string | undefined): string {
 }
 
 export function ArtifactPanel({ lco, stage, pendingLine, onLineShown }: { lco: LCO; stage: StageId; pendingLine: number | null; onLineShown: () => void }) {
-  const [format, setFormat] = useState<"mal" | "json">("mal");
-  const kind = stage === "dsl" && format === "json" ? "mal_json" : PRIMARY_KIND[stage];
+  // stage 1 opens on the language graph (D-064); .mal and JSON stay one click away
+  const [format, setFormat] = useState<"graph" | "mal" | "json">(stage === "dsl" ? "graph" : "mal");
+  const kind = stage === "dsl" && format !== "mal" ? "mal_json" : PRIMARY_KIND[stage];
   const all = versions(lco, stage, kind);
   const [selected, setSelected] = useState<string | null>(null);
   const [compare, setCompare] = useState<string[]>([]);
   const current = all.find((a) => a.artifact_id === selected) ?? all[0];
   const { data: content } = useArtifactContent(lco.run_id, current?.artifact_id);
   const code = useRef<CodeViewHandle>(null);
+
+  useEffect(() => {
+    if (pendingLine && format !== "mal") setFormat("mal"); // a diagnostic points into the .mal source
+  }, [pendingLine, format]);
 
   useEffect(() => {
     if (pendingLine && content !== undefined && format === "mal") {
@@ -62,11 +69,11 @@ export function ArtifactPanel({ lco, stage, pendingLine, onLineShown }: { lco: L
   const text = kind === "mal_source" ? content ?? "" : pretty(content);
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[16rem_1fr]">
+    <div className="grid gap-4 2xl:grid-cols-[15rem_1fr]">
       <aside className="space-y-2" aria-label="Version history">
         <SectionTitle>Versions</SectionTitle>
         <p className="text-xs text-muted-foreground">Select two versions to compare.</p>
-        <ol className="space-y-1">
+        <ol className="flex gap-2 overflow-x-auto pb-1 2xl:block 2xl:space-y-1 2xl:overflow-visible [&>li]:min-w-[13rem] 2xl:[&>li]:min-w-0">
           {all.map((a) => (
             <VersionRow
               key={a.artifact_id}
@@ -83,8 +90,9 @@ export function ArtifactPanel({ lco, stage, pendingLine, onLineShown }: { lco: L
       <div className="min-w-0 space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           {stage === "dsl" && (
-            <Tabs value={format} onValueChange={(v) => setFormat(v as "mal" | "json")}>
-              <TabsList>
+            <Tabs value={format} onValueChange={(v) => setFormat(v as "graph" | "mal" | "json")}>
+              <TabsList className="w-auto border-b-0">
+                <TabsTrigger value="graph">Graph</TabsTrigger>
                 <TabsTrigger value="mal">.mal</TabsTrigger>
                 <TabsTrigger value="json">JSON</TabsTrigger>
               </TabsList>
@@ -115,6 +123,8 @@ export function ArtifactPanel({ lco, stage, pendingLine, onLineShown }: { lco: L
               <CodeView value={text} language="json" filename={filename} />
             </TabsContent>
           </Tabs>
+        ) : stage === "dsl" && format === "graph" ? (
+          <LanguageView json={content} />
         ) : (
           <CodeView ref={code} value={text} language={language} filename={filename} />
         )}
@@ -291,4 +301,11 @@ function Extras({ lco, stage }: { lco: LCO; stage: StageId }) {
       </section>
     </div>
   );
+}
+
+function LanguageView({ json }: { json: string | undefined }) {
+  const model = useMemo(() => parseLanguage(json), [json]);
+  if (json === undefined) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (!model) return <EmptyState>The language JSON of this version could not be read.</EmptyState>;
+  return <LanguageGraph model={model} />;
 }

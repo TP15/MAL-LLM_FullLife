@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "react-router-dom";
-import { MessageSquareText } from "lucide-react";
-import { AppHeader } from "@/components/layout/AppHeader";
+import { AppShell, PageHeader } from "@/components/layout/AppHeader";
 import { CodeView } from "@/components/common/CodeView";
 import { Banner, EmptyState } from "@/components/common/Feedback";
 import { Badge } from "@/components/ui/badge";
@@ -39,15 +38,13 @@ export default function PromptsPage() {
   }, [catalog.data, filter]);
 
   return (
-    <div className="min-h-screen">
-      <AppHeader />
-      <div className="mx-auto max-w-workspace space-y-4 px-4 py-6">
-        <div className="flex flex-wrap items-center gap-3">
-          <MessageSquareText className="h-5 w-5 text-primary" aria-hidden />
-          <h1 className="text-xl font-semibold">Prompts</h1>
-          <span className="text-sm text-muted-foreground">Every system prompt and prompt template the copilots, the judges and the MAL-LLM baseline send to a model</span>
-          <Input aria-label="Filter prompts" placeholder="Filter (e.g. digest, report, ExPerT)…" className="glass-input ml-auto h-9 w-72" value={filter} onChange={(e) => setFilter(e.target.value)} />
-        </div>
+    <AppShell >
+      <PageHeader
+        title="Prompts"
+        description="Every system prompt and prompt template the copilots, the judges and the MAL-LLM baseline send to a model."
+        actions={<Input aria-label="Filter prompts" placeholder="Filter (e.g. digest, report, ExPerT)…" className="h-9 w-72" value={filter} onChange={(e) => setFilter(e.target.value)} />}
+      />
+      <div className="mx-auto max-w-workspace space-y-4 px-6 py-6 lg:px-8">
         {catalog.data && (
           <Banner tone="info" title="Templates and actual calls">
             {catalog.data.note}{" "}
@@ -92,6 +89,6 @@ export default function PromptsPage() {
           </section>
         ))}
       </div>
-    </div>
+    </AppShell>
   );
 }

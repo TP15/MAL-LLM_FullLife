@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
-import { FlaskConical } from "lucide-react";
-import { AppHeader } from "@/components/layout/AppHeader";
+import { AppShell, PageHeader } from "@/components/layout/AppHeader";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -47,17 +46,18 @@ export default function EvalPage() {
   };
   const exp = list.find((x) => x.id === current);
   return (
-    <div className="min-h-screen">
-      <AppHeader />
-      <div className="mx-auto max-w-workspace space-y-4 px-4 py-6">
-        <div className="flex flex-wrap items-center gap-3">
-          <FlaskConical className="h-5 w-5 text-primary" aria-hidden />
-          <h1 className="text-xl font-semibold">Evaluation</h1>
-          <span className="text-sm text-muted-foreground">Experiments Q1–Q10: historical MAL-LLM process vs. the new copilots on the reference cases</span>
-          <span className="ml-auto text-sm text-muted-foreground">
-            {project ? <>Project <strong className="text-foreground">{project.name}</strong>: its experiments; new runs go there</> : "All projects: switch the project at the top to work in one"}
+    <AppShell >
+      <PageHeader
+        crumb={project ? `Project · ${project.name}` : "All projects"}
+        title="Evaluation"
+        description="Experiments Q1–Q10: the historical MAL-LLM process against the new copilots on the reference cases."
+        actions={
+          <span className="text-[13px] text-muted-foreground">
+            {project ? "Shows this project's experiments; new runs go there." : "Switch the project in the sidebar to work in one."}
           </span>
-        </div>
+        }
+      />
+      <div className="mx-auto max-w-workspace space-y-4 px-6 py-6 lg:px-8">
         <Tabs value={tab} onValueChange={(t) => go({ tab: t })}>
           <TabsList>
             {TABS.map((t) => (
@@ -76,7 +76,7 @@ export default function EvalPage() {
           <TabsContent value="export">{current ? <ExportTab key={current} id={current} /> : <NoExperiment />}</TabsContent>
         </Tabs>
       </div>
-    </div>
+    </AppShell>
   );
 }
 
@@ -97,7 +97,7 @@ function ExperimentContext({ list, exp, onSelect }: { list: EvalExperiment[]; ex
           <span className="min-w-0 flex-1 truncate text-muted-foreground" title={exp.question}>{exp.title}</span>
           <span className="text-muted-foreground">cases {exp.cases.join(", ") || "–"} · conditions {exp.conditions.map((c) => c.id).join(", ")}</span>
           {exp.project_id && (
-            <Link className="text-primary underline" to={`/?project=${encodeURIComponent(exp.project_id)}`}>runs in its project</Link>
+            <Link className="link" to={`/?project=${encodeURIComponent(exp.project_id)}`}>runs in its project</Link>
           )}
         </>
       )}

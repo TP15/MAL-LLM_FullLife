@@ -40,7 +40,7 @@ export function ResultsTab({ id, all }: { id: string; all: EvalExperiment[] }) {
           <input type="checkbox" checked={pilot} onChange={(e) => setPilotChoice({ id, on: e.target.checked })} /> Pilot results
         </label>
         {(["csv", "md", "tex"] as const).map((f) => (
-          <a key={f} className="text-sm text-primary underline" href={evalApi.tableUrl(id, table, f, rescored || null, pilot)} download={`table_${table}_${id}.${f}`}>{f.toUpperCase()}</a>
+          <a key={f} className="text-sm link" href={evalApi.tableUrl(id, table, f, rescored || null, pilot)} download={`table_${table}_${id}.${f}`}>{f.toUpperCase()}</a>
         ))}
       </div>
       {result.error && <Banner tone="error" title="The table could not be built">{String((result.error as Error).message)}</Banner>}

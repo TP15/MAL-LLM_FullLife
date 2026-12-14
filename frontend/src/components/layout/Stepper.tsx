@@ -34,7 +34,8 @@ export function stepperNodes(lco: LCO): Node[] {
       reachable,
       reason: status === "stale" ? "Re-run needed: an upstream stage was reopened" : reason,
       status: status === "approved" ? "done" : status === "stale" ? "stale" : status === "not_started" ? "open" : "current",
-      chip: <StageStatusChip status={reachable ? status : "locked"} />,
+      // an unreachable stage shows its lock icon only; a "Locked" chip next to it would say it twice
+      chip: reachable ? <StageStatusChip status={status} /> : null,
     });
     nodes.push({
       key: `gate-${stage}`,
@@ -61,12 +62,11 @@ export function Stepper({ lco, active }: { lco: LCO; active: StepKey }) {
   const nodes = stepperNodes(lco);
   return (
     <>
-      {/* desktop */}
+      {/* desktop: one quiet line; the current step is underlined (D-064) */}
       <nav aria-label="Lifecycle stages" className="hidden lg:block">
-        <ol className="flex items-center gap-1 overflow-x-auto py-1">
-          {nodes.map((n, i) => (
-            <li key={n.key} className="flex items-center gap-1">
-              {i > 0 && <span className="h-px w-4 bg-border" aria-hidden />}
+        <ol className="-mb-px flex items-stretch overflow-x-auto">
+          {nodes.map((n) => (
+            <li key={n.key} className="flex items-stretch">
               <StepLink node={n} active={active === n.key} />
             </li>
           ))}
@@ -100,21 +100,23 @@ function StepLink({ node, active }: { node: Node; active: boolean }) {
   const content = (
     <span
       className={cn(
-        "flex items-center gap-1.5 rounded-md border px-2 py-1 text-sm whitespace-nowrap",
-        active ? "border-primary bg-primary/10" : "border-transparent",
-        node.reachable ? "hover:bg-surface-hover" : "opacity-50 cursor-not-allowed",
+        "flex items-center gap-2 whitespace-nowrap border-b-2 pb-2.5 pt-2 text-[13px] transition-colors",
+        isGate ? "px-3 text-muted-foreground" : "px-3.5",
+        active ? "border-foreground font-medium text-foreground" : "border-transparent",
+        node.reachable ? "hover:text-foreground" : "cursor-not-allowed text-muted-foreground/60",
+        !isGate && !active && node.reachable && "text-foreground/85",
         node.status === "stale" && "text-stale",
       )}
     >
       {!node.reachable ? (
-        <Lock className="h-3.5 w-3.5" aria-hidden />
+        <Lock className="h-3 w-3" aria-hidden />
       ) : isGate ? (
-        <Diamond className={cn("h-3.5 w-3.5", node.status === "done" ? "fill-ok text-ok" : node.status === "current" ? "text-warn" : "")} aria-hidden />
+        <Diamond className={cn("h-3 w-3", node.status === "done" ? "fill-ok text-ok" : node.status === "current" ? "fill-primary text-primary" : "")} aria-hidden />
       ) : node.status === "done" ? (
         <Check className="h-3.5 w-3.5 text-ok" aria-hidden />
       ) : null}
       {node.label}
-      {node.chip && <span className="hidden xl:inline">{node.chip}</span>}
+      {node.chip && !isGate && node.status !== "done" && <span className="hidden xl:inline">{node.chip}</span>}
       {isGate && <span className="sr-only">{node.status === "done" ? "approved" : "not approved"}</span>}
     </span>
   );

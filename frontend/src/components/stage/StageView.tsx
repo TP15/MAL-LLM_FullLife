@@ -5,7 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Banner } from "@/components/common/Feedback";
 import { StageStatusChip } from "@/components/common/StatusChip";
 import { GatePanel } from "@/components/gate/GatePanel";
+import { Diamond } from "lucide-react";
 import { STAGE_LABEL, STAGE_NUMBER, STAGES, type LCO, type StageId } from "@/lib/types";
+import { ValidationChip } from "@/components/common/StatusChip";
 import { CopilotPanel } from "./CopilotPanel";
 import { ArtifactPanel } from "./ArtifactPanel";
 import { ValidationPanel } from "./ValidationPanel";
@@ -37,14 +39,29 @@ export function StageView({ lco, stage }: { lco: LCO; stage: StageId }) {
   const upstreamReopened = STAGES.slice(0, STAGES.indexOf(stage)).find((s) => lco.stage_status[s] !== "approved");
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold">
-          {STAGE_NUMBER[stage]} · {STAGE_LABEL[stage]}
-        </h1>
+        <h2 className="text-[17px] font-semibold tracking-tight">
+          Stage {STAGE_NUMBER[stage]} · {STAGE_LABEL[stage]}
+        </h2>
         <StageStatusChip status={status} />
         {latest && <span className="text-xs text-muted-foreground">latest version v{latest.version}</span>}
       </div>
+
+      {/* the next step, said once at the top (D-064): a passing validator result waits for the human gate */}
+      {latest?.validation?.passed && status === "ready_for_gate" && tab !== "gate" && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3 text-[13.5px]">
+            <ValidationChip result={latest.validation} />
+            <span className="min-w-0 flex-1">
+              Version {latest.version} passed the independent validator and waits for your decision at gate {STAGE_NUMBER[stage]}.
+            </span>
+          </div>
+          <Button size="sm" onClick={() => setTab("gate")}>
+            Review at gate {STAGE_NUMBER[stage]}
+          </Button>
+        </div>
+      )}
 
       {status === "stale" && (
         <Banner
@@ -82,14 +99,17 @@ export function StageView({ lco, stage }: { lco: LCO; stage: StageId }) {
       )}
 
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="flex-wrap h-auto">
+        <TabsList className="flex-wrap">
           <TabsTrigger value="copilot">Copilot</TabsTrigger>
           <TabsTrigger value="artifact">Artifact</TabsTrigger>
           <TabsTrigger value="validation">Validation</TabsTrigger>
           <TabsTrigger value="decisions">Decisions</TabsTrigger>
-          <TabsTrigger value="gate">Gate</TabsTrigger>
+          <TabsTrigger value="gate" className="ml-auto">
+            <Diamond className={status === "approved" ? "h-3 w-3 fill-ok text-ok" : "h-3 w-3"} aria-hidden />
+            Gate
+          </TabsTrigger>
         </TabsList>
-        <TabsContent value="copilot" className="mt-4">
+        <TabsContent value="copilot" className="mt-5">
           <CopilotPanel lco={lco} stage={stage} onShowArtifact={() => setTab("artifact")} />
         </TabsContent>
         <TabsContent value="artifact" className="mt-4">

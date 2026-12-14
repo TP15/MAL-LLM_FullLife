@@ -4,6 +4,7 @@ import { KeyRound, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ACCESS_REQUIRED_EVENT, api, ApiError } from "@/lib/api";
+import { Logo } from "@/components/layout/AppHeader";
 
 /** Sign-in with the access code of a public deployment (ADR D-033). Without a configured code
  *  (local use, IAP) the server reports "not required" and the app renders directly. */
@@ -40,23 +41,17 @@ export function AccessGate({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen items-center justify-center px-4">
-      <form onSubmit={submit} className="glass-card w-full max-w-sm space-y-4 p-6" aria-label="Sign in">
-        <div className="flex items-center gap-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/20 pulse-glow">
-            <img src="/helmet-2.svg" alt="" className="h-5 w-5" />
-          </div>
-          <h1 className="text-xl font-semibold">
-            <span className="text-primary">MAL</span>
-            <span className="text-muted-foreground">-LLM</span>
-          </h1>
-        </div>
+      <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-lg border border-border bg-card p-6" aria-label="Sign in">
+        <h1>
+          <Logo asLink={false} />
+        </h1>
         <p className="text-sm text-muted-foreground">This deployment is protected. Enter the access code you configured for it.</p>
         <label htmlFor="access-code" className="flex items-center gap-1 text-sm font-medium">
           <KeyRound className="h-4 w-4" /> Access code
         </label>
-        <Input id="access-code" type="password" autoComplete="current-password" value={code} onChange={(e) => setCode(e.target.value)} className="glass-input" autoFocus />
+        <Input id="access-code" type="password" autoComplete="current-password" value={code} onChange={(e) => setCode(e.target.value)} autoFocus />
         {error && <p role="alert" className="text-sm text-error">{error}</p>}
-        <Button type="submit" className="w-full glow-button" disabled={busy || !code.trim()}>
+        <Button type="submit" className="w-full" disabled={busy || !code.trim()}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Sign in"}
         </Button>
         <p className="text-xs text-muted-foreground">You stay signed in on this device for 30 days.</p>

@@ -217,6 +217,13 @@ def install(app: FastAPI, C: Any, L: Any) -> None:  # noqa: N803 - the dependenc
         """Metrics plus the top attack paths linked to design decisions (WP5 M6)."""
         return {"metrics": c.simulation.metrics(run_id), "findings": c.simulation.findings(run_id)}
 
+    @app.get("/v1/runs/{run_id}/simulation/trace")
+    def sim_trace(
+        run_id: str, variant: str = "baseline", iteration: int = 0, c: Copilots = C
+    ) -> dict[str, Any]:
+        """One iteration replayed step by step, per attacker (D-064). Deterministic, not stored."""
+        return c.simulation.trace(run_id, variant, iteration)
+
     @app.post("/v1/runs/{run_id}/simulation/report")
     def sim_report(run_id: str, c: Copilots = L) -> dict[str, Any]:
         return c.simulation.write_report(run_id).model_dump(mode="json")

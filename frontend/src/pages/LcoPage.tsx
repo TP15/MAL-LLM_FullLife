@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
-import { AppHeader } from "@/components/layout/AppHeader";
-import { Button } from "@/components/ui/button";
+import { AppShell, PageHeader } from "@/components/layout/AppHeader";
 import { LcoPanel } from "@/components/lco/LcoPanel";
 import { useRun } from "@/hooks/useRun";
 import { WorkspaceProvider, type LcoTab } from "@/hooks/useWorkspace";
@@ -15,17 +14,18 @@ export default function LcoPage() {
   const [focus, setFocus] = useState<string | null>(null);
   const [highlighted, setHighlighted] = useState<string | null>(null);
   return (
-    <div className="min-h-screen">
-      <AppHeader runId={runId} runName={lco?.name ?? undefined} />
-      <main className="mx-auto max-w-workspace space-y-4 px-4 py-6">
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" asChild>
-            <Link to={`/runs/${runId}/dsl`}>
-              <ArrowLeft className="mr-1 h-4 w-4" /> Workspace
-            </Link>
-          </Button>
-          <h1 className="text-xl font-semibold">Lifecycle Context Object</h1>
-        </div>
+    <AppShell runId={runId} >
+      <PageHeader
+        crumb={
+          <Link className="link" to={`/runs/${runId}/dsl`}>
+            <ArrowLeft className="mr-1 inline h-3.5 w-3.5" aria-hidden />
+            Workspace
+          </Link>
+        }
+        title="Lifecycle Context Object"
+        description="Everything the copilots may use: intent, decisions, glossary, artifacts with their sha256, digests, gate log and the context the next stage receives."
+      />
+      <main className="mx-auto max-w-workspace space-y-4 px-6 py-6 lg:px-8">
         {!lco ? (
           <p className="text-muted-foreground">Loading…</p>
         ) : (
@@ -45,6 +45,6 @@ export default function LcoPage() {
           </WorkspaceProvider>
         )}
       </main>
-    </div>
+    </AppShell>
   );
 }

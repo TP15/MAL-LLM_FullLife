@@ -301,6 +301,8 @@ export const api = {
   runSimulation: (id: string, signal?: AbortSignal) =>
     request<Metrics>(`${run(id)}/simulation/run`, { method: "POST", llm: true, signal }),
   metrics: (id: string) => request<{ metrics: Metrics; findings: Findings }>(`${run(id)}/simulation/metrics`),
+  simulationTrace: (id: string, variant: string, iteration: number) =>
+    request<import("./types").TraceResult>(`${run(id)}/simulation/trace?variant=${encodeURIComponent(variant)}&iteration=${iteration}`),
   writeReport: (id: string, signal?: AbortSignal) =>
     request<StageRunResult>(`${run(id)}/simulation/report`, { method: "POST", llm: true, signal }),
   report: (id: string, links = true) => request<string>(`${run(id)}/simulation/report${links ? "" : "?links=false"}`),

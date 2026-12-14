@@ -480,6 +480,22 @@ export interface SimulationStatus {
   metrics: StageArtifact | null;
   report: StageArtifact | null;
 }
+/** One replayed Monte Carlo iteration (GET /simulation/trace, D-064). Visualisation only. */
+export interface TraceStep {
+  step: string;
+  time: number;
+  via: string | null;
+}
+export interface TraceResult {
+  engine: string;
+  variant: string;
+  iteration: number;
+  iterations: number;
+  horizon: number;
+  targets: string[];
+  attackers: { name: string; entry_points: string[]; steps: TraceStep[] }[];
+  combined: { entry_points: string[]; steps: TraceStep[] };
+}
 export interface RawResults {
   engine: string;
   seed: number;

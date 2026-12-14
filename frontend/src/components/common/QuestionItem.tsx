@@ -78,7 +78,7 @@ export function QuestionItem({ runId, question: q, compact = false }: { runId: s
         <div className="space-y-1">
           {q.proposed_resolution && (
             <p className="rounded border border-primary/30 bg-primary/5 px-2 py-1 text-xs">
-              <Sparkles className="mr-1 inline h-3 w-3 text-primary" aria-hidden />
+              <Sparkles className="mr-1 inline h-3 w-3 text-muted-foreground" aria-hidden />
               Proposed by the copilot{q.proposed_by ? ` (${q.proposed_by})` : ""}: {q.proposed_resolution}
             </p>
           )}

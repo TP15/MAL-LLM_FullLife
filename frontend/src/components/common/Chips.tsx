@@ -16,8 +16,8 @@ export function DecisionChip({ id }: { id: string }) {
       onClick={() => ws?.openLco("decisions", id)}
       title={decision ? `${decision.summary}${invalid ? ` (${decision.status})` : ""}` : id}
       className={cn(
-        "inline-flex items-center gap-1 rounded-md border px-1.5 py-0 text-xs font-mono align-baseline",
-        invalid ? "border-error/40 text-error line-through" : "border-primary/40 text-primary hover:bg-primary/10",
+        "inline-flex items-center gap-1 rounded border px-1.5 py-0 font-mono text-xs align-baseline",
+        invalid ? "border-error/40 text-error line-through" : "border-border text-link hover:bg-surface-hover",
       )}
     >
       <GitCommitHorizontal className="h-3 w-3" aria-hidden />
@@ -39,8 +39,8 @@ export function ElementChip({ name, className }: { name: string; className?: str
           type="button"
           onClick={() => ws.highlightElement(name)}
           className={cn(
-            "inline-flex items-center rounded-md border border-border bg-surface-elevated px-1.5 py-0 font-mono text-xs hover:border-primary/50 align-baseline",
-            ws.highlighted === name && "border-primary text-primary",
+            "inline-flex items-center rounded border border-border bg-surface-elevated px-1.5 py-0 font-mono text-xs hover:border-muted-foreground/50 align-baseline",
+            ws.highlighted === name && "border-primary text-link",
             className,
           )}
         >
@@ -48,7 +48,7 @@ export function ElementChip({ name, className }: { name: string; className?: str
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-96 space-y-3 text-sm">
-        <div className="font-mono text-xs text-primary">{name}</div>
+        <div className="font-mono text-xs text-link">{name}</div>
         {glossary ? (
           <div className="flex gap-2">
             <BookOpen className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />

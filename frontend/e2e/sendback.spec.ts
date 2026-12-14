@@ -48,8 +48,9 @@ test("gaps of the instance model go back to gate 1 as a branch run", async ({ pa
   const runId = await runUntilStage2(page, "e2e-sendback");
 
   await page.getByRole("tab", { name: "Artifact", exact: true }).click();
-  await page.getByRole("tab", { name: /Gap report/ }).click();
-  await page.getByRole("tabpanel", { name: /Gap report/ }).getByRole("button", { name: "Send gaps to gate 1…" }).click();
+  // coverage and gap report are one view (D-064)
+  await page.getByRole("tab", { name: /Coverage and gaps/ }).click();
+  await page.getByRole("region", { name: "Gap report" }).getByRole("button", { name: "Send gaps to gate 1…" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("External payment provider", { exact: false }).first()).toBeVisible();
   await dialog.getByText("As a new branch run").click();
@@ -60,8 +61,9 @@ test("gaps of the instance model go back to gate 1 as a branch run", async ({ pa
   // the branch opens in stage 1, the copilot extends the language
   await expect(page.getByText("Language extended and validated")).toBeVisible();
   await expect(page).not.toHaveURL(new RegExp(runId));
-  await expect(page.getByText(/Branch of/)).toBeVisible();
+  await expect(page.getByText(/Branch of/).first()).toBeVisible();
   await page.getByRole("tab", { name: "Artifact", exact: true }).click();
+  await page.getByRole("tab", { name: ".mal", exact: true }).click();
   await expect(page.locator(".cm-content").first()).toContainText("ExternalService");
   await page.getByRole("tab", { name: "Gate", exact: true }).click();
   await expect(page.getByText(/send_back/)).toBeVisible();

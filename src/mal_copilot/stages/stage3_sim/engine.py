@@ -313,6 +313,20 @@ def _path(pred: dict[str, str], target: str) -> list[str]:
     return list(reversed(path))
 
 
+def _draw(
+    graph: Graph, config: SimulationConfig, variant: str, iteration: int
+) -> tuple[dict[str, float], dict[str, bool]]:
+    """Sampled TTCs and defense states of one iteration of one variant."""
+    rng = random.Random(config.monte_carlo.seed * 1_000_003 + iteration)
+    # Draw all random numbers in a fixed order before applying the variant (CRN, D-011).
+    ttc = {
+        k: sample(graph.nodes[k].ttc, rng) if graph.nodes[k].step_type != "defense" else 0.0
+        for k in graph.order
+    }
+    defense_draw = {k: rng.random() for k in graph.order if graph.nodes[k].step_type == "defense"}
+    return ttc, _defense_states(graph, config, variant, defense_draw)
+
+
 def run(
     view: LanguageView,
     spec: InstanceSpec,
@@ -327,14 +341,7 @@ def run(
     mc = config.monte_carlo
     results = []
     for i in range(mc.iterations):
-        rng = random.Random(mc.seed * 1_000_003 + i)
-        # Draw all random numbers in a fixed order before applying the variant (CRN, D-011).
-        ttc = {
-            k: sample(graph.nodes[k].ttc, rng) if graph.nodes[k].step_type != "defense" else 0.0
-            for k in graph.order
-        }
-        defense_draw = {k: rng.random() for k in graph.order if graph.nodes[k].step_type == "defense"}
-        enabled = _defense_states(graph, config, variant, defense_draw)
+        ttc, enabled = _draw(graph, config, variant, i)
         best, pred = _propagate(graph, entries, ttc, enabled)
         times = {t: best.get(t, INF) for t in targets}
         paths = {t: _path(pred, t) for t in targets if times[t] <= mc.time_horizon}
@@ -345,6 +352,53 @@ def run(
 def run_all(view: LanguageView, spec: InstanceSpec, config: SimulationConfig) -> dict[str, RawResults]:
     graph = build_graph(view, spec, config)
     return {v: run(view, spec, config, v, graph) for v in config.variant_names()}
+
+
+def trace(
+    view: LanguageView,
+    spec: InstanceSpec,
+    config: SimulationConfig,
+    variant: str = "baseline",
+    iteration: int = 0,
+) -> dict[str, Any]:
+    """Replay one iteration step by step, for the attacker view in the UI (D-064).
+
+    Uses the same draws as :func:`run`, so ``combined`` reproduces that iteration exactly. Each
+    attacker is additionally propagated alone from its own entry points, which shows where each
+    attacker gets on its own; the engine's metrics always use all entry points together.
+    Only steps reached within the time horizon are listed.
+    """
+    if variant not in config.variant_names():
+        raise ValueError(f"unknown variant {variant!r}")
+    if not 0 <= iteration < config.monte_carlo.iterations:
+        raise ValueError(f"iteration must be in [0, {config.monte_carlo.iterations})")
+    graph = build_graph(view, spec, config)
+    ttc, enabled = _draw(graph, config, variant, iteration)
+    horizon = config.monte_carlo.time_horizon
+
+    def walk(entries: list[str]) -> dict[str, Any]:
+        best, pred = _propagate(graph, entries, ttc, enabled)
+        steps = sorted(
+            (
+                {"step": k, "time": round(t, 6), "via": pred.get(k)}
+                for k, t in best.items()
+                if t <= horizon and graph.nodes[k].step_type in ("or", "and")
+            ),
+            key=lambda s: (s["time"], s["step"]),
+        )
+        return {"entry_points": sorted(set(entries)), "steps": steps}
+
+    attackers = [{"name": a.name, **walk([e.key for e in a.entry_points])} for a in config.attackers]
+    return {
+        "engine": ENGINE_VERSION,
+        "variant": variant,
+        "iteration": iteration,
+        "iterations": config.monte_carlo.iterations,
+        "horizon": horizon,
+        "targets": [t.key for t in config.targets],
+        "attackers": attackers,
+        "combined": walk([e.key for e in config.entry_points()]),
+    }
 
 
 def reachable_ignoring_ttc(graph: Graph, entries: list[str]) -> set[str]:

@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { FlaskConical, FolderPlus, Pencil, Plus, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { setCurrentProject, useCurrentProject } from "@/hooks/useProject";
-import { AppHeader } from "@/components/layout/AppHeader";
+import { AppShell } from "@/components/layout/AppHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Banner, EmptyState } from "@/components/common/Feedback";
@@ -65,12 +65,11 @@ export default function RunsPage() {
   const title = current ? current.name : selected === NONE ? "Runs without a project" : "All runs";
 
   return (
-    <div className="min-h-screen">
-      <AppHeader />
-      <main className="mx-auto grid max-w-workspace gap-6 px-4 py-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
+    <AppShell >
+      <main className="mx-auto grid max-w-workspace gap-8 px-6 py-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:px-8">
         <aside className="space-y-4" aria-label="Projects">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Projects</h2>
+            <h2 className="label-quiet">Projects</h2>
             <Button size="sm" variant="ghost" onClick={() => setProjectDialog("new")} aria-label="New project">
               <FolderPlus className="h-4 w-4" />
             </Button>
@@ -87,7 +86,7 @@ export default function RunsPage() {
           </nav>
           {evalProjects.length > 0 && (
             <details className="text-sm" open={!!current && current.kind === "evaluation"}>
-              <summary className="cursor-pointer px-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <summary className="label-quiet cursor-pointer px-2">
                 Evaluation ({evalProjects.length})
               </summary>
               <nav className="mt-1 space-y-1">
@@ -103,10 +102,10 @@ export default function RunsPage() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl font-semibold">{title}</h1>
+                <h1 className="text-[22px] font-semibold tracking-tight">{title}</h1>
                 {current && <Badge variant="outline">{current.kind === "evaluation" ? "evaluation" : "project"}</Badge>}
               </div>
-              <p className="max-w-3xl text-sm text-muted-foreground">
+              <p className="mt-0.5 max-w-3xl text-[13px] text-muted-foreground">
                 {current
                   ? current.description || "No description."
                   : "Each run walks from a threat description to a MAL language, an instance model and a simulation report – with a human gate between stages."}
@@ -139,14 +138,14 @@ export default function RunsPage() {
                 <Upload className="mr-2 h-4 w-4" /> Import
               </Button>
               <input ref={importInput} type="file" accept=".json,application/json" className="hidden" onChange={(e) => importRun(e.target.files?.[0])} />
-              <Button className="glow-button" onClick={() => setParams({ ...(selected ? { project: selected } : {}), new: "1" })}>
+              <Button onClick={() => setParams({ ...(selected ? { project: selected } : {}), new: "1" })}>
                 <Plus className="mr-2 h-4 w-4" /> New run
               </Button>
             </div>
           </div>
 
           {!projectsQuery.isLoading && !userProjects.length && selected === ALL && (
-            <div className="rounded-xl border border-primary/40 bg-primary/5 p-4">
+            <div className="rounded-lg border border-border bg-card p-4">
               <h2 className="font-semibold">Start with a project</h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 A project keeps the runs of one modelling task together, with every branch you create from them. Create one, then start its first run.
@@ -186,7 +185,7 @@ export default function RunsPage() {
           select(p.project_id);
         }}
       />
-    </div>
+    </AppShell>
   );
 }
 
@@ -196,7 +195,7 @@ function SidebarItem({ active, onClick, label, count, muted }: { active: boolean
       type="button"
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={`flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left hover:bg-surface-hover ${active ? "bg-primary/10 font-medium text-primary" : muted ? "text-muted-foreground" : ""}`}
+      className={`flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left hover:bg-surface-hover ${active ? "bg-surface-hover font-medium text-foreground" : muted ? "text-muted-foreground" : ""}`}
     >
       <span className="truncate">{label}</span>
       <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{count}</span>

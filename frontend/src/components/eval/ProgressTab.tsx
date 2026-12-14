@@ -94,7 +94,7 @@ export function ProgressTab({ id, unitFilter, setUnitFilter }: { id: string; uni
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-xs">{u.unit_id}</span>
                 <span className="text-muted-foreground">for {since(u.started_at, now)}</span>
-                {u.run_id && <Link className="text-primary underline" to={`/runs/${u.run_id}/dsl`}>open run</Link>}
+                {u.run_id && <Link className="link" to={`/runs/${u.run_id}/dsl`}>open run</Link>}
               </div>
               <p className="mt-1">{u.step ?? "starting…"}</p>
             </div>
@@ -133,7 +133,7 @@ export function ProgressTab({ id, unitFilter, setUnitFilter }: { id: string; uni
               {units.map((u) => (
                 <tr key={u.unit_id} className={`border-b border-border/50 ${unitFilter === u.unit_id ? "bg-muted" : ""}`}>
                   <td className="p-2 font-mono text-xs">
-                    <button type="button" className="text-left hover:text-primary" title="Show the log of this unit" onClick={() => setUnitFilter(unitFilter === u.unit_id ? "" : u.unit_id)}>
+                    <button type="button" className="text-left hover:text-link" title="Show the log of this unit" onClick={() => setUnitFilter(unitFilter === u.unit_id ? "" : u.unit_id)}>
                       {u.unit_id}{u.pilot ? " (pilot)" : ""}
                     </button>
                   </td>
@@ -141,7 +141,7 @@ export function ProgressTab({ id, unitFilter, setUnitFilter }: { id: string; uni
                   <td className="p-2 text-xs">{u.started_at ? (u.finished_at ? formatElapsed(new Date(u.finished_at).getTime() - new Date(u.started_at).getTime()) : since(u.started_at, now)) : "–"}</td>
                   <td className="p-2 text-xs">{u.outcome ?? "–"}</td>
                   <td className="p-2">{formatNumber(u.tokens)}</td>
-                  <td className="p-2">{u.run_id ? <Link className="text-primary underline" to={`/runs/${u.run_id}/dsl`}>open</Link> : "–"}</td>
+                  <td className="p-2">{u.run_id ? <Link className="link" to={`/runs/${u.run_id}/dsl`}>open</Link> : "–"}</td>
                 </tr>
               ))}
             </tbody>
@@ -152,7 +152,7 @@ export function ProgressTab({ id, unitFilter, setUnitFilter }: { id: string; uni
             <h3 className="font-semibold">Activity log</h3>
             <span className="text-muted-foreground">newest first{unitFilter ? ` · unit ${unitFilter}` : " · all units"}</span>
             {unitFilter && <Button size="sm" variant="ghost" onClick={() => setUnitFilter("")}>show all</Button>}
-            <a className="ml-auto text-primary underline" href={evalApi.logUrl(id)} download={`log_${id}.tsv`}>Download full log</a>
+            <a className="ml-auto link" href={evalApi.logUrl(id)} download={`log_${id}.tsv`}>Download full log</a>
           </div>
           <ol className="h-[70vh] overflow-auto p-2 font-mono text-xs" aria-label="Activity log">
             {log.map((e, i) => (

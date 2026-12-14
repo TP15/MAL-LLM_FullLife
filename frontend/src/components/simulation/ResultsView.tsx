@@ -10,7 +10,8 @@ import { DecisionChip, ElementChip } from "@/components/common/Chips";
 import { Banner, EmptyState, ProgressState, SectionTitle } from "@/components/common/Feedback";
 import { Markdown } from "@/components/common/Markdown";
 import { InstanceGraph } from "@/components/instance/InstanceGraph";
-import { useInstance } from "@/components/instance/InstanceViews";
+import { useInstance, useLanguage } from "@/components/instance/InstanceViews";
+import { AttackerView } from "@/components/simulation/AttackerView";
 import { useAction } from "@/hooks/useAction";
 import { useArtifactContent, useRefreshRun } from "@/hooks/useRun";
 import { useSettings } from "@/hooks/useSettings";
@@ -20,8 +21,16 @@ import { splitInstanceStep } from "@/lib/elements";
 import { downloadText, formatNumber, formatSigned } from "@/lib/format";
 import type { LCO, RawResults } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useTheme } from "@/lib/theme";
 
-const LINE_COLORS = ["#22c55e", "#38bdf8", "#f59e0b", "#a78bfa", "#f472b6"];
+/** Chart colours from the theme tokens (D-064): the chosen variant solid, the comparison muted and dashed. */
+function chartColors() {
+  const css = (name: string, alpha = 1) => {
+    const v = getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
+    return v ? `hsla(${v.split(/\s+/).join(", ")}, ${alpha})` : "#888";
+  };
+  return { main: css("primary"), other: css("muted-foreground"), grid: css("border"), axis: css("muted-foreground"), text: css("foreground"), card: css("popover") };
+}
 
 /** Results and report (UI spec §6.4). All numbers come from the engine's metrics. */
 export function ResultsView({ lco }: { lco: LCO }) {
@@ -52,6 +61,10 @@ export function ResultsView({ lco }: { lco: LCO }) {
     retry: false,
   });
   const instance = useInstance(lco);
+  const language = useLanguage(lco);
+  const { theme } = useTheme();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const colors = useMemo(chartColors, [theme]);
   const [variant, setVariant] = useState("baseline");
   const [compare, setCompare] = useState<string>("none");
   const [path, setPath] = useState<string[] | undefined>();
@@ -85,7 +98,7 @@ export function ResultsView({ lco }: { lco: LCO }) {
   if (lco.stage_status.simulation !== "approved") {
     return (
       <Banner tone="info" title="Gate 3 approves the simulation configuration first.">
-        <Link className="text-primary hover:underline" to={`/runs/${lco.run_id}/simulation?tab=gate`}>
+        <Link className="link" to={`/runs/${lco.run_id}/simulation?tab=gate`}>
           Go to gate 3
         </Link>
       </Banner>
@@ -98,8 +111,8 @@ export function ResultsView({ lco }: { lco: LCO }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-xl font-semibold">Results and report</h1>
-        <Button onClick={simulate} disabled={Boolean(running)} className="glow-button">
+        <h3 className="mr-auto text-[15px] font-semibold">Results and report</h3>
+        <Button onClick={simulate} disabled={Boolean(running)}>
           <Play className="mr-1 h-4 w-4" /> {done ? "Run again" : "Run simulation"}
         </Button>
         <Button variant="outline" onClick={writeReport} disabled={!done || Boolean(running) || !ready} title={!ready ? "Configure API settings first…" : undefined}>
@@ -124,7 +137,7 @@ export function ResultsView({ lco }: { lco: LCO }) {
         <p className="text-sm text-muted-foreground">Loading metrics…</p>
       ) : (
         <>
-          <section className="glass-card space-y-3 p-4">
+          <section className="space-y-3 rounded-lg border border-border bg-card p-4">
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className="text-muted-foreground">variant</span>
               <VariantSelect value={variant} onChange={setVariant} variants={variants} />
@@ -138,7 +151,7 @@ export function ResultsView({ lco }: { lco: LCO }) {
           </section>
 
           <div className="grid gap-4 xl:grid-cols-2">
-            <section className="glass-card space-y-2 p-4">
+            <section className="space-y-2 rounded-lg border border-border bg-card p-4">
               <SectionTitle>
                 Time to compromise (CDF) – <ElementChip name={activeTarget} />
               </SectionTitle>
@@ -146,24 +159,24 @@ export function ResultsView({ lco }: { lco: LCO }) {
                 <div className="h-72" role="img" aria-label={`Cumulative probability of compromise over time for ${shown.join(" and ")}`}>
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={curve} margin={{ top: 8, right: 64, left: 0, bottom: 8 }}>
-                      <CartesianGrid stroke="#2e2e2e" />
-                      <XAxis dataKey="t" stroke="#8c8c8c" fontSize={11} label={{ value: "time", position: "insideBottomRight", offset: -4, fill: "#8c8c8c", fontSize: 11 }} />
-                      <YAxis domain={[0, 1]} stroke="#8c8c8c" fontSize={11} />
-                      <Tooltip contentStyle={{ background: "#1a1a1a", border: "1px solid #2e2e2e" }} formatter={(v: number) => v.toFixed(3)} />
+                      <CartesianGrid stroke={colors.grid} vertical={false} />
+                      <XAxis dataKey="t" stroke={colors.axis} fontSize={11} label={{ value: "time", position: "insideBottomRight", offset: -4, fill: colors.axis, fontSize: 11 }} />
+                      <YAxis domain={[0, 1]} stroke={colors.axis} fontSize={11} />
+                      <Tooltip contentStyle={{ background: colors.card, border: `1px solid ${colors.grid}`, borderRadius: 6, fontSize: 12 }} formatter={(v: number) => v.toFixed(3)} />
                       <Legend />
                       {shown.map((v, i) => (
                         <Line
                           key={v}
                           type="stepAfter"
                           dataKey={v}
-                          stroke={LINE_COLORS[variants.indexOf(v) % LINE_COLORS.length]}
+                          stroke={i === 0 ? colors.main : colors.other}
                           strokeDasharray={i === 0 ? undefined : "5 4"}
                           dot={false}
                           strokeWidth={2}
                           isAnimationActive={false}
                           label={(props: { index?: number; x?: number; y?: number }) =>
                             props.index === curve.length - 1 ? (
-                              <text x={(props.x ?? 0) + 4} y={props.y} fill="#d4d4d4" fontSize={11} dominantBaseline="middle">
+                              <text x={(props.x ?? 0) + 4} y={props.y} fill={colors.text} fontSize={11} dominantBaseline="middle">
                                 {v}
                               </text>
                             ) : (
@@ -179,7 +192,7 @@ export function ResultsView({ lco }: { lco: LCO }) {
                 <EmptyState>Raw iteration results are not available.</EmptyState>
               )}
             </section>
-            <section className="glass-card space-y-2 p-4">
+            <section className="space-y-2 rounded-lg border border-border bg-card p-4">
               <SectionTitle>Top attack paths ({variant})</SectionTitle>
               <ol className="space-y-2 text-sm">
                 {(findings[activeTarget]?.paths ?? [])
@@ -210,9 +223,11 @@ export function ResultsView({ lco }: { lco: LCO }) {
           {instance.data && (
             <section className="space-y-2">
               <SectionTitle>Instance graph {path ? "(path highlighted)" : ""}</SectionTitle>
-              <InstanceGraph spec={instance.data.instance} path={path} height={380} />
+              <InstanceGraph spec={instance.data.instance} path={path} height={380} label="Instance graph with the selected attack path" />
             </section>
           )}
+
+          {instance.data && <AttackerView runId={lco.run_id} spec={instance.data.instance} language={language} variants={variants} raw={rawResults} />}
         </>
       )}
 
@@ -245,7 +260,7 @@ export function ResultsView({ lco }: { lco: LCO }) {
           </p>
         )}
         {report.data ? (
-          <div className="glass-card p-5">
+          <div className="rounded-lg border border-border bg-card p-5">
             <Markdown>{report.data}</Markdown>
           </div>
         ) : (

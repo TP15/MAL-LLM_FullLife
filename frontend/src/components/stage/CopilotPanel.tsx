@@ -118,7 +118,7 @@ export function CopilotPanel({ lco, stage, onShowArtifact }: { lco: LCO; stage: 
       {disabledReason && (
         <Banner tone={locked ? "info" : "warn"} title={disabledReason}>
           {!locked && (
-            <button type="button" className="text-primary hover:underline" onClick={() => setOpen(true)}>
+            <button type="button" className="link" onClick={() => setOpen(true)}>
               Open settings
             </button>
           )}
@@ -175,7 +175,7 @@ export function CopilotPanel({ lco, stage, onShowArtifact }: { lco: LCO; stage: 
           />
           <FileDropzone files={files} onChange={addFiles} disabled={Boolean(disabledReason) || Boolean(running)} hint="TXT, MD, CSV, JSON, YAML (appended to the text) – images (PNG, JPG, WEBP, GIF) are described as text you can check and edit" />
           <div className="flex justify-end">
-            <Button id="stage-generate" onClick={generate} disabled={Boolean(disabledReason) || Boolean(running) || !input.trim()} className="glow-button">
+            <Button id="stage-generate" onClick={generate} disabled={Boolean(disabledReason) || Boolean(running) || !input.trim()}>
               <Sparkles className="mr-2 h-4 w-4" /> {text.generate}
             </Button>
           </div>
@@ -183,7 +183,7 @@ export function CopilotPanel({ lco, stage, onShowArtifact }: { lco: LCO; stage: 
       )}
       {stage === "dsl" && (!hasArtifact || status === "stale") && (
         <div className="flex justify-end">
-          <Button id="stage-generate" onClick={generate} disabled={Boolean(disabledReason) || Boolean(running)} className="glow-button">
+          <Button id="stage-generate" onClick={generate} disabled={Boolean(disabledReason) || Boolean(running)}>
             <Sparkles className="mr-2 h-4 w-4" /> {text.generate}
           </Button>
         </div>
@@ -244,7 +244,7 @@ function IntentCard({ lco }: { lco: LCO }) {
       {origin && (
         <p className="text-xs text-muted-foreground">
           <GitBranch className="mr-1 inline h-3.5 w-3.5" aria-hidden />
-          Branch of <Link className="text-primary hover:underline" to={`/runs/${origin.run_id}/${origin.stage}`}>{origin.run_name || origin.run_id.slice(0, 8)}</Link>, reworking stage {origin.stage} — {origin.reason}
+          Branch of <Link className="link" to={`/runs/${origin.run_id}/${origin.stage}`}>{origin.run_name || origin.run_id.slice(0, 8)}</Link>, reworking stage {origin.stage} — {origin.reason}
         </p>
       )}
       <p className="max-h-48 overflow-y-auto whitespace-pre-wrap text-sm text-foreground/90">{lco.user_intent.text}</p>
@@ -267,9 +267,9 @@ function IntentCard({ lco }: { lco: LCO }) {
 
 function BaseLanguageNote({ base }: { base: BaseLanguageRef }) {
   return (
-    <p className="rounded-md border border-info/30 bg-info/5 p-2 text-xs text-foreground/90" data-testid="base-language">
+    <p className="rounded-md border border-border bg-card p-2 text-xs text-foreground/90" data-testid="base-language">
       Extends{" "}
-      <a href={base.source_url} target="_blank" rel="noreferrer" className="font-mono text-primary hover:underline">
+      <a href={base.source_url} target="_blank" rel="noreferrer" className="font-mono link">
         {base.language_id} {base.version}
       </a>{" "}
       ({base.repository}@{base.commit_sha ? base.commit_sha.slice(0, 12) : base.ref}, {base.asset_count} assets). The base is
@@ -287,14 +287,14 @@ function UpstreamCard({ lco, stage }: { lco: LCO; stage: StageId }) {
   const types = lco.glossary.filter((g) => g.stage === "dsl" && g.kind === "asset_type").length;
   const assets = lco.glossary.filter((g) => g.stage === "instance" && g.kind === "instance_asset").length;
   return (
-    <div className="rounded-lg border border-info/30 bg-info/5 p-4 text-sm">
-      <p className="font-medium text-info">What the copilot knows from stage {previous === "dsl" ? 1 : 2} ({STAGE_LABEL[previous]})</p>
+    <div className="rounded-lg border border-border bg-card p-4 text-sm">
+      <p className="font-medium">What the copilot knows from stage {previous === "dsl" ? 1 : 2} ({STAGE_LABEL[previous]})</p>
       <ul className="mt-2 space-y-1 text-foreground/90">
         {stage === "instance" && <li>Language with {types} asset types (approved at gate 1).</li>}
         {stage === "simulation" && <li>Instance model with {assets || "the"} assets (approved at gate 2), plus the language.</li>}
         <li>Digest: {digest ? digest.intent_summary : "not generated yet"}</li>
       </ul>
-      <button type="button" className="mt-2 text-xs text-primary hover:underline" onClick={() => ws?.openLco("context")}>
+      <button type="button" className="mt-2 text-xs link" onClick={() => ws?.openLco("context")}>
         Show the full context the copilot receives (Next context)
       </button>
     </div>
@@ -321,8 +321,8 @@ function Conversation({ lco, stage, onShowArtifact }: { lco: LCO; stage: StageId
                 </p>
               )}
               <div className="flex flex-wrap items-center gap-2">
-                <Bot className="h-4 w-4 text-primary" aria-hidden />
-                <button type="button" onClick={onShowArtifact} className="font-mono text-xs hover:text-primary">
+                <Bot className="h-4 w-4 text-muted-foreground" aria-hidden />
+                <button type="button" onClick={onShowArtifact} className="font-mono text-xs hover:text-link">
                   v{a.version}
                 </button>
                 <ValidationChip result={a.validation} />

@@ -15,6 +15,7 @@ import { api, ApiError } from "@/lib/api";
 import { llmHeaders } from "@/lib/settings";
 import type { ProviderInfo } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { setTheme, useTheme, type ThemeChoice } from "@/lib/theme";
 
 type Check = { state: "idle" | "running" | "ok" | "fail"; message?: string };
 
@@ -68,6 +69,7 @@ export function SettingsDialog() {
           <DialogTitle>Models & API keys</DialogTitle>
           <DialogDescription>Choose the provider that runs the copilots. Model lists come from the server's allow-list.</DialogDescription>
         </DialogHeader>
+        <ThemeRow />
         {!catalogue && catalogueError ? (
           <div role="alert" className="space-y-2 rounded-md border border-error/40 bg-error/10 p-3 text-sm">
             <p className="font-medium text-error">The server could not provide the model list.</p>
@@ -117,7 +119,7 @@ export function SettingsDialog() {
               const cfg = settings.providers[p.id] ?? { apiKey: "", mainModel: p.default_main, lightModel: p.default_light };
               const check = checks[p.id] ?? { state: "idle" };
               return (
-                <section key={p.id} className={cn("glass-card space-y-3 p-4", settings.activeProvider === p.id && "border-primary/50")} aria-label={`${p.label} settings`}>
+                <section key={p.id} className={cn("space-y-3 rounded-lg border border-border p-4", settings.activeProvider === p.id && "border-foreground/40")} aria-label={`${p.label} settings`}>
                   <div className="flex items-center justify-between">
                     <h3 className="font-medium">{p.label}</h3>
                     {p.server_credentials && <span className="text-xs text-muted-foreground">server credentials available – key optional</span>}
@@ -154,7 +156,7 @@ export function SettingsDialog() {
                       {check.state === "ok" && <p className="flex items-center gap-1 text-xs text-ok"><Check className="h-3 w-3" /> valid – {check.message}</p>}
                       {check.state === "fail" && <p className="flex items-center gap-1 text-xs text-error"><X className="h-3 w-3" /> {check.message}</p>}
                       {p.key_help_url && (
-                        <a className="text-xs text-primary hover:underline" href={p.key_help_url} target="_blank" rel="noopener noreferrer">
+                        <a className="text-xs link" href={p.key_help_url} target="_blank" rel="noopener noreferrer">
                           Get a key
                         </a>
                       )}
@@ -242,6 +244,37 @@ function SignOut() {
       >
         Sign out
       </Button>
+    </div>
+  );
+}
+
+/** Appearance (D-064): dark, light or the system setting, stored in this browser. */
+function ThemeRow() {
+  const { choice } = useTheme();
+  const options: [ThemeChoice, string][] = [
+    ["dark", "Dark"],
+    ["light", "Light"],
+    ["system", "System"],
+  ];
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+      <span id="theme-label" className="text-sm font-medium">
+        Appearance
+      </span>
+      <div role="radiogroup" aria-labelledby="theme-label" className="flex rounded-md border border-border p-0.5">
+        {options.map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={choice === value}
+            onClick={() => setTheme(value)}
+            className={cn("h-7 rounded px-3 text-[13px]", choice === value ? "bg-surface-hover font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

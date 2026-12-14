@@ -12,6 +12,7 @@ import EvalPage from "@/pages/EvalPage";
 import PromptsPage from "@/pages/PromptsPage";
 import NotFound from "@/pages/NotFound";
 import { ApiError } from "@/lib/api";
+import { useTheme } from "@/lib/theme";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -23,12 +24,13 @@ const queryClient = new QueryClient({
 });
 
 export default function App() {
+  const { theme } = useTheme();
   return (
     <QueryClientProvider client={queryClient}>
       <AccessGate>
       <SettingsProvider>
         <TooltipProvider delayDuration={200}>
-          <Toaster theme="dark" richColors closeButton position="bottom-right" />
+          <Toaster theme={theme} richColors closeButton position="bottom-right" />
           <BrowserRouter>
             <Routes>
               <Route path="/" element={<RunsPage />} />

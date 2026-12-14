@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { malLanguage } from "@/lib/mal-language";
 import { downloadText } from "@/lib/format";
+import { useTheme } from "@/lib/theme";
 
 export type CodeLanguage = "mal" | "json" | "yaml" | "text" | "markdown";
 
@@ -33,6 +34,7 @@ export const CodeView = forwardRef<CodeViewHandle, Props>(function CodeView(
   ref,
 ) {
   const editor = useRef<ReactCodeMirrorRef>(null);
+  const { theme } = useTheme();
   const extensions = useMemo(() => [...extensionsFor(language), EditorView.lineWrapping], [language]);
 
   useImperativeHandle(ref, () => ({
@@ -70,7 +72,7 @@ export const CodeView = forwardRef<CodeViewHandle, Props>(function CodeView(
         ref={editor}
         value={value}
         height={height}
-        theme="dark"
+        theme={theme}
         editable={editable}
         readOnly={!editable}
         extensions={extensions}

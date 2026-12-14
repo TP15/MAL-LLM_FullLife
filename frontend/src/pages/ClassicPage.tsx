@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Loader2, Send } from "lucide-react";
 import { toast } from "sonner";
-import { AppHeader } from "@/components/layout/AppHeader";
+import { AppShell } from "@/components/layout/AppHeader";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { CodeView } from "@/components/common/CodeView";
@@ -41,11 +41,10 @@ export default function ClassicPage() {
 
   const configured = Boolean(geminiKey) || ready;
   return (
-    <div className="min-h-screen">
-      <AppHeader />
+    <AppShell >
       <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
         <p className="text-sm text-muted-foreground">
-          Classic mode: the original MAL-LLM flow (text → compiled .mal) without gates or LCO. For the full lifecycle use a <Link to="/?new=1" className="text-primary hover:underline">new run</Link>.
+          Classic mode: the original MAL-LLM flow (text → compiled .mal) without gates or LCO. For the full lifecycle use a <Link to="/?new=1" className="link">new run</Link>.
         </p>
         <div className="glass-card space-y-4 p-5">
           <FileDropzone files={files} onChange={setFiles} disabled={busy} />
@@ -58,7 +57,7 @@ export default function ClassicPage() {
             ) : (
               <span />
             )}
-            <Button onClick={submit} disabled={!configured || busy || !prompt.trim()} className="glow-button">
+            <Button onClick={submit} disabled={!configured || busy || !prompt.trim()}>
               {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />} Send
             </Button>
           </div>
@@ -70,6 +69,6 @@ export default function ClassicPage() {
           </div>
         )}
       </main>
-    </div>
+    </AppShell>
   );
 }

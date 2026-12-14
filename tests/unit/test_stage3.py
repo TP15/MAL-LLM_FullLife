@@ -258,6 +258,38 @@ def test_metrics_golden_for_demo() -> None:
     assert metrics == json.loads((DEMO / "expected/metrics.json").read_text())
 
 
+def test_trace_reproduces_the_iteration_of_the_engine(demo) -> None:
+    view, spec, config = demo
+    raw = engine.run(view, spec, config, "baseline")
+    for i in (0, 7):
+        tr = engine.trace(view, spec, config, "baseline", i)
+        times = {s["step"]: s["time"] for s in tr["combined"]["steps"]}
+        for target, t in raw.iterations[i].times.items():
+            if t <= config.monte_carlo.time_horizon:
+                assert times[target] == pytest.approx(t, abs=1e-5)
+            else:
+                assert target not in times
+        steps = [s["time"] for s in tr["combined"]["steps"]]
+        assert steps == sorted(steps)
+        assert all(s["time"] == 0 for s in tr["combined"]["steps"] if s["via"] is None)
+
+
+def test_trace_per_attacker_uses_only_its_entry_points(toy) -> None:
+    view, spec = toy
+    data = toy_config(iterations=5).model_dump(mode="json")
+    data["attackers"].append({"name": "idle", "entry_points": [{"asset_id": "a1", "attack_step": "step2"}]})
+    config = SimulationConfig.model_validate(data)
+    tr = engine.trace(view, spec, config, "baseline", 0)
+    by_name = {a["name"]: a for a in tr["attackers"]}
+    assert by_name["idle"]["entry_points"] == ["inst:a1.step2"]
+    assert "inst:a1.start" not in {s["step"] for s in by_name["idle"]["steps"]}
+    assert "inst:a1.start" in {s["step"] for s in by_name["att"]["steps"]}
+    with pytest.raises(ValueError):
+        engine.trace(view, spec, config, "nope", 0)
+    with pytest.raises(ValueError):
+        engine.trace(view, spec, config, "baseline", 5)
+
+
 def test_format_metric() -> None:
     assert format_metric("x.p_success", 0.5) == "50.0 %"
     assert format_metric("x.delta_p_success", -0.25) == "-25.0 percentage points"
