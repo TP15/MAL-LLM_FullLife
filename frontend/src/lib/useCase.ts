@@ -19,6 +19,14 @@ export function rememberUseCase(runId: string, caseId: string): void {
   }
 }
 
+export function forgetUseCase(runId: string): void {
+  try {
+    localStorage.removeItem(KEY(runId));
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 export function useCaseOf(runId: string): string | null {
   try {
     return localStorage.getItem(KEY(runId));

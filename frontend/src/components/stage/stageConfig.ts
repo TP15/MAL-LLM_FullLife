@@ -62,6 +62,16 @@ export function rememberInput(runId: string, stage: StageId, text: string): void
     /* storage unavailable or full */
   }
 }
+/** Drop the remembered inputs of a deleted run (D-063). */
+export function forgetInputs(runId: string): void {
+  try {
+    const all = JSON.parse(localStorage.getItem(INPUT_KEY) ?? "{}") as Record<string, string>;
+    for (const key of Object.keys(all)) if (key.startsWith(`${runId}:`)) delete all[key];
+    localStorage.setItem(INPUT_KEY, JSON.stringify(all));
+  } catch {
+    /* storage unavailable */
+  }
+}
 export function recalledInput(runId: string, stage: StageId): string {
   try {
     return (JSON.parse(localStorage.getItem(INPUT_KEY) ?? "{}") as Record<string, string>)[`${runId}:${stage}`] ?? "";

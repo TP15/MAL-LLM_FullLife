@@ -22,7 +22,7 @@ from contextlib import contextmanager
 from typing import Literal, TypeVar
 
 from mal_copilot.config import Caps
-from mal_copilot.errors import CapExceeded, InvalidTransition, RunNotFound
+from mal_copilot.errors import CapExceeded, InvalidTransition, RunDeleteRefused, RunNotFound
 from mal_copilot.lco.caps import check_caps, check_image_description, check_resolution
 from mal_copilot.lco.ids import new_uuid, next_sequential_id, validate_element_name
 from mal_copilot.lco.models import (
@@ -51,7 +51,7 @@ from mal_copilot.lco.models import (
     utcnow,
 )
 from mal_copilot.lco.origin import current_origin
-from mal_copilot.storage.base import BlobRef, DocumentStore
+from mal_copilot.storage.base import BlobRef, BlobStore, DocumentStore
 
 T = TypeVar("T")
 
@@ -132,7 +132,9 @@ class LCORepository:
     def list_runs(self, limit: int | None = 50, project_id: str | None = None) -> list[RunSummary]:
         """Newest first. ``project_id``: only runs of that project; ``""``: only runs without one."""
         summaries = []
-        for run_id in self.documents.list_ids():
+        ids = self.documents.list_ids()
+        existing = set(ids)
+        for run_id in ids:
             lco = self.get_run(run_id)
             if project_id is not None and (lco.project_id or "") != project_id:
                 continue
@@ -141,6 +143,7 @@ class LCORepository:
                     run_id=run_id,
                     name=lco.name,
                     forked_from=lco.forked_from,
+                    parent_deleted=lco.forked_from is not None and lco.forked_from.run_id not in existing,
                     eval_tag=lco.eval_tag,
                     project_id=lco.project_id,
                     created_at=lco.created_at,
@@ -152,6 +155,26 @@ class LCORepository:
             )
         summaries.sort(key=lambda s: s.created_at, reverse=True)
         return summaries if limit is None else summaries[:limit]
+
+    def delete_run(self, run_id: str, blobs: BlobStore) -> None:
+        """Delete a run document and its blobs (D-063).
+
+        Branches are not touched: they hold their own copies of every blob (D-041), so they stay
+        complete; their ``forked_from`` keeps naming the deleted parent. Runs of an evaluation
+        experiment are refused, the experiment's units and scores refer to them.
+        """
+        with self.lock_run(run_id):
+            lco = self.get_run(run_id)
+            if lco.run_id != run_id:  # never let a crafted id reach the blob folders of another path
+                raise RunNotFound(f"run {run_id} not found")
+            if lco.eval_tag is not None:
+                raise RunDeleteRefused(
+                    f"run {run_id} belongs to evaluation experiment {lco.eval_tag.experiment_id}"
+                )
+            self.documents.delete(run_id)
+            blobs.delete_run(run_id)
+        with self._locks_guard:
+            self._locks.pop(run_id, None)
 
     def set_project(self, run_id: str, project_id: str | None) -> None:
         """Move a run into a project (or out of every project); the run content is unchanged."""

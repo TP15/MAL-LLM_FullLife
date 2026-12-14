@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
+import shutil
 import tempfile
 import threading
 from pathlib import Path
@@ -35,6 +37,9 @@ class LocalBlobStore:
     def exists(self, uri: str) -> bool:
         return self._path(uri).exists()
 
+    def delete_run(self, run_id: str) -> None:
+        shutil.rmtree(self.root / "runs" / run_id, ignore_errors=True)
+
     @staticmethod
     def _path(uri: str) -> Path:
         if not uri.startswith("file://"):
@@ -66,6 +71,10 @@ class MemoryDocumentStore:
     def list_ids(self) -> list[str]:
         with self._lock:
             return list(self._docs)
+
+    def delete(self, run_id: str) -> None:
+        with self._lock:
+            self._docs.pop(run_id, None)
 
 
 class LocalDocumentStore:
@@ -101,6 +110,12 @@ class LocalDocumentStore:
         if not runs.exists():
             return []
         return [p.parent.name for p in runs.glob("*/lco.json")]
+
+    def delete(self, run_id: str) -> None:
+        with self._lock:
+            self._path(run_id).unlink(missing_ok=True)
+            with contextlib.suppress(OSError):  # remove the folder only if nothing else lives there
+                self._path(run_id).parent.rmdir()
 
 
 def _atomic_write(path: Path, data: bytes) -> None:

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { StageStatusChip } from "@/components/common/StatusChip";
+import { DeleteRunButton } from "@/components/runs/DeleteRunButton";
 import { notifyError } from "@/hooks/useAction";
 import { api } from "@/lib/api";
 import { formatNumber, formatTime } from "@/lib/format";
@@ -13,6 +14,11 @@ import type { Project, RunSummary } from "@/lib/types";
 
 /** Runs with their branches nested under the run they were branched from (D-041). */
 export function RunTree({ runs, projects, showProject, onMoved }: { runs: RunSummary[]; projects: Project[]; showProject: boolean; onMoved: () => Promise<void> }) {
+  const branchCount = useMemo(() => {
+    const count = new Map<string, number>();
+    for (const r of runs) if (r.forked_from) count.set(r.forked_from.run_id, (count.get(r.forked_from.run_id) ?? 0) + 1);
+    return count;
+  }, [runs]);
   const rows = useMemo(() => {
     const ids = new Set(runs.map((r) => r.run_id));
     const children = new Map<string, RunSummary[]>();
@@ -68,9 +74,13 @@ export function RunTree({ runs, projects, showProject, onMoved }: { runs: RunSum
                 {r.forked_from && (
                   <span className="block text-xs text-muted-foreground">
                     branch of{" "}
-                    <Link to={`/runs/${r.forked_from.run_id}/dsl`} className="hover:text-primary">
-                      {r.forked_from.run_name || r.forked_from.run_id.slice(0, 8)}
-                    </Link>
+                    {r.parent_deleted ? (
+                      <span title="This run was deleted">{r.forked_from.run_name || r.forked_from.run_id.slice(0, 8)} (deleted)</span>
+                    ) : (
+                      <Link to={`/runs/${r.forked_from.run_id}/dsl`} className="hover:text-primary">
+                        {r.forked_from.run_name || r.forked_from.run_id.slice(0, 8)}
+                      </Link>
+                    )}
                     , reworks stage {STAGE_NUMBER[r.forked_from.stage]} ({STAGE_LABEL[r.forked_from.stage]})
                   </span>
                 )}
@@ -140,6 +150,7 @@ export function RunTree({ runs, projects, showProject, onMoved }: { runs: RunSum
                       <Download className="h-4 w-4" />
                     </a>
                   </Button>
+                  <DeleteRunButton run={r} branches={branchCount.get(r.run_id) ?? 0} onDeleted={onMoved} />
                 </div>
               </td>
             </tr>

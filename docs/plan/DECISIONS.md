@@ -583,3 +583,14 @@ gate event records its `origin` - `api` (web UI or another HTTP client), `cli` o
 code path (a context variable set by the CLI and by the evaluation engine per unit), never from the request.
 The API refuses the actor `eval-auto` (HTTP 422). Events written before D-062 have no origin. The prototype keeps
 its shared access code (D-033); a per-person login is out of scope and would replace the free actor name.
+
+### D-063 Runs can be deleted; branches stay, evaluation runs are refused — ACCEPTED (owner, December 2026)
+The owner asked for a way to delete runs; until now a run could only be moved between projects (D-049), so
+failed tries and test runs stayed in the list forever. Decision: `DELETE /v1/runs/{id}` (CLI `runs delete`, a
+delete action with confirmation in the runs list) removes the run document and every blob below
+`runs/<id>/`. This is the only operation that removes a run; the repository stays append-only for everything
+inside a run. Deletion does not cascade: a branch holds its own copies of all blobs it took over (D-041), so it
+stays complete; its `forked_from` keeps the parent's id and name, and run summaries flag `parent_deleted`.
+Runs of an evaluation experiment (`eval_tag` set) are refused with HTTP 409 `RUN_IN_EXPERIMENT`, because the
+experiment's units, recordings and scores refer to them; they go with their experiment. A deleted run cannot
+be restored except by importing an earlier export.

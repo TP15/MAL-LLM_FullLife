@@ -57,5 +57,5 @@ jobs:
           trap 'kill $API $API_TOKEN 2>/dev/null || true' EXIT
           cd frontend
           for i in $(seq 1 60); do curl -sf localhost:8000/health && curl -sf localhost:8001/health && break; sleep 1; done
-          npx playwright test e2e/demo.spec.ts e2e/resets.spec.ts
+          npx playwright test e2e/demo.spec.ts e2e/resets.spec.ts e2e/delete-run.spec.ts
           E2E_BASE_URL=http://localhost:8001 E2E_ACCESS_TOKEN=ci-access-code npx playwright test e2e/access.spec.ts
