@@ -100,7 +100,8 @@ src/mal_copilot/
   pipeline.py            wiring of all services; end-to-end case-study driver
 frontend/                web UI (React, Vite, TypeScript): stages, gates, LCO viewer, results; served by the API
 cases/demo/              demo case study: inputs, recorded LLM answers (fixtures), expected outputs
-eval/                    evaluation scripts for the paper (stage-1 regression, provider comparison)
+eval/                    evaluation module (WP7): cases, experiment templates, baselines, judge prompts,
+                         probes, user-study material (study/E5)
 MAL-LLM Backend/         original MAL-LLM backend (ER 2025): main.py, reference compiler malc 0.2.0, CAPEC index
 MAL-LLM Frontend/        original React frontend (calls POST /generate-mal)
 tests/unit/              offline test suite (no network)
@@ -187,7 +188,11 @@ uv run mal-copilot toolbox run <run_id>                       # current instance
 The web UI ([frontend/](frontend/README.md), spec [docs/plan/UI_spec.md](docs/plan/UI_spec.md)) lets a
 supervisor walk a run through all three stages, decide at each gate (approve, override, reopen) and
 send the gaps of the instance model back to gate 1, inspect the results and the Lifecycle Context Object (decisions, questions, glossary, artifacts with
-versions and diffs, digests, gate log, token ledger, next-context preview). Provider, models and API keys
+versions and diffs, digests, gate log, token ledger, next-context preview). Stage 1 shows the language as a
+graph with the attack steps of every asset type, stage 2 shows coverage and gaps in one table and the attack
+steps of every asset, and the results replay one simulation iteration on the instance graph to show where the
+attackers are (ADR D-064). The sidebar also leads to the evaluation module, the catalogue of all prompts and
+the project documentation (every README and `docs/`, ADR D-065). Provider, models and API keys
 (Gemini, OpenAI, Anthropic) are chosen in the settings; keys stay in the browser (ADR D-029).
 
 ### Going back to an earlier gate
@@ -275,8 +280,9 @@ PROJECT_ID=<project> ./deploy/deploy.sh         # build + deploy UI and API, pro
   (common random numbers) so that differences are caused by the defense variant only.
 * **Instrumentation:** the token ledger records provider, model, purpose, attempt, token counts and
   latency of every LLM call.
-* **Evaluation scripts:** [docs/evaluation.md](docs/evaluation.md) describes the stage-1 regression
-  against MAL-LLM, the provider comparison (Gemini vs. Claude vs. GPT) and the ablations.
+* **Evaluation module:** experiments Q1–Q10 (historical MAL-LLM vs. the copilots, providers,
+  ablations) run from the UI or with `mal-copilot eval run`; [docs/evaluation.md](docs/evaluation.md)
+  describes the scorers, the LLM judges and the paper tables.
 
 ## 8. Documentation
 
@@ -290,14 +296,14 @@ PROJECT_ID=<project> ./deploy/deploy.sh         # build + deploy UI and API, pro
 | [docs/notes/legacy_comparison.md](docs/notes/legacy_comparison.md) | comparison with the original MAL-LLM implementation, MAL correctness checks |
 | [docs/notes/](docs/notes/) | technical notes (mal-toolbox format and API, MAL validator, attack-graph analysis, simulation engine, schema honesty) |
 | [docs/plan/DECISIONS.md](docs/plan/DECISIONS.md) | architecture decision records (ADR) |
-| [docs/plan/](docs/plan/) | work-package specifications WP2–WP5 with implementation status |
+| [docs/plan/](docs/plan/) | work-package specifications WP2–WP8 and the UI spec, with implementation status |
 
 ## 9. Limitations
 
 * Stage 1 re-implements the original MAL-LLM representation (now in `MAL-LLM Backend/`) and fixes
   three problems found in it (inverted role-name description, AND/OR mapping, TTC parameter order;
-  [docs/notes/legacy_comparison.md](docs/notes/legacy_comparison.md)). The regression against the
-  original outputs still has to be run (`eval/`, inputs to be added).
+  [docs/notes/legacy_comparison.md](docs/notes/legacy_comparison.md)). The comparison with the original
+  ER 2025 outputs is experiment Q1 of the evaluation module (cases `R`, `T1`–`T5`).
 * The default model IDs are configuration and must be checked against the providers' current
   catalogues before an experiment.
 * The simulation engine implements the standard MAL earliest-compromise semantics (OR = min,

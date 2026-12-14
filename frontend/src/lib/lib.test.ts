@@ -9,6 +9,7 @@ import { clearKeys, llmHeaders, llmReady, loadSettings, saveSettings } from "./s
 import type { DesignDecision, EvalExperiment, EvalTemplate, StageArtifact, TokenLedgerEntry, TraceResult } from "./types";
 import { attackFlow, reachTarget, stepsOf, ttcText, type MalModel } from "./language";
 import { ALL_ATTACKERS, attackerState } from "./attackers";
+import { docGroups, resolveDocLink } from "./docs";
 
 const entry = (purpose: string, time: string, model = "m"): TokenLedgerEntry => ({
   stage: "dsl", purpose, provider: "p", model, input_tokens: 1, output_tokens: 1, cached_tokens: 0,
@@ -241,5 +242,28 @@ describe("attacker view", () => {
     expect(v.states.srv).toMatchObject({ state: "current", note: "a, b" });
     expect(v.reachedSteps).toBe(4);
     expect([...v.stepsOn("srv")].sort()).toEqual(["access", "connect"]);
+  });
+});
+
+describe("documentation page", () => {
+  const entries = [
+    { path: "README.md", title: "MAL Copilot", group: "README" as const },
+    { path: "frontend/README.md", title: "Web UI", group: "README" as const },
+    { path: "docs/protocol.md", title: "Protocol", group: "Documentation" as const },
+    { path: "docs/plan/DECISIONS.md", title: "Decision log", group: "Documentation" as const },
+  ];
+  it("groups READMEs by folder and docs by subfolder", () => {
+    const groups = docGroups(entries);
+    expect(groups.map((g) => g.label)).toEqual(["READMEs", "Documentation", "Plan and specs"]);
+    expect(groups[0].items.map((i) => i.label)).toEqual(["Repository", "frontend"]);
+    expect(docGroups(entries, "decision").flatMap((g) => g.items.map((i) => i.path))).toEqual(["docs/plan/DECISIONS.md"]);
+  });
+  it("resolves relative links between listed documents only", () => {
+    const known = new Set(entries.map((e) => e.path));
+    expect(resolveDocLink("README.md", "docs/plan/DECISIONS.md#d-064", known)).toBe("/docs?path=docs%2Fplan%2FDECISIONS.md");
+    expect(resolveDocLink("docs/plan/DECISIONS.md", "../protocol.md", known)).toBe("/docs?path=docs%2Fprotocol.md");
+    expect(resolveDocLink("docs/protocol.md", "/frontend/README.md", known)).toBe("/docs?path=frontend%2FREADME.md");
+    expect(resolveDocLink("README.md", "src/mal_copilot/config.py", known)).toBeNull();
+    expect(resolveDocLink("README.md", "#usage", known)).toBeNull();
   });
 });

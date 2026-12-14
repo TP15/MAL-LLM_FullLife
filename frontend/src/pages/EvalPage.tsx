@@ -51,11 +51,6 @@ export default function EvalPage() {
         crumb={project ? `Project · ${project.name}` : "All projects"}
         title="Evaluation"
         description="Experiments Q1–Q10: the historical MAL-LLM process against the new copilots on the reference cases."
-        actions={
-          <span className="text-[13px] text-muted-foreground">
-            {project ? "Shows this project's experiments; new runs go there." : "Switch the project in the sidebar to work in one."}
-          </span>
-        }
       />
       <div className="mx-auto max-w-workspace space-y-4 px-6 py-6 lg:px-8">
         <Tabs value={tab} onValueChange={(t) => go({ tab: t })}>

@@ -17,7 +17,14 @@ RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build
 
-# ---- stage 2: API ---------------------------------------------------------------------------------
+# ---- stage 2: project documentation for the UI (D-065): every README.md and docs/*.md, paths kept --
+FROM ${PYTHON_IMAGE} AS docs
+WORKDIR /src
+COPY . .
+RUN mkdir -p /out && find . \( -name node_modules -o -name .venv -o -name .git -o -path './MAL-LLM *' \) -prune -o -type f \
+      \( -name README.md -o -path './docs/*.md' \) -exec cp --parents {} /out \;
+
+# ---- stage 3: API ---------------------------------------------------------------------------------
 FROM ${PYTHON_IMAGE}
 
 ARG WITH_RAG=false
@@ -53,6 +60,8 @@ COPY --from=ui /ui/dist /app/ui
 COPY cases/demo/fixtures /app/demo-fixtures
 # Evaluation cases, legacy baseline prompt, probe predicates and templates (WP7, UI section "Evaluation").
 COPY eval /app/eval
+# READMEs and docs/ shown on the Documentation page of the UI (D-065).
+COPY --from=docs /out /app/repo-docs
 
 # Gemini without a user key does NOT fall back to Vertex AI unless enabled explicitly (D-036):
 # deploy/deploy.sh sets MALC_GEMINI_USE_VERTEX=true, a console deployment leaves it off.
@@ -64,6 +73,7 @@ ENV PATH="/app/.venv/bin:$PATH" \
     MALC_RAG_INDEX_PATH=/app/faiss_index \
     MALC_FRONTEND_DIST=/app/ui \
     MALC_EVAL_DIR=/app/eval \
+    MALC_DOCS_DIR=/app/repo-docs \
     MALC_DEMO_FIXTURES_DIR=/app/demo-fixtures \
     SENTENCE_TRANSFORMERS_HOME=/app/model_cache
 

@@ -90,21 +90,6 @@ export function SettingsDialog() {
                 This server uses its own configured model ({catalogue.default.provider} · {catalogue.default.main_model}); keys entered here are not used.
               </p>
             )}
-            {replay && catalogue.client_selection && (
-              <div className={cn("flex items-start justify-between gap-4 rounded-lg border p-4", settings.activeProvider === "fake" ? "border-warn/50 bg-warn/10" : "border-border")}>
-                <div className="space-y-1">
-                  <Label htmlFor="replay-mode" className="flex items-center gap-1.5">
-                    <History className="h-4 w-4" /> Replay mode (fake)
-                  </Label>
-                  <p className="text-xs text-muted-foreground">
-                    The copilots answer from recorded responses instead of calling a model: no key, no cost, the same result every time.
-                    Use it for the user study (set <span className="font-mono">replay:e5-study</span>) or a demo. Start a new run after switching: a run
-                    keeps the answer source of its first model call, and the server refuses live answers in a replay run (and the reverse).
-                  </p>
-                </div>
-                <Switch id="replay-mode" checked={settings.activeProvider === "fake"} onCheckedChange={setReplay} aria-label="Replay mode" />
-              </div>
-            )}
             <div className="space-y-2">
               <Label>Active provider</Label>
               <RadioGroup value={settings.activeProvider} onValueChange={(v) => update((s) => ({ ...s, activeProvider: v }))} className="flex flex-wrap gap-4">
@@ -199,6 +184,21 @@ export function SettingsDialog() {
               <Label htmlFor="supervisor">Supervisor name (recorded with every gate decision)</Label>
               <Input id="supervisor" value={settings.supervisor} onChange={(e) => update((s) => ({ ...s, supervisor: e.target.value }))} placeholder="e.g. A. Analyst" className="glass-input" />
             </div>
+            {replay && catalogue.client_selection && (
+              <div className={cn("flex items-start justify-between gap-4 rounded-lg border p-4", settings.activeProvider === "fake" ? "border-foreground/40" : "border-border")}>
+                <div className="space-y-1">
+                  <Label htmlFor="replay-mode" className="flex items-center gap-1.5">
+                    <History className="h-4 w-4" /> Replay mode (fake)
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    The copilots answer from recorded responses instead of calling a model: no key, no cost, the same result every time.
+                    Useful for demos and tests. Start a new run after switching: a run keeps the answer source of its first model call, and the
+                    server refuses live answers in a replay run (and the reverse).
+                  </p>
+                </div>
+                <Switch id="replay-mode" checked={settings.activeProvider === "fake"} onCheckedChange={setReplay} aria-label="Replay mode" />
+              </div>
+            )}
           </div>
         )}
       </DialogContent>

@@ -235,7 +235,7 @@ export function ResultsView({ lco }: { lco: LCO }) {
         <SectionTitle
           actions={
             <div className="flex items-center gap-3">
-              <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground" title="Shows only the metrics table and the attack paths, without the copilot's explanations and without linked decisions (user study E5).">
+              <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground" title="Shows only the metrics table and the attack paths, without the copilot's explanations and without linked decisions.">
                 <input type="checkbox" checked={!links} onChange={(e) => setLinks(!e.target.checked)} />
                 Numbers only
               </label>

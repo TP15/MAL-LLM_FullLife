@@ -155,6 +155,9 @@ class Settings(BaseSettings):
     # --- evaluation (WP7) ---------------------------------------------------------------------------
     #: Folder with cases, experiments, baselines and prompts of the evaluation (default: ``<repo>/eval``).
     eval_dir: str | None = None
+    #: Root of the project documentation shown in the UI (READMEs and ``docs/``, D-065); default: the
+    #: repository.
+    docs_dir: str | None = None
     #: Judge models per judge ID (``gemini`` / ``anthropic`` / ``openai``); default: the provider's main
     #: model.
     eval_judge_models: dict[str, str] = Field(default_factory=dict)
@@ -165,9 +168,9 @@ class Settings(BaseSettings):
     #: Prices in currency units per million tokens: ``{"<model>": [input, output]}``. Needed for currency
     #: budgets and cost estimates; without a price the cost of that model is unknown (never guessed).
     eval_prices: dict[str, list[float]] = Field(default_factory=dict)
-    #: ExPerT 3c/3d: ``per_pair`` (one call per matched pair, spec FR-22) or ``combined`` (one call over all
-    #: matched evidence, as the ER 2025 results were produced; far fewer judge calls).
-    eval_expert_alignment: Literal["per_pair", "combined"] = "per_pair"
+    #: ExPerT 3c/3d: ``combined`` (default, D-066: one call each over all matched evidence, as the ER 2025
+    #: results were produced) or ``per_pair`` (one call each per matched pair, FR-22; about 2 x pairs calls).
+    eval_expert_alignment: Literal["per_pair", "combined"] = "combined"
     #: API: run experiments in the request instead of a worker thread (tests; small offline experiments).
     eval_synchronous: bool = False
     #: An experiment run by another process counts as interrupted when its last heartbeat is older.
@@ -213,6 +216,9 @@ class Settings(BaseSettings):
 
     def evaluation_dir(self) -> Path:
         return Path(self.eval_dir) if self.eval_dir else Path(__file__).resolve().parents[2] / "eval"
+
+    def documentation_dir(self) -> Path:
+        return Path(self.docs_dir) if self.docs_dir else Path(__file__).resolve().parents[2]
 
     def allowed_models(self, provider: str) -> list[str]:
         """Models the UI may select for ``provider``: the configured allow-list, else defaults + extras."""

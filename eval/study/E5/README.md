@@ -12,7 +12,7 @@ MALC_LLM_PROVIDER=fake MALC_FAKE_FIXTURES_DIR=eval/study/E5/fixtures \
   uv run uvicorn mal_copilot.api.app:app
 ```
 
-Without restarting a running server: Settings (gear icon) → switch "Replay mode (fake)" on → Replay set
+Without restarting a running server: Settings (sidebar, bottom) → switch "Replay mode (fake)" on (last section) → Replay set
 `replay:e5-study` (D-057). Then create a new run per participant (one project per session keeps the runs apart): New run →
 Use case "L3" → Load use case fills name and intent; stages 2 and 3 then offer "Insert … from L3". Participants
 can also paste the inputs from the case sheet (`cti.md`, `system.md`, `analysis.md`; identical to L3). Each run is independent: the replay counts
@@ -52,5 +52,5 @@ correction; a request that names neither gets the unchanged artifact. Note both 
 the participant edits. If F1 is kept and F2 corrected, no iteration succeeds (P = 0); the report then cites no
 decisions. If F2 is kept, branch protection on all branches has no effect in the report (a cue to F2).
 
-Gate times: LCO panel → Gates shows "decided … after ready" per gate; "Gate times CSV" downloads them
-(`GET /v1/runs/{id}/gate-times?format=csv`). Export the LCO after each session (LCO panel → Export).
+Gate times: the LCO (workspace panel "Lifecycle context" → "Open LCO", or `/runs/<id>/lco`) → "Gate log" shows "decided … after ready" per gate; "Gate times CSV" downloads them
+(`GET /v1/runs/{id}/gate-times?format=csv`). Export the LCO after each session (LCO → "Overview" → "Export LCO (with blobs)").

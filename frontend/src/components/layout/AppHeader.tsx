@@ -17,19 +17,19 @@ import { STAGES, type RunSummary } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { SettingsDialog } from "./SettingsDialog";
 
-/** Word mark: a plain monogram, no glow (D-064). */
+/** Logo: the MAL-LLM helmet and word mark, flat (D-064). */
 export function Logo({ asLink = true }: { asLink?: boolean }) {
   const mark = (
-    <span className="flex items-center gap-2.5">
-      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden className="shrink-0 text-foreground">
-        <rect x="1" y="1" width="18" height="18" rx="4" fill="none" stroke="currentColor" strokeWidth="1.5" />
-        <path d="M5 13V7l5 4 5-4v6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-      </svg>
-      <span className="text-[15px] font-semibold tracking-tight">MAL Copilot</span>
+    <span className="flex items-center gap-2">
+      <img src="/helmet-2.svg" alt="" className="h-6 w-6 shrink-0 object-contain" />
+      <span className="text-[17px] font-semibold tracking-tight">
+        <span>MAL</span>
+        <span className="text-muted-foreground">-LLM</span>
+      </span>
     </span>
   );
   return asLink ? (
-    <Link to="/" aria-label="MAL Copilot home">
+    <Link to="/" aria-label="MAL-LLM home">
       {mark}
     </Link>
   ) : (
@@ -157,6 +157,9 @@ function Sidebar({ runId }: { runId?: string }) {
         </NavLink>
         <NavLink to="/prompts" className={({ isActive }) => navItem(isActive)}>
           Prompts
+        </NavLink>
+        <NavLink to="/docs" className={({ isActive }) => navItem(isActive)}>
+          Documentation
         </NavLink>
       </nav>
       <RecentRuns activeRunId={runId} />

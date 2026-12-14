@@ -173,10 +173,11 @@ def test_dry_run_counts_expert_calls(engine, settings):
     engine.create(
         "Q2b", {"cases": ["T1"], "artefacts": {"T1": ["mal_llm_er2025"]}, "judges": JUDGES}, "q2b-dry"
     )
+    assert settings.eval_expert_alignment == "combined"  # default (D-066)
+    assert engine.dry_run("q2b-dry")["per_provider"]["judge:fake-a"]["llm_calls"] == 3 + 2
+    engine.settings = settings.model_copy(update={"eval_expert_alignment": "per_pair"})
     per_pair = engine.dry_run("q2b-dry")["per_provider"]["judge:fake-a"]["llm_calls"]
     assert per_pair == 3 + 2 * 60  # 60 matched pairs in ER 2025 for T1
-    engine.settings = settings.model_copy(update={"eval_expert_alignment": "combined"})
-    assert engine.dry_run("q2b-dry")["per_provider"]["judge:fake-a"]["llm_calls"] == 5
 
 
 def test_er2025_compiler_rows(engine):

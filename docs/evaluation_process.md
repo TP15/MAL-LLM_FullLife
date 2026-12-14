@@ -100,7 +100,7 @@ Status: `created`.
 ### Step 2: dry run
 
 Before anything costs money, the dry run computes the number of runs, the number of model calls (generation,
-repairs, judges; ExPerT counted per matched pair), tokens and cost per provider. Without a pilot it uses
+repairs, judges; ExPerT counted with the configured alignment mode, D-066), tokens and cost per provider. Without a pilot it uses
 default estimates; after a pilot it uses the real token ledger of the pilot. No model is called.
 
 ### Step 3: pilot (recommended)

@@ -122,6 +122,8 @@ All scorers are pure functions over stored artefacts plus, where named, judge ca
   verbatim from the legacy repository (`EVAL_MAL/QUALEval/promptfor3*.txt`). Precision = matched /
   (matched + generated-only), recall = matched / (matched + reference-only), F1 harmonic mean; content and
   style mapped to LOW / MEDIUM / HIGH as in ER 2025. The metric formulas are code, not prompt output.
+  Since D-066, 3c and 3d run once over all matched evidence by default, as ER 2025 did; per matched pair is
+  `MALC_EVAL_EXPERT_ALIGNMENT=per_pair`.
 - **FR-23 Judge matrix.** Each judged scorer runs with all three judges. Results are stored per
   (generator, judge). The headline value is the mean of the two judges of other families; the self-judged
   value is stored and shown separately; their difference is reported as homologous bias.
@@ -334,6 +336,9 @@ frontend/src/routes/eval/…
 - [x] **M27 Replay corrects only named faults (D-058).** Conditional round fixtures (`*.when.json`); E5 corrects
   F1/F2 only for a refinement that names them, keeps hand corrections.
   *Check:* `test_a_round_with_a_condition_answers_only_when_it_holds`; `check_replay.py` scenarios E and F.
+- [x] **M28 ExPerT alignment combined by default (D-066).** 3c/3d once over all matched evidence instead of per
+  pair; the dry run counts 5 judge calls per artefact and judge instead of 3 + 2 × pairs.
+  *Check:* `test_dry_run_counts_expert_calls`.
 
 ## 8. Definition of done
 M1–M9 ticked; Q1–Q10 runnable from UI and CLI with the fake provider; tables A–C reproduce the ER 2025

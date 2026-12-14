@@ -19,6 +19,7 @@ Endpoints (synchronous, D-012; handlers stay thin so they can move behind a queu
     GET  /v1/runs/{run_id}/gate-times[?format=csv] time from "ready for gate" to each gate decision
     GET  /v1/runs/{run_id}/ledger/{index}/call     one model call as sent and answered (D-050)
     GET  /v1/prompts                               catalogue of all system prompts and templates
+    GET  /v1/docs, /v1/docs/content?path=          READMEs and docs/ of the project (D-065)
     GET  /v1/runs/{run_id}/export                  complete run export (LCO + blobs)
     GET  /v1/runs/{run_id}/handoff/{stage}         hand-over package of a stage (zip)
     POST /v1/runs/{run_id}/dsl/generate | refine | edit | apply-change-request
@@ -62,7 +63,7 @@ from pydantic import SecretStr
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from mal_copilot import __version__
-from mal_copilot.api import access, eval_routes, project_routes, run_routes, stage_routes
+from mal_copilot.api import access, docs_routes, eval_routes, project_routes, run_routes, stage_routes
 from mal_copilot.api.llm_access import (
     LLMSelection,
     LLMSelectionRejected,
@@ -222,6 +223,7 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
 
     eval_routes.install(app, copilots_dependency)  # WP7: /v1/eval/...
     project_routes.install(app, copilots_dependency)  # D-049: /v1/projects/...
+    docs_routes.install(app)  # D-065: /v1/docs (READMEs and docs/ for the UI)
 
     @app.get("/health")
     def health() -> dict[str, str]:
