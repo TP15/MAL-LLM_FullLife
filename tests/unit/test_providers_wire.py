@@ -210,6 +210,91 @@ def test_openai_wire_format() -> None:
     assert recorder.requests[-1].url.path.endswith("/responses")
     assert body["instructions"] == "sys" and body["input"] == "Capital?"
     assert body["text"]["format"]["type"] == "json_schema" and body["text"]["format"]["name"] == "Capital"
+    assert body["text"]["format"]["strict"] is True  # structured output enforced (D-067)
+
+
+class Ttc(BaseModel):
+    type: str
+    p: float | None  # required but nullable (as in the legacy MAL-LLM schema)
+    note: str = "none"  # optional with a default
+
+
+class Step(BaseModel):
+    name: str
+    ttc: Ttc | None = None
+    tags: list[str] = []
+
+
+def _openai_response(text: str) -> dict[str, Any]:
+    return {
+        "id": "resp_1",
+        "object": "response",
+        "created_at": 0,
+        "model": "gpt-5.5",
+        "status": "completed",
+        "output": [
+            {
+                "type": "message",
+                "id": "m1",
+                "status": "completed",
+                "role": "assistant",
+                "content": [{"type": "output_text", "text": text, "annotations": []}],
+            }
+        ],
+        "usage": {"input_tokens": 1, "output_tokens": 1, "total_tokens": 2},
+        "parallel_tool_calls": True,
+        "tool_choice": "auto",
+        "tools": [],
+    }
+
+
+def _openai_client(recorder: Recorder) -> Any:
+    import openai
+
+    from mal_copilot.llm.providers.openai import OpenAIClient
+
+    client = OpenAIClient("gpt-5.5", api_key="test")
+    client._client = openai.OpenAI(
+        api_key="test", http_client=httpx.Client(transport=httpx.MockTransport(recorder)), max_retries=0
+    )
+    return client
+
+
+def test_openai_strict_schema_makes_every_property_required_and_drops_the_added_nulls() -> None:
+    answer = {"name": "phish", "ttc": {"type": "Exponential", "p": None, "note": None}, "tags": None}
+    recorder = Recorder(lambda r: httpx.Response(200, json=_openai_response(json.dumps(answer))))
+    result = _openai_client(recorder).generate_structured(system="s", prompt="q", schema=Step, ctx=CTX)
+
+    schema = recorder.body["text"]["format"]["schema"]
+    assert schema["required"] == ["name", "ttc", "tags"]
+    assert schema["properties"]["tags"]["type"] == ["array", "null"]
+    ttc = schema["properties"]["ttc"]
+    assert ttc["required"] == ["type", "p", "note"]
+    assert ttc["properties"]["note"]["type"] == ["string", "null"]
+    # nulls of optional properties are dropped (defaults apply); a required nullable keeps its null
+    assert result.value == Step(name="phish", ttc=Ttc(type="Exponential", p=None), tags=[])
+
+
+def test_openai_falls_back_to_non_strict_when_the_schema_is_rejected() -> None:
+    calls: list[bool] = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        strict = json.loads(request.content)["text"]["format"]["strict"]
+        calls.append(strict)
+        if strict:
+            return httpx.Response(400, json={"error": {"message": "Invalid schema for response_format"}})
+        return httpx.Response(200, json=_openai_response(json.dumps(ANSWER)))
+
+    result = _openai_client(Recorder(respond)).generate_structured(
+        system="s", prompt="q", schema=Capital, ctx=CTX
+    )
+    assert calls == [True, False] and result.value == Capital(**ANSWER)
+
+
+def test_openai_free_form_objects_are_not_strict() -> None:
+    from mal_copilot.llm.providers.openai import strict_schema
+
+    assert strict_schema({"type": "object", "properties": {"m": {"type": "object"}}}) is None
 
 
 def test_gemini_wire_format() -> None:

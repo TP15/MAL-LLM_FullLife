@@ -13,8 +13,9 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from pydantic import SecretStr
 
@@ -167,6 +168,7 @@ def score_experiment(
                 engine.set_status(
                     experiment_id, engine.get(experiment_id).status, "budget reached while scoring"
                 )
+                _report_judge_failures(engine, experiment_id, records, keys)
                 return records
             with ThreadPoolExecutor(max_workers=len(judge_ids)) as pool:
                 futures = [pool.submit(one, target, scorer, j) for j in judge_ids]
@@ -185,7 +187,41 @@ def score_experiment(
                 record = _record(target, scorer, rid, "majority", combined, None)
                 engine.store.put_score(record)
                 records.append(record)
+    _report_judge_failures(engine, experiment_id, records, keys)
     return records
+
+
+def judge_status(records: Sequence[ScoreRecord], judges: Sequence[str]) -> dict[str, dict[str, Any]]:
+    """Valid and failed records per judge (D-067). A failed judge drops out of the majority and the headline,
+    so the UI and the log must show it instead of a silent two-judge vote."""
+    status: dict[str, dict[str, Any]] = {j: {"valid": 0, "failed": 0, "first_error": None} for j in judges}
+    for r in records:
+        if r.judge in (None, "majority"):
+            continue
+        entry = status.setdefault(str(r.judge), {"valid": 0, "failed": 0, "first_error": None})
+        if r.error:
+            entry["failed"] += 1
+            entry["first_error"] = entry["first_error"] or r.error
+        else:
+            entry["valid"] += 1
+    return status
+
+
+def _report_judge_failures(
+    engine: ExperimentEngine,
+    experiment_id: str,
+    records: Sequence[ScoreRecord],
+    keys: dict[str, SecretStr] | None,
+) -> None:
+    for judge, s in judge_status(records, []).items():
+        if s["failed"]:
+            engine.progress(
+                experiment_id,
+                f"judge {judge}: {s['failed']} of {s['valid'] + s['failed']} records failed and are left out "
+                f"of the majority and the headline; first error: {s['first_error']}",
+                level="warning",
+                keys=keys,
+            )
 
 
 def _account(engine: ExperimentEngine, experiment_id: str, record: ScoreRecord) -> None:

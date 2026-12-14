@@ -638,3 +638,26 @@ evidence, 5 judge calls per artefact and judge. This is how the ER 2025 results 
 and style levels stay comparable with the reference rows. Precision, recall and F1 are unchanged (they come from
 3a/3b and are computed by code). `per_pair` stays available for a finer analysis; every ExPerT record stores
 the mode it used (`alignment_mode`).
+
+### D-067 Evaluation fixes after the first Q1 run — ACCEPTED (owner, December 2026; refines D-043, D-044, FR-16, FR-28)
+A review of the first Q1 run (case R, three providers × copilot/baseline, five repetitions) found four defects.
+(1) The OpenAI judge failed on every unit: GPT-5 models accept only their default temperature and reject the
+judge temperature 0 with HTTP 400. The failed records were left out of the majority, the headline and the
+agreement without any notice, so "majority" silently became a two-judge vote. Decision: per-judge temperature
+`MALC_EVAL_JUDGE_TEMPERATURES` (default `{"openai": null}`: no temperature sent; the model's default applies,
+so the OpenAI judge is not deterministic at temperature 0 - reported as such); failed judge records are
+reported in the activity log, in a banner on the Judges and Results tabs with "Score again" (repeats only the
+failed records), and in `judge_status.json` of the export; the agreement lists only judges that answered.
+(2) OpenAI structured output ran with `strict: false`, so 3 of 5 OpenAI baseline answers omitted required
+fields (e.g. a TTC object with only `type` and `λ`) and failed as "answer does not match the legacy schema" -
+a harness failure, not a property of the baseline. Decision: strict mode with a strict variant of the
+portable schema (all properties required, optional ones nullable; the added nulls are removed before
+validation so defaults apply); only a schema strict mode cannot express, or one OpenAI rejects, falls back to
+`strict: false` with a warning. (3) The manifest had `commit: null` in the container image (no `.git`), and a
+temperature of `null` did not say what was sent. Decision: build argument `GIT_COMMIT` (set by
+`deploy/deploy.sh`), a logged warning for an experiment created without a commit, "provider default" for
+temperatures that are not sent, and an explicit `retrieval` entry. (4) The export lacked the paper tables and
+the ER 2025 reference. Decision: the zip holds tables A-C (as far as the experiment's cases contribute), the
+reference and the judge status. Consequence for the paper: runs made before this decision have no commit and
+OpenAI baseline failures caused by the harness; Q1 is re-created rather than patched.
+

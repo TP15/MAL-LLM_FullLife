@@ -31,7 +31,7 @@ IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/mal-copilot/api:${TAG}"
 SA="mal-copilot-api@${PROJECT_ID}.iam.gserviceaccount.com"
 
 gcloud builds submit --project "$PROJECT_ID" --config deploy/cloudbuild.yaml \
-  --substitutions "_IMAGE=${IMAGE},_WITH_RAG=${WITH_RAG}" .
+  --substitutions "_IMAGE=${IMAGE},_WITH_RAG=${WITH_RAG},_GIT_COMMIT=$(git rev-parse HEAD)" .
 
 SECRETS=""
 case "$PROVIDER" in

@@ -190,3 +190,42 @@ def test_er2025_compiler_rows(engine):
     assert out.values["passed"] is False and int(out.values["errors"] or 0) >= 1
     assert out.values["size_from_compiler"] is False and int(out.values["assets"] or 0) > 0
     json.dumps(out.values)  # plain values only
+
+
+def test_a_failing_judge_is_reported_not_silently_dropped(engine, monkeypatch):
+    """D-067: a judge whose calls fail (e.g. a rejected temperature) shows in the log and the judge status."""
+    from mal_copilot.evaluation.service import EvaluationService
+
+    real_ask = JudgeCaller.ask
+
+    def ask(self, *args, **kwargs):
+        if self.judge == "fake-c":
+            raise RuntimeError("Unsupported value: 'temperature' does not support 0 with this model")
+        return real_ask(self, *args, **kwargs)
+
+    monkeypatch.setattr(JudgeCaller, "ask", ask)
+    overrides = {"cases": ["R"], "artefacts": {"R": ["mal_llm"]}, "judges": JUDGES}
+    engine.create("Q2b", overrides, "q2b-fail")
+    engine.run("q2b-fail")
+    doc = engine.get("q2b-fail")
+    warnings = [e.message for e in doc.log if e.level == "warning"]
+    assert any(m.startswith("judge fake-c: 1 of 1 records failed") and "temperature" in m for m in warnings)
+    service = EvaluationService.__new__(EvaluationService)
+    service.engine = engine
+    judges = service.judges("q2b-fail")
+    assert judges["judges"] == JUDGES
+    assert judges["judge_status"]["fake-c"]["failed"] == 1 and judges["judge_status"]["fake-c"]["valid"] == 0
+    assert "temperature" in judges["judge_status"]["fake-c"]["first_error"]
+    assert judges["agreement"]["requirement_present"]["judges"] == ["fake-a", "fake-b"]
+
+
+def test_openai_judge_sends_no_temperature_by_default(engine, settings):
+    from mal_copilot.evaluation.judges import judge_temperature
+
+    assert judge_temperature(settings, "openai") is None  # GPT-5 models reject temperature 0 (D-067)
+    assert judge_temperature(settings, "anthropic") == settings.eval_judge_temperature
+    doc = engine.create("Q1", {"judges": ["anthropic", "openai"]}, "q1-temps")
+    temps = doc.manifest.temperatures
+    assert temps["judge:openai"] == "provider default" and temps["judge:anthropic"] == 0.0
+    assert temps["generator"] in ("provider default", settings.temperature)
+    assert doc.manifest.retrieval is not None and doc.manifest.retrieval.split(":")[0] in ("on", "off")

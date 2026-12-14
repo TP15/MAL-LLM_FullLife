@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 import os
 import re
 import zipfile
@@ -97,3 +98,9 @@ def test_export_is_deterministic_and_complete(engine):
     assert any(n.startswith("Q1/runs/") for n in names) and any(n.startswith("Q1/recordings/") for n in names)
     assert any(n.startswith("Q1/judge_answers/") for n in names)
     assert len(names) == len(set(names))
+    # paper table A with the ER 2025 rows, the reference itself and the judge status (D-067)
+    archive = zipfile.ZipFile(io.BytesIO(first))
+    assert {"Q1/tables/A.csv", "Q1/tables/A.md", "Q1/tables/A.tex", "Q1/er2025_reference.json"} <= set(names)
+    assert "(ER 2025)" in archive.read("Q1/tables/A.csv").decode()
+    status = json.loads(archive.read("Q1/judge_status.json"))
+    assert status and all(s["failed"] == 0 and s["valid"] > 0 for s in status.values())

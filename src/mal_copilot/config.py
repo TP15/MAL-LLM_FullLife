@@ -26,6 +26,9 @@ Provider = Literal["gemini", "anthropic", "openai", "fake"]
 #: generation tasks (language, instance model, simulation config, report); the *cheap* model
 #: performs auxiliary extraction tasks (rationale, glossary, digest, inventory). Model catalogues
 #: change frequently - verify the IDs before an experiment and pin them in the experiment log.
+#: Judges whose models reject a temperature other than their default (D-067).
+_NO_TEMPERATURE: dict[str, float | None] = {"openai": None}
+
 DEFAULT_MODELS: dict[str, tuple[str, str]] = {
     "gemini": ("gemini-3.1-pro-preview", "gemini-3.1-flash-lite"),
     "anthropic": ("claude-opus-5-5", "claude-sonnet-5-5"),
@@ -163,6 +166,9 @@ class Settings(BaseSettings):
     eval_judge_models: dict[str, str] = Field(default_factory=dict)
     #: Judges run at temperature 0 (NFR-2); ``None`` for models that reject a temperature.
     eval_judge_temperature: float | None = 0.0
+    #: Per-judge override of ``eval_judge_temperature`` (D-067). OpenAI's GPT-5 reasoning models accept only
+    #: their default temperature and answer 0 with HTTP 400, so the OpenAI judge sends none by default.
+    eval_judge_temperatures: dict[str, float | None] = Field(default_factory=lambda: _NO_TEMPERATURE.copy())
     #: Parallel units per generator provider (FR-17); unlisted providers run one unit at a time.
     eval_concurrency: dict[str, int] = Field(default_factory=dict)
     #: Prices in currency units per million tokens: ``{"<model>": [input, output]}``. Needed for currency

@@ -67,7 +67,7 @@ and the automatic gate approval differ. The evaluation never changes the behavio
 - **FR-11** **Historical MAL-LLM baseline** (D-044): one LLM call with the system prompt and JSON schema of the
   legacy notebook (`MAL_LLM.ipynb`), no retrieval, no compiler loop, no LCO context. Implemented as a separate
   baseline runner, not as a copilot. Gemini receives the schema via `response_schema`; Claude and OpenAI via
-  their structured output through `llm/schema_utils.portable_schema`. The prompt text is copied verbatim into
+  their structured output through `llm/schema_utils.portable_schema` (OpenAI in strict mode, D-067). The prompt text is copied verbatim into
   `eval/baselines/mal_llm_2025/` with the source commit noted.
 - **FR-12** Gate approval in evaluation runs is automatic when the validator passes and is recorded as
   `approved_by: "eval-auto"`. A stage that does not pass within its repair budget ends the run with outcome
@@ -96,7 +96,10 @@ and the automatic gate approval differ. The evaluation never changes the behavio
   experiment when reached and marks remaining units `not_run_budget`.
 - **FR-15** An experiment can run a **pilot** (one case, one repetition, all judges) before the full batch.
 - **FR-16** Every experiment writes a **manifest**: commit hash, model IDs per role (generator, judge),
-  temperatures, retrieval setting, repair settings, all caps, prompt hashes, start and end time.
+  temperatures, retrieval setting, repair settings, all caps, prompt hashes, start and end time. Since D-067
+  the temperatures name "provider default" where none is sent, per judge as `judge:<id>`, and `retrieval`
+  says whether retrieval is in force ("on: <index>" / "off: <reason>"); the image gets the commit as build
+  argument `GIT_COMMIT`, and an experiment created without a commit logs a warning.
 - **FR-17** Units run in a queue with a configurable concurrency per provider. A unit is idempotent: re-running
   an experiment skips units that already have a stored result for the same manifest.
 - **FR-18** All model answers of evaluation runs are recorded (`RecordingLLMClient`) so that every unit can be
@@ -142,7 +145,9 @@ All scorers are pure functions over stored artefacts plus, where named, judge ca
   one per scoring record; artefacts and raw judge answers as content-addressed blobs (D-015). Evaluation runs
   are ordinary LCO runs with a tag `{experiment_id, case_id, condition_id, repetition}`.
 - **FR-28** Export of an experiment as a zip: manifest, all LCO exports, recorded answers, score records, CSV
-  per scorer. The zip is the archive for the paper.
+  per scorer. The zip is the archive for the paper. Since D-067 it also holds the paper tables the experiment
+  contributes to (`tables/A|B|C.csv|md|tex`, with the ER 2025 rows), `er2025_reference.json` and
+  `judge_status.json` (valid and failed records per judge).
 
 ### 4.6 Results and tables
 - **FR-29** Aggregation is deterministic code: per case and condition median and range over repetitions;
@@ -339,6 +344,13 @@ frontend/src/routes/eval/…
 - [x] **M28 ExPerT alignment combined by default (D-066).** 3c/3d once over all matched evidence instead of per
   pair; the dry run counts 5 judge calls per artefact and judge instead of 3 + 2 × pairs.
   *Check:* `test_dry_run_counts_expert_calls`.
+- [x] **M29 Evaluation fixes after the first Q1 run (D-067).** OpenAI judge without temperature; failed judges
+  shown (log, Judges and Results tabs, "Score again") and left out of the agreement's judge list; OpenAI
+  structured output strict; manifest with commit build argument, explicit temperatures and retrieval; export
+  with tables A-C, ER 2025 reference and judge status.
+  *Check:* `test_a_failing_judge_is_reported_not_silently_dropped`,
+  `test_openai_judge_sends_no_temperature_by_default`, `test_openai_strict_schema_*`,
+  `test_export_is_deterministic_and_complete`.
 
 ## 8. Definition of done
 M1–M9 ticked; Q1–Q10 runnable from UI and CLI with the fake provider; tables A–C reproduce the ER 2025

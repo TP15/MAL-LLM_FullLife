@@ -124,11 +124,14 @@ class Manifest(_Model):
     commit: str | None
     generator_models: dict[str, dict[str, str]]  # provider -> {main, cheap}
     judge_models: dict[str, str]  # judge id -> model
-    temperatures: dict[str, float | None]  # generator / judge
+    #: generator / judge / judge:<id>; "provider default" where no temperature is sent (D-067)
+    temperatures: dict[str, float | str | None]
     retrieval_index: str | None
     repair: dict[str, Any]
     caps: dict[str, Any]
     prompt_hashes: dict[str, str]
+    #: "on: <index>" or "off: <reason>" - retrieval as available to the conditions with retrieval on (D-067)
+    retrieval: str | None = None
     hash: str  # sha256 over everything above except the commit (idempotency key, FR-17)
     started_at: datetime | None = None
     finished_at: datetime | None = None

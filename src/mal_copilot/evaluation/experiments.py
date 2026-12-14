@@ -63,6 +63,7 @@ from mal_copilot.llm.base import LLMClient
 from mal_copilot.llm.factory import build_provider
 from mal_copilot.pipeline import Copilots
 from mal_copilot.projects import ProjectStore, evaluation_project_id
+from mal_copilot.stages.stage1_dsl import rag
 from mal_copilot.stages.stage1_dsl.service import Stage1Service
 from mal_copilot.stages.stage2_instance.service import Stage2Service
 from mal_copilot.stages.stage3_sim.service import Stage3Service
@@ -79,6 +80,13 @@ INTERRUPTED_MESSAGE = (
 )
 
 #: Prior estimates per unit, used by the dry run only until a pilot exists (then the pilot's ledger
+
+
+def _explicit(temperature: float | None) -> float | str:
+    """A temperature for the manifest: the value sent, or "provider default" when none is sent (D-067)."""
+    return "provider default" if temperature is None else temperature
+
+
 #: is used). LLM calls and tokens per unit; rough by design - the dry run states which source it used.
 PRIOR_UNIT_ESTIMATE: dict[str, dict[str, int]] = {
     "copilot": {"calls": 4, "input_tokens": 12_000, "output_tokens": 9_000},
@@ -163,10 +171,12 @@ class ExperimentEngine:
             "generator_models": {p: generator_models(p, self.settings) for p in providers},
             "judge_models": judge_models,
             "temperatures": {
-                "generator": self.settings.temperature,
-                "judge": self.settings.eval_judge_temperature,
-            },
+                "generator": _explicit(self.settings.temperature),
+                "judge": _explicit(self.settings.eval_judge_temperature),
+            }
+            | {f"judge:{j}": _explicit(self.judge_temperature(j)) for j in spec.judges},
             "retrieval_index": self.settings.rag_index_path,
+            "retrieval": rag.status(self.settings.rag_index_path),
             "repair": {
                 "max_retries": self.settings.max_retries,
                 "retry_strategy": self.settings.retry_strategy,
@@ -186,6 +196,11 @@ class ExperimentEngine:
         from mal_copilot.evaluation.judges import judge_model
 
         return judge_model(self.settings, judge)
+
+    def judge_temperature(self, judge: str) -> float | None:
+        from mal_copilot.evaluation.judges import judge_temperature
+
+        return judge_temperature(self.settings, judge)
 
     # ---- lifecycle of an experiment --------------------------------------------------------------
 
@@ -219,6 +234,14 @@ class ExperimentEngine:
             manifest=manifest,
             units=self.plan_units(spec, manifest.conditions),
         )
+        if manifest.commit is None:
+            self._append_log(
+                doc,
+                "warning",
+                "commit unknown: results cannot be cited (FR-16). Set MALC_GIT_COMMIT or build the image "
+                "with --build-arg GIT_COMMIT=$(git rev-parse HEAD) (deploy/deploy.sh does).",
+                None,
+            )
         self.store.put(doc)
         self.project_of(exp_id)
         return doc
