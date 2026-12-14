@@ -35,6 +35,7 @@ from mal_copilot.evaluation.conditions import (
     expand_conditions,
     generator_models,
     redact,
+    resolve_provider,
     settings_for_condition,
 )
 from mal_copilot.evaluation.models import (
@@ -865,8 +866,9 @@ class ExperimentEngine:
             existing = next((u for u in doc.units if u.unit_id == key), None)
             if existing and existing.run_id and existing.status == "done":
                 return existing.run_id
+            provider = resolve_provider("main", self.settings)
             cond = Condition(
-                id="fixed-stage1", provider=self.settings.llm_provider, model=self.settings.main_model()
+                id="fixed-stage1", provider=provider, model=generator_models(provider, self.settings)["main"]
             )
             settings = settings_for_condition(self.settings, cond, keys, case.fixtures_dir())
             copilots, _ = self.copilots(settings)

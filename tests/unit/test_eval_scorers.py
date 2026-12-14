@@ -270,3 +270,16 @@ def test_q1_q2_templates_follow_the_protocol():
     assert q2.factors.provider == ["main"] and q2.factors.pipeline == ["copilot", "baseline"]
     assert q2.factors.retrieval == ["off"]
     assert q6b.cases == ["L1"] and q6b.factors.context_mode == ["full", "artifact_only"]
+
+
+def test_evaluation_main_is_pinned_without_any_deployment_setting(settings):
+    """D-071: "main" is the pinned GPT-5.5 snapshot for any ordinary-run provider; offline stays fake."""
+    from mal_copilot.config import Settings
+    from mal_copilot.evaluation.conditions import generator_models, resolve_provider
+    from mal_copilot.evaluation.judges import judge_model
+
+    server = Settings(_env_file=None, llm_provider="gemini")  # type: ignore[call-arg]
+    assert resolve_provider("main", server) == "openai"
+    assert generator_models("openai", server)["main"] == "gpt-5.5-2026-04-23"
+    assert judge_model(server, "openai") == "gpt-5.5-2026-04-23"
+    assert resolve_provider("main", settings) == "fake"  # offline tests and demos

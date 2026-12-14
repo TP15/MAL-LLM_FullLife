@@ -41,11 +41,12 @@ Reasons:
 - The headline judges (Claude and Gemini) both run at temperature 0. The OpenAI judge, which cannot run at temperature 0, only measures self-preference.
 - The preview model Gemini serves only as a judge. Its answers are cached, so scores can be recomputed offline even if the model is withdrawn.
 
-Configuration of the evaluation server:
-
-- `MALC_LLM_PROVIDER=openai`
-- `MALC_MODEL_MAIN=gpt-5.5-2026-04-23` (with `deploy/deploy.sh`: `PROVIDER=openai MODEL_MAIN=gpt-5.5-2026-04-23`)
-- The OpenAI judge pinned to the same snapshot: `MALC_EVAL_JUDGE_MODELS={"openai":"gpt-5.5-2026-04-23"}`
+Configuration (D-071): none is needed in the deployment. The evaluation's factor level "main" is fixed in the
+code (`eval_main_provider = openai`, `eval_main_model = gpt-5.5-2026-04-23`, overridable by
+`MALC_EVAL_MAIN_PROVIDER` / `MALC_EVAL_MAIN_MODEL`), independent of the provider of ordinary runs
+(`MALC_LLM_PROVIDER`, still the default of the app). The OpenAI judge is pinned to the same snapshot by default
+(`MALC_EVAL_JUDGE_MODELS`). The OpenAI API key is entered in the UI settings as before, or provided by the server.
+Offline (`MALC_LLM_PROVIDER=fake`) "main" stays the fake provider.
 
 The other judges keep their configured defaults: `claude-opus-5-5` and `gemini-3.1-pro-preview`. Each run's manifest records every model. Q3 uses the configured cheap model of the same provider, and the manifest records it too.
 
@@ -95,6 +96,7 @@ The other judges keep their configured defaults: `claude-opus-5-5` and `gemini-3
 1. **Pilot of Q1** (one unit). In the export, check:
    - `commit` in `manifest.json`
    - `generator_models.openai.main` and `judge_models.openai` in `manifest.json`, both `gpt-5.5-2026-04-23`
+   - for a deployment from the console: `commit` set (a Cloud Build trigger sets it from `COMMIT_SHA`)
    - `judge_status.json` without failures
    - `tables/A.*` with the ER 2025 rows
 2. **Q1** in full.

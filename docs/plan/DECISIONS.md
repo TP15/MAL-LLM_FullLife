@@ -702,3 +702,11 @@ answers are cached. The evaluation server runs with `MALC_LLM_PROVIDER=openai`,
 `MALC_EVAL_JUDGE_MODELS={"openai":"gpt-5.5-2026-04-23"}`; the snapshot is selectable in the UI. Q6b runs with
 Claude as the second family. The Q1 pilot checks the models in the manifest.
 
+### D-071 The evaluation's "main" model is fixed in the code — ACCEPTED (owner, December 2026; refines D-070)
+The owner wants no setting in Google Cloud after the merge. The factor level "main" therefore no longer means
+the provider of ordinary runs: it is `eval_main_provider` / `eval_main_model` (defaults `openai` and
+`gpt-5.5-2026-04-23`), also for the fixed stage-1 run of Q6. Ordinary runs keep `MALC_LLM_PROVIDER`; offline
+(`fake`) "main" stays fake. The OpenAI judge defaults to the same snapshot. The OpenAI provider's models in
+Q1 use the same pinned snapshot. The Cloud Build file also takes the commit from a trigger's `COMMIT_SHA`.
+Q4 still needs an image with `WITH_RAG=true`, because retrieval is built into the image.
+
