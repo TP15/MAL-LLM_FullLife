@@ -6,7 +6,9 @@ import { decisionsFor, matches, splitInstanceStep } from "./elements";
 import { defaultExperiment, evalLink } from "./evalContext";
 import { buildOverrides, factorApplies, fromTemplate, offline, plan, problems } from "./experimentForm";
 import { clearKeys, llmHeaders, llmReady, loadSettings, saveSettings } from "./settings";
-import type { DesignDecision, EvalExperiment, EvalTemplate, StageArtifact, TokenLedgerEntry } from "./types";
+import type { DesignDecision, EvalExperiment, EvalTemplate, StageArtifact, TokenLedgerEntry, TraceResult } from "./types";
+import { attackFlow, reachTarget, stepsOf, ttcText, type MalModel } from "./language";
+import { ALL_ATTACKERS, attackerState } from "./attackers";
 
 const entry = (purpose: string, time: string, model = "m"): TokenLedgerEntry => ({
   stage: "dsl", purpose, provider: "p", model, input_tokens: 1, output_tokens: 1, cached_tokens: 0,
@@ -168,5 +170,76 @@ describe("api request", () => {
     } finally {
       globalThis.fetch = original;
     }
+  });
+});
+
+// ---- D-064: language graph helpers and the attacker view of stage 3 ---------------------------------
+
+
+const lang: MalModel = {
+  language_id: "t",
+  version: "1",
+  categories: [
+    {
+      name: "System",
+      assets: [
+        { name: "Machine", is_abstract: true, extends: null, attack_steps: [{ name: "connect", step_type: "or", reaches: ["access"] }, { name: "access", step_type: "and", reaches: ["data.read"] }] },
+        { name: "Server", is_abstract: false, extends: "Machine", attack_steps: [{ name: "access", step_type: "and", append_reaches: true, reaches: ["data.delete"] }, { name: "patched", step_type: "defense" }] },
+        { name: "Data", is_abstract: false, extends: null, attack_steps: [{ name: "read", step_type: "or", ttc: { distribution: "Exponential", parameters: [0.5] } }, { name: "delete", step_type: "or" }] },
+      ],
+    },
+  ],
+  associations: [{ name: "Storage", left_asset: "Machine", left_field: "hosts", right_asset: "Data", right_field: "data" }],
+};
+
+describe("language helpers", () => {
+  it("resolves inherited steps and appends reaches for +>", () => {
+    const steps = stepsOf(lang, "Server");
+    expect(steps.map((s) => s.name)).toEqual(["connect", "access", "patched"]);
+    expect(steps[0]).toMatchObject({ declaredBy: "Machine", inherited: true });
+    expect(steps[1]).toMatchObject({ declaredBy: "Server", inherited: false, reaches: ["data.read", "data.delete"] });
+  });
+  it("follows association fields from inherited types", () => {
+    expect(reachTarget(lang, "Server", "data.read")).toEqual({ type: "Data", step: "read" });
+    expect(reachTarget(lang, "Server", "access")).toEqual({ type: "Server", step: "access" });
+    expect(reachTarget(lang, "Server", "(data \\/ x).read").type).toBeNull();
+  });
+  it("collects attack flow between types and formats TTC", () => {
+    const flows = attackFlow(lang);
+    expect(flows.map((f) => `${f.source}->${f.target}`).sort()).toEqual(["Machine->Data", "Server->Data"]);
+    expect(flows.find((f) => f.source === "Server")!.steps).toEqual(["access → read", "access → delete"]);
+    expect(ttcText({ distribution: "Exponential", parameters: [0.5] })).toBe("Exponential(0.5)");
+    expect(ttcText(null)).toBe("");
+  });
+});
+
+describe("attacker view", () => {
+  const trace: TraceResult = {
+    engine: "e", variant: "baseline", iteration: 0, iterations: 10, horizon: 10,
+    targets: ["inst:db.read"],
+    attackers: [
+      { name: "a", entry_points: ["inst:pc.connect"], steps: [{ step: "inst:pc.connect", time: 0, via: null }, { step: "inst:srv.access", time: 2, via: "inst:pc.connect" }, { step: "inst:db.read", time: 5, via: "inst:srv.access" }] },
+      { name: "b", entry_points: ["inst:srv.connect"], steps: [{ step: "inst:srv.connect", time: 0, via: null }] },
+    ],
+    combined: {
+      entry_points: ["inst:pc.connect", "inst:srv.connect"],
+      steps: [{ step: "inst:pc.connect", time: 0, via: null }, { step: "inst:srv.connect", time: 0, via: null }, { step: "inst:srv.access", time: 1, via: "inst:srv.connect" }, { step: "inst:db.read", time: 3, via: "inst:srv.access" }],
+    },
+  };
+  it("places each attacker at its latest step and marks the target", () => {
+    const v = attackerState(trace, "a", 2.5);
+    expect(v.states.srv).toMatchObject({ state: "current", note: "a" });
+    expect(v.states.pc).toMatchObject({ state: "reached", entry: true });
+    expect(v.states.db).toMatchObject({ state: "target", target: true });
+    expect(v.moves).toEqual([["pc", "srv"]]);
+    expect(v.targetsReached).toEqual([]);
+  });
+  it("shows the combined run with every attacker's own position", () => {
+    const v = attackerState(trace, ALL_ATTACKERS, 3);
+    expect(v.targetsReached.map((s) => s.step)).toEqual(["inst:db.read"]);
+    expect(v.states.db.state).toBe("target-reached");
+    expect(v.states.srv).toMatchObject({ state: "current", note: "a, b" });
+    expect(v.reachedSteps).toBe(4);
+    expect([...v.stepsOn("srv")].sort()).toEqual(["access", "connect"]);
   });
 });

@@ -38,6 +38,9 @@ test("supervisor completes the demo case from intent to report (UI spec §13)", 
   await page.getByRole("button", { name: "Generate language" }).click();
   await expect(page.getByText("Generate language: validated")).toBeVisible();
   await page.getByRole("tab", { name: "Artifact", exact: true }).click();
+  // the language opens as a graph (D-064); its attack steps show in the detail panel
+  await expect(page.getByRole("img", { name: "Language graph" })).toBeVisible();
+  await page.getByRole("tab", { name: ".mal", exact: true }).click();
   await expect(page.locator(".cm-content").first()).toContainText("#id:");
   await page.getByRole("tab", { name: "Validation", exact: true }).click();
   await expect(page.getByText(/Validation of v1/)).toBeVisible();
@@ -95,6 +98,11 @@ test("supervisor completes the demo case from intent to report (UI spec §13)", 
   await page.getByRole("button", { name: "Write report" }).click();
   await expect(page.getByText("Report validation passed")).toBeVisible();
   await expect(page.locator(".prose")).toContainText(/\w+/);
+  // one iteration replayed on the instance graph: where the attackers are (D-064)
+  await expect(page.getByRole("img", { name: /Attacker positions at time/ })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "All attackers" })).toBeVisible();
+  await page.getByRole("button", { name: "Previous event" }).click();
+  await expect(page.getByRole("region", { name: "Attack steps in time order" })).toContainText(/\d/);
   await shot(page, "4-report");
 
   // override one decision at gate 2 -> it disappears from "Next context"
@@ -108,6 +116,8 @@ test("supervisor completes the demo case from intent to report (UI spec §13)", 
   await expect(dialog.getByText(/will be invalidated/)).toBeVisible();
   await dialog.getByRole("button", { name: "Invalidate and reopen" }).click();
   await expect(page.getByText(`${decisionId} invalidated`)).toBeVisible();
+  // the full LCO lives on its own page (and in the drawer of the workspace, D-064)
+  await page.goto(`/runs/${runId}/lco`);
   await page.getByRole("tab", { name: "Next context", exact: true }).click();
   await expect(page.getByText(new RegExp(`Invalidated and superseded decisions \\(.*${decisionId}.*\\) are absent`))).toBeVisible();
   await shot(page, "5-override-next-context");

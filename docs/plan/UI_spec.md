@@ -278,6 +278,7 @@ All under `/v1`. LLM-calling endpoints accept the headers in §10. Existing `/ge
 | Branch run (reopen without changing the run) | `POST /runs/{id}/branches` | D-041 |
 | Run simulation | `POST /runs/{id}/simulation/run`, `GET /runs/{id}/simulation/status` | WP5 |
 | Metrics, paths, report | `GET /runs/{id}/simulation/metrics`, `/report` | WP5 |
+| Attacker view (D-064) | `GET /runs/{id}/simulation/trace?variant=&iteration=` — one iteration replayed per attacker, not stored | UI-M10 |
 | Next-context preview | `GET /runs/{id}/context?stage=…&task=…&focus=…` | WP2 M5 (expose CLI as endpoint) |
 | Token ledger | `GET /runs/{id}/ledger` (`?format=csv`) | WP2 |
 | Export / import | `GET /runs/{id}/export`, `POST /runs/import` | WP2 |
@@ -368,6 +369,10 @@ action is done or abandoned:
   results), self-hosted IBM Plex, dark/light/system theme, sidebar shell with projects and recent runs, run
   header with stepper, context summary with the full LCO in a drawer, gate review as checks table plus decision
   panel, quieter pages and forms (advanced options behind disclosures).
+- [x] **UI-M10 Lifecycle visualisations (D-064).** Stage 1: language graph (associations, inheritance,
+  attack flow) with the attack steps and defenses of each asset type. Stage 2: coverage and gap report in one
+  view, attack steps of each asset next to the tables and graph. Stage 3: "Where the attackers are" – one
+  iteration replayed per attacker and played over time on the instance graph.
 
 Acceptance for the MVP: a supervisor can complete `cases/demo` from intent to report without leaving the UI,
 override one decision at gate 2 and see it disappear from "Next context", and export the LCO and token ledger.
@@ -402,6 +407,7 @@ on the current WP5 metrics; it will follow if D-010 changes.
 | UI-M7 | `components/simulation/` (config form, metrics, CDF chart, attack paths, report) |
 | UI-M8 | error mapping (`lib/api.ts`), empty states, safe Markdown, `< 1024 px` layout, `frontend/e2e/demo.spec.ts` |
 | UI-M9 | `index.css`, `tailwind.config.ts`, `lib/theme.ts`, `components/layout/AppHeader.tsx` (`AppShell`, `PageHeader`), `components/lco/ContextSummary.tsx`, `components/gate/GatePanel.tsx`, `components/ui/` |
+| UI-M10 | `lib/language.ts`, `components/language/` (graph, `AssetSteps`), `components/instance/InstanceViews.tsx` (coverage and gaps), `components/simulation/AttackerView.tsx`, `lib/attackers.ts`, `stages/stage3_sim/engine.py` (`trace`) |
 
 Acceptance (§13) is automated in `frontend/e2e/demo.spec.ts`: the demo case is completed from intent to report in
 the UI, one decision is overridden at gate 2 and is shown to be absent from "Next context", and the LCO export and

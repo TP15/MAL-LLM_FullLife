@@ -254,6 +254,9 @@ def test_simulation_generate_status_and_metrics(client: TestClient) -> None:
     body = client.get(f"/v1/runs/{run_id}/simulation/metrics").json()
     paths = body["findings"]["inst:customer-db.exfiltrate"]["paths"]
     assert body["metrics"]["variants"]["baseline"] and paths and "decisions" in paths[0]
+    trace = client.get(f"/v1/runs/{run_id}/simulation/trace?variant=baseline&iteration=3").json()
+    assert trace["iteration"] == 3 and trace["attackers"] and trace["combined"]["steps"]
+    assert client.get(f"/v1/runs/{run_id}/simulation/trace?iteration=-1").status_code == 422
     client.post(f"/v1/runs/{run_id}/simulation/report", headers=FAKE)
     report = client.get(f"/v1/runs/{run_id}/simulation/status").json()["report"]
     assert report["validation"]["passed"]

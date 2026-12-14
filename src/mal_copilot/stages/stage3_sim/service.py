@@ -41,6 +41,7 @@ from mal_copilot.stages.stage2_instance.convert import from_toolbox_dict
 from mal_copilot.stages.stage2_instance.models import InstanceSpec
 from mal_copilot.stages.stage3_sim.adapter import SimulationAdapter
 from mal_copilot.stages.stage3_sim.config_schema import SimulationConfig, build_config_schema, to_config
+from mal_copilot.stages.stage3_sim.engine import trace
 from mal_copilot.stages.stage3_sim.job import execute
 from mal_copilot.stages.stage3_sim.linking import link_findings
 from mal_copilot.stages.stage3_sim.report import AnalystReport, ReportValidator, render_markdown
@@ -255,6 +256,15 @@ class Stage3Service(StageService):
         if artifact is None:
             raise StageFailed("no simulation results yet: run the simulation first")
         return json.loads(self.read(artifact))
+
+    def trace(self, run_id: str, variant: str, iteration: int) -> dict:
+        """One iteration replayed step by step (attacker view, D-064); needs the approved config."""
+        _, view, _, spec = self.inputs(run_id)
+        config = SimulationConfig.model_validate_json(self._approved_bytes(run_id, StageId.SIMULATION))
+        try:
+            return trace(view, spec, config, variant, iteration)
+        except ValueError as exc:
+            raise StageFailed(str(exc)) from exc
 
     def findings(self, run_id: str) -> dict:
         _, view, _, spec = self.inputs(run_id)
