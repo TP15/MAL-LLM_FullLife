@@ -347,8 +347,9 @@ frontend/src/routes/eval/…
 - [x] **M29 Evaluation fixes after the first Q1 run (D-067).** OpenAI judge without temperature; failed judges
   shown (log, Judges and Results tabs, "Score again") and left out of the agreement's judge list; OpenAI
   structured output strict; manifest with commit build argument, explicit temperatures and retrieval; export
-  with tables A-C, ER 2025 reference and judge status.
+  with tables A-C, ER 2025 reference and judge status; retrieval "on" refused without an index.
   *Check:* `test_a_failing_judge_is_reported_not_silently_dropped`,
+  `test_retrieval_on_is_refused_when_retrieval_is_not_available`,
   `test_openai_judge_sends_no_temperature_by_default`, `test_openai_strict_schema_*`,
   `test_export_is_deterministic_and_complete`.
 

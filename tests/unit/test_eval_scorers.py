@@ -229,3 +229,13 @@ def test_openai_judge_sends_no_temperature_by_default(engine, settings):
     assert temps["judge:openai"] == "provider default" and temps["judge:anthropic"] == 0.0
     assert temps["generator"] in ("provider default", settings.temperature)
     assert doc.manifest.retrieval is not None and doc.manifest.retrieval.split(":")[0] in ("on", "off")
+
+
+def test_retrieval_on_is_refused_when_retrieval_is_not_available(engine, settings):
+    """D-067: Q4 must not compare "off" with an "on" that silently runs without an index."""
+    from mal_copilot.evaluation.experiments import ExperimentError
+
+    engine.settings = settings.model_copy(update={"rag_index_path": None})
+    with pytest.raises(ExperimentError) as err:
+        engine.create("Q4", {"judges": []}, "q4-no-rag")
+    assert err.value.code == "RETRIEVAL_UNAVAILABLE"

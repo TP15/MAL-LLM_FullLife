@@ -228,6 +228,14 @@ class ExperimentEngine:
         if self.store.get(exp_id) is not None:
             raise ExperimentConflict(f"experiment {exp_id} exists", "EXPERIMENT_EXISTS")
         manifest = self.manifest(spec, exp_id)
+        retrieval = manifest.retrieval or ""
+        if any(c.retrieval == "on" for c in manifest.conditions) and not retrieval.startswith("on"):
+            # a condition "retrieval on" would silently run without retrieval (Q4 would compare off with off)
+            raise ExperimentError(
+                f"a condition needs retrieval, but retrieval is {retrieval}. Build the image with "
+                "--build-arg WITH_RAG=true (deploy: WITH_RAG=true deploy/deploy.sh) (D-067).",
+                "RETRIEVAL_UNAVAILABLE",
+            )
         doc = ExperimentDoc(
             id=exp_id,
             project_id=project_id or None,

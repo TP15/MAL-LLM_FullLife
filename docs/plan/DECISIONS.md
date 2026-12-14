@@ -658,6 +658,9 @@ temperature of `null` did not say what was sent. Decision: build argument `GIT_C
 `deploy/deploy.sh`), a logged warning for an experiment created without a commit, "provider default" for
 temperatures that are not sent, and an explicit `retrieval` entry. (4) The export lacked the paper tables and
 the ER 2025 reference. Decision: the zip holds tables A-C (as far as the experiment's cases contribute), the
-reference and the judge status. Consequence for the paper: runs made before this decision have no commit and
+reference and the judge status. (5) Found while checking the other templates: a condition with retrieval
+"on" (Q4) ran without retrieval when the image was built without `WITH_RAG=true`, so Q4 would have compared
+"off" with "off". Decision: creating such an experiment is refused (`RETRIEVAL_UNAVAILABLE`) unless the
+manifest's retrieval is "on". Consequence for the paper: runs made before this decision have no commit and
 OpenAI baseline failures caused by the harness; Q1 is re-created rather than patched.
 
