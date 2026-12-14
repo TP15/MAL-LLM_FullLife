@@ -5,7 +5,7 @@ steps:
            "-t", "${_IMAGE}", "."]
 images: ["${_IMAGE}"]
 substitutions:
-  _WITH_RAG: "false"
+  _WITH_RAG: "true"  # retrieval is built in by default (D-072)
   _GIT_COMMIT: ""  # deploy/deploy.sh passes the full commit hash (experiment manifests, FR-16); a trigger sets COMMIT_SHA
   _IMAGE: ""
 options:

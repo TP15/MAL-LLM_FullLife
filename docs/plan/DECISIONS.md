@@ -710,3 +710,9 @@ the provider of ordinary runs: it is `eval_main_provider` / `eval_main_model` (d
 Q1 use the same pinned snapshot. The Cloud Build file also takes the commit from a trigger's `COMMIT_SHA`.
 Q4 still needs an image with `WITH_RAG=true`, because retrieval is built into the image.
 
+### D-072 Retrieval is built into the image by default — ACCEPTED (owner, December 2026; refines D-071)
+`WITH_RAG` now defaults to `true` in the Dockerfile, `deploy/cloudbuild.yaml` and `deploy/deploy.sh`, so Q4
+runs after a normal deploy. The image is larger (faiss, embedding model); `WITH_RAG=false` builds it without.
+Ordinary runs on the image now use CAPEC retrieval as the original MAL-LLM did (the index path was already
+set; without the extra it was ignored). Q1 and Q2 stay at retrieval "off" for both pipelines.
+
