@@ -154,6 +154,14 @@ on Vertex AI, or the key in Secret Manager for `PROVIDER=anthropic|openai`). Res
 models with `MALC_LLM_ALLOWED_MODELS='{"gemini":["gemini-3.1-pro-preview","gemini-3.1-flash-lite"]}'`
 or disable client-side selection completely with `MALC_CLIENT_LLM_SELECTION=false`.
 
+**Settings in the running tool (D-074).** Apart from storage, secrets, server paths and the security
+switches above, every setting (default provider and models, Vertex project/location, repair attempts,
+limits, simulation and analysis bounds, evaluation settings such as the ExPerT alignment, judge models,
+concurrency and prices, length caps) is changed on the page *Server settings* of the UI. The values are
+stored in the bucket (`settings/runtime.json`), apply from the next request without a new revision and
+win over the environment variables, which remain the start values. Other instances see a change within
+10 seconds.
+
 ### Why Cloud Run, and its limits for this prototype
 
 Cloud Run fits the prototype: it scales to zero (no cost while idle), serves UI and API from one

@@ -6,6 +6,7 @@ Endpoints (synchronous, D-012; handlers stay thin so they can move behind a queu
     GET|POST|DELETE /v1/session                    access-code session of a public deployment (D-033)
     GET  /v1/llm/models                            selectable providers and models (UI settings)
     POST /v1/llm/check                             test the key/model given in the X-LLM-* headers
+    GET|PUT|DELETE /v1/settings                    settings changed in the running tool (D-074)
     POST /v1/runs                                  create a run (user intent + files, optional name,
                                                    optional base_language_url: GitHub link, D-042)
     POST /v1/base-languages/preview                fetch + compile a base language without a run
@@ -63,7 +64,15 @@ from pydantic import SecretStr
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from mal_copilot import __version__
-from mal_copilot.api import access, docs_routes, eval_routes, project_routes, run_routes, stage_routes
+from mal_copilot.api import (
+    access,
+    docs_routes,
+    eval_routes,
+    project_routes,
+    run_routes,
+    settings_routes,
+    stage_routes,
+)
 from mal_copilot.api.llm_access import (
     LLMSelection,
     LLMSelectionRejected,
@@ -95,6 +104,7 @@ from mal_copilot.pipeline import (
     with_settings,
 )
 from mal_copilot.projects import ProjectConflict, ProjectError, ProjectNotFound
+from mal_copilot.runtime_settings import SettingsRejected
 from mal_copilot.stages.common.images import ImageRejected
 from mal_copilot.stages.stage1_dsl.base_language import BaseLanguageError
 
@@ -140,6 +150,7 @@ _STATUS = {
     AnswerSourceMixed: 409,
     RunDeleteRefused: 409,
     BaseLanguageError: 422,
+    SettingsRejected: 422,
 }
 
 
@@ -178,6 +189,8 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
         details = None
         if isinstance(exc, CapExceeded):
             details = [d.model_dump(mode="json") for d in exc.diagnostics]
+        elif isinstance(exc, SettingsRejected):
+            details = [{"key": k, "message": m} for k, m in exc.errors.items()]
         message = redact(exc.message, _selection(request))
         if status >= 422:  # failures of a stage or the LLM: visible in the Cloud Run logs (redacted)
             log.warning("%s %s %s: %s", request.url.path, status, exc.code, message[:2000])
@@ -211,6 +224,9 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
             return _error(502, "LLM_PROVIDER_ERROR", message)
         return _error(500, "INTERNAL_ERROR", message)
 
+    # D-074: /v1/settings works on the start configuration; every other route sees the stored overrides.
+    settings_routes.install(app, copilots_dependency)
+    copilots_dependency = settings_routes.configured(copilots_dependency)
     C = Depends(copilots_dependency)
 
     def llm_copilots(request: Request, c: Copilots = C) -> Copilots:

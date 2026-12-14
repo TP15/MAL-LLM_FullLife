@@ -376,6 +376,9 @@ action is done or abandoned:
   iteration replayed per attacker and played over time on the instance graph.
 - [x] **UI-M11 Documentation page (D-065).** Sidebar entry "Documentation" with every README of the
   repository and the files of `docs/`, rendered in the app; links between them stay in the app.
+- [x] **UI-M12 Server settings (D-074).** Sidebar entry "Server settings" (`/settings`): every setting that is
+  not a secret, a storage location, a server path or a security switch is changed in the running tool
+  (`GET|PUT|DELETE /v1/settings`), stored on the server and applied from the next request without a restart.
 
 Acceptance for the MVP: a supervisor can complete `cases/demo` from intent to report without leaving the UI,
 override one decision at gate 2 and see it disappear from "Next context", and export the LCO and token ledger.

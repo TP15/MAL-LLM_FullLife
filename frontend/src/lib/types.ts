@@ -671,3 +671,26 @@ export interface DocEntry {
   title: string;
   group: "README" | "Documentation";
 }
+
+/** One setting that can be changed in the running tool (D-074, ``GET /v1/settings``). */
+export interface ServerSetting {
+  key: string;
+  group: string;
+  label: string;
+  help: string;
+  kind: "bool" | "int" | "float" | "str" | "choice" | "json";
+  nullable: boolean;
+  choices: (string | number)[] | null;
+  minimum: number | null;
+  maximum: number | null;
+  value: unknown;
+  start_value: unknown;
+  overridden: boolean;
+}
+
+export interface ServerSettings {
+  fields: ServerSetting[];
+  updated_at: string | null;
+  updated_by: string | null;
+  environment_only: { key: string; env: string; reason: string }[];
+}
