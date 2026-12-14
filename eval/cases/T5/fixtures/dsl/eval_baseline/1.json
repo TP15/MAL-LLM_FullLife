@@ -1,0 +1,439 @@
+{
+ "meta": {
+  "language_version": "1.0.0",
+  "language_name": "com.example.external_remote_services",
+  "description": null
+ },
+ "category_definitions": [
+  {
+   "category_name": "NetworkEndpoints",
+   "description": null
+  },
+  {
+   "category_name": "IdentityAssets",
+   "description": null
+  },
+  {
+   "category_name": "CoreInfrastructure",
+   "description": null
+  }
+ ],
+ "asset_definitions": [
+  {
+   "asset_name": "RemoteService",
+   "is_abstract": false,
+   "extends": null,
+   "category": "NetworkEndpoints",
+   "attack_steps": [
+    {
+     "attackstep_name": "scanAndIdentify",
+     "attackstep_type": "AND",
+     "ttc_distribution": {
+      "type": "Exponential",
+      "p": null,
+      "n": null,
+      "λ": 0.8,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "tryExploitVulnerability",
+       "target_asset_role": null
+      },
+      {
+       "target_attack_step_name": "attemptBruteForceLogin",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "tryExploitVulnerability",
+     "attackstep_type": "AND",
+     "ttc_distribution": {
+      "type": "LogNormal",
+      "p": null,
+      "n": null,
+      "λ": null,
+      "k": null,
+      "theta": null,
+      "μ": 5.0,
+      "σ": 2.0,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": null
+    },
+    {
+     "attackstep_name": "attemptBruteForceLogin",
+     "attackstep_type": "AND",
+     "ttc_distribution": {
+      "type": "Gamma",
+      "p": null,
+      "n": null,
+      "λ": null,
+      "k": 4.0,
+      "theta": 8.0,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": null
+    },
+    {
+     "attackstep_name": "prepareStolenCredentialAttack",
+     "attackstep_type": "AND",
+     "ttc_distribution": {
+      "type": "Uniform",
+      "p": null,
+      "n": null,
+      "λ": null,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": 0.01,
+      "b": 0.01
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "attemptLoginWithStolenCreds",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "attemptLoginWithStolenCreds",
+     "attackstep_type": "AND",
+     "ttc_distribution": {
+      "type": "Exponential",
+      "p": null,
+      "n": null,
+      "λ": 0.7,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": null
+    },
+    {
+     "attackstep_name": "successfulExploit",
+     "attackstep_type": "AND",
+     "ttc_distribution": {
+      "type": "Uniform",
+      "p": null,
+      "n": null,
+      "λ": null,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": 0.1,
+      "b": 0.1
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "accessAchieved",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "successfulBruteForceLogin",
+     "attackstep_type": "AND",
+     "ttc_distribution": {
+      "type": "Uniform",
+      "p": null,
+      "n": null,
+      "λ": null,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": 0.1,
+      "b": 0.1
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "accessAchieved",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "successfulStolenCredentialLogin",
+     "attackstep_type": "AND",
+     "ttc_distribution": {
+      "type": "Uniform",
+      "p": null,
+      "n": null,
+      "λ": null,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": 0.1,
+      "b": 0.1
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "accessAchieved",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "accessAchieved",
+     "attackstep_type": "OR",
+     "ttc_distribution": {
+      "type": "Uniform",
+      "p": null,
+      "n": null,
+      "λ": null,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": 0.01,
+      "b": 0.01
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "establishFoothold",
+       "target_asset_role": "accessibleSystems"
+      }
+     ]
+    }
+   ],
+   "defenses": [
+    {
+     "defense_name": "ServiceIsRegularlyPatched",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "successfulExploit",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "defense_name": "MFAImplemented",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "successfulBruteForceLogin",
+       "target_asset_role": null
+      },
+      {
+       "target_attack_step_name": "successfulStolenCredentialLogin",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "defense_name": "StrongPasswordPolicyInEffect",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "successfulBruteForceLogin",
+       "target_asset_role": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "asset_name": "UserCredentials",
+   "is_abstract": false,
+   "extends": null,
+   "category": "IdentityAssets",
+   "attack_steps": [
+    {
+     "attackstep_name": "compromise",
+     "attackstep_type": "AND",
+     "ttc_distribution": {
+      "type": "Exponential",
+      "p": null,
+      "n": null,
+      "λ": 0.05,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "prepareStolenCredentialAttack",
+       "target_asset_role": "authenticatesToServices"
+      }
+     ]
+    }
+   ],
+   "defenses": [
+    {
+     "defense_name": "UserSecurityAwarenessTraining",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "compromise",
+       "target_asset_role": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "asset_name": "InternalSystem",
+   "is_abstract": false,
+   "extends": null,
+   "category": "CoreInfrastructure",
+   "attack_steps": [
+    {
+     "attackstep_name": "establishFoothold",
+     "attackstep_type": "AND",
+     "ttc_distribution": {
+      "type": "Exponential",
+      "p": null,
+      "n": null,
+      "λ": 0.3,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "performLateralMovement",
+       "target_asset_role": null
+      },
+      {
+       "target_attack_step_name": "exfiltrateData",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "performLateralMovement",
+     "attackstep_type": "AND",
+     "ttc_distribution": {
+      "type": "LogNormal",
+      "p": null,
+      "n": null,
+      "λ": null,
+      "k": null,
+      "theta": null,
+      "μ": 6.0,
+      "σ": 2.0,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": null
+    },
+    {
+     "attackstep_name": "exfiltrateData",
+     "attackstep_type": "AND",
+     "ttc_distribution": {
+      "type": "Gamma",
+      "p": null,
+      "n": null,
+      "λ": null,
+      "k": 3.0,
+      "theta": 3.0,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": null
+    }
+   ],
+   "defenses": [
+    {
+     "defense_name": "NetworkSegmentationImplemented",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "performLateralMovement",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "defense_name": "EndpointDetectionAndResponseActive",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "establishFoothold",
+       "target_asset_role": null
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "association_definitions": [
+  {
+   "association_name": "ServiceToSystemConnection",
+   "end1_asset_type": "RemoteService",
+   "end1_role_name": "entryPoints",
+   "end1_multiplicity": "*",
+   "end2_asset_type": "InternalSystem",
+   "end2_role_name": "accessibleSystems",
+   "end2_multiplicity": "*"
+  },
+  {
+   "association_name": "CredentialToServiceLink",
+   "end1_asset_type": "UserCredentials",
+   "end1_role_name": "authenticatedByCredentials",
+   "end1_multiplicity": "*",
+   "end2_asset_type": "RemoteService",
+   "end2_role_name": "authenticatesToServices",
+   "end2_multiplicity": "*"
+  }
+ ]
+}

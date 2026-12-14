@@ -49,7 +49,7 @@ def test_cases_templates_and_providers(client):
     text = client.get("/v1/eval/cases/R/files/prompt").text
     assert "IR-2025-0427" in text or len(text) > 100
     assert client.get("/v1/eval/cases/NOPE").json()["code"] == "UNKNOWN_CASE"
-    assert len(client.get("/v1/eval/templates").json()) == 10
+    assert len(client.get("/v1/eval/templates").json()) == 11  # Q6b (D-069)
     providers = client.get("/v1/eval/providers", headers={"X-Eval-Key-Openai": "sk-test"}).json()
     assert providers["fake"] is True and providers["openai"] is True
 
@@ -173,7 +173,7 @@ def test_cli_run_pilot_table_export(tmp_path, monkeypatch):
     r = runner.invoke(app, ["eval", "dry-run", "Q1"])
     assert r.exit_code == 0 and "pilot ledger" in r.output
     r = runner.invoke(app, ["eval", "table", "Q1", "--table", "A", "--format", "csv"])
-    assert r.exit_code == 0 and r.output.startswith("Method,Syntax errors")
+    assert r.exit_code == 0 and r.output.startswith("Method,Compiles 1st attempt,Syntax errors")
     r = runner.invoke(app, ["eval", "export", "Q1", "--out", str(tmp_path / "q1.zip")])
     assert r.exit_code == 0 and (tmp_path / "q1.zip").exists()
     r = runner.invoke(app, ["eval", "list"])

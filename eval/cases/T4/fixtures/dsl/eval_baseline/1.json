@@ -1,0 +1,363 @@
+{
+ "meta": {
+  "language_version": "1.0.1",
+  "language_name": "com.example.spearphishing.attachment",
+  "description": null
+ },
+ "category_definitions": [
+  {
+   "category_name": "Identities",
+   "description": null
+  },
+  {
+   "category_name": "Data",
+   "description": null
+  },
+  {
+   "category_name": "Software",
+   "description": null
+  },
+  {
+   "category_name": "Systems",
+   "description": null
+  }
+ ],
+ "asset_definitions": [
+  {
+   "asset_name": "UserAccount",
+   "is_abstract": false,
+   "extends": null,
+   "category": "Identities",
+   "attack_steps": [
+    {
+     "attackstep_name": "receivesSpearphishingEmail",
+     "attackstep_type": "OR",
+     "ttc_distribution": {
+      "type": "Bernoulli",
+      "p": 0.95,
+      "n": null,
+      "λ": null,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "isDeceivedByEmailContent",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "isDeceivedByEmailContent",
+     "attackstep_type": "OR",
+     "ttc_distribution": {
+      "type": "Bernoulli",
+      "p": 0.4,
+      "n": null,
+      "λ": null,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "userInteractsWithAttachment",
+       "target_asset_role": "associatedWorkstation"
+      }
+     ]
+    }
+   ],
+   "defenses": [
+    {
+     "defense_name": "securityAwarenessTraining",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "isDeceivedByEmailContent",
+       "target_asset_role": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "asset_name": "Email",
+   "is_abstract": false,
+   "extends": null,
+   "category": "Data",
+   "attack_steps": [
+    {
+     "attackstep_name": "isMaliciouslyCrafted",
+     "attackstep_type": "OR",
+     "ttc_distribution": null,
+     "reaches": null
+    },
+    {
+     "attackstep_name": "attachmentPassesToServerScanning",
+     "attackstep_type": "OR",
+     "ttc_distribution": null,
+     "reaches": null
+    },
+    {
+     "attackstep_name": "contentPassesToServerSpoofingChecks",
+     "attackstep_type": "OR",
+     "ttc_distribution": null,
+     "reaches": null
+    },
+    {
+     "attackstep_name": "deliveredToUserMailbox",
+     "attackstep_type": "AND",
+     "ttc_distribution": null,
+     "reaches": [
+      {
+       "target_attack_step_name": "receivesSpearphishingEmail",
+       "target_asset_role": "recipient"
+      }
+     ]
+    }
+   ],
+   "defenses": []
+  },
+  {
+   "asset_name": "MaliciousAttachment",
+   "is_abstract": false,
+   "extends": null,
+   "category": "Software",
+   "attack_steps": [
+    {
+     "attackstep_name": "containsViablePayload",
+     "attackstep_type": "OR",
+     "ttc_distribution": null,
+     "reaches": null
+    }
+   ],
+   "defenses": []
+  },
+  {
+   "asset_name": "Workstation",
+   "is_abstract": false,
+   "extends": null,
+   "category": "Systems",
+   "attack_steps": [
+    {
+     "attackstep_name": "userInteractsWithAttachment",
+     "attackstep_type": "OR",
+     "ttc_distribution": null,
+     "reaches": null
+    },
+    {
+     "attackstep_name": "executePayloadFromAttachment",
+     "attackstep_type": "OR",
+     "ttc_distribution": {
+      "type": "Exponential",
+      "p": null,
+      "n": null,
+      "λ": 1.0,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "gainExecutionPrivileges",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "gainExecutionPrivileges",
+     "attackstep_type": "OR",
+     "ttc_distribution": {
+      "type": "LogNormal",
+      "p": null,
+      "n": null,
+      "λ": null,
+      "k": null,
+      "theta": null,
+      "μ": 2.0,
+      "σ": 1.0,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "establishOutboundC2",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "establishOutboundC2",
+     "attackstep_type": "OR",
+     "ttc_distribution": {
+      "type": "Exponential",
+      "p": null,
+      "n": null,
+      "λ": 0.5,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "acceptInboundC2",
+       "target_asset_role": "c2ServerConnection"
+      }
+     ]
+    }
+   ],
+   "defenses": [
+    {
+     "defense_name": "endpointAntivirusActive",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "executePayloadFromAttachment",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "defense_name": "applicationHardeningEnabled",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "gainExecutionPrivileges",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "defense_name": "egressTrafficFilteringActive",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "establishOutboundC2",
+       "target_asset_role": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "asset_name": "EmailServer",
+   "is_abstract": false,
+   "extends": null,
+   "category": "Systems",
+   "attack_steps": [
+    {
+     "attackstep_name": "receiveInboundEmail",
+     "attackstep_type": "OR",
+     "ttc_distribution": null,
+     "reaches": null
+    }
+   ],
+   "defenses": [
+    {
+     "defense_name": "attachmentScanningActive",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "attachmentPassesToServerScanning",
+       "target_asset_role": "processedEmails"
+      }
+     ]
+    },
+    {
+     "defense_name": "antiSpoofingActive",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "contentPassesToServerSpoofingChecks",
+       "target_asset_role": "processedEmails"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "asset_name": "RemoteSystem",
+   "is_abstract": false,
+   "extends": null,
+   "category": "Systems",
+   "attack_steps": [
+    {
+     "attackstep_name": "acceptInboundC2",
+     "attackstep_type": "OR",
+     "ttc_distribution": null,
+     "reaches": null
+    }
+   ],
+   "defenses": []
+  }
+ ],
+ "association_definitions": [
+  {
+   "association_name": "UserWorkstationLink",
+   "end1_asset_type": "UserAccount",
+   "end1_role_name": "accountOwner",
+   "end1_multiplicity": "1",
+   "end2_asset_type": "Workstation",
+   "end2_role_name": "associatedWorkstation",
+   "end2_multiplicity": "1"
+  },
+  {
+   "association_name": "EmailRecipients",
+   "end1_asset_type": "Email",
+   "end1_role_name": "receivedEmails",
+   "end1_multiplicity": "1..*",
+   "end2_asset_type": "UserAccount",
+   "end2_role_name": "recipient",
+   "end2_multiplicity": "*"
+  },
+  {
+   "association_name": "EmailAttachmentContainment",
+   "end1_asset_type": "Email",
+   "end1_role_name": "emailContainer",
+   "end1_multiplicity": "0..1",
+   "end2_asset_type": "MaliciousAttachment",
+   "end2_role_name": "embeddedAttachment",
+   "end2_multiplicity": "1"
+  },
+  {
+   "association_name": "EmailServerHandling",
+   "end1_asset_type": "EmailServer",
+   "end1_role_name": "handlingServer",
+   "end1_multiplicity": "*",
+   "end2_asset_type": "Email",
+   "end2_role_name": "processedEmails",
+   "end2_multiplicity": "1"
+  },
+  {
+   "association_name": "WorkstationC2Link",
+   "end1_asset_type": "Workstation",
+   "end1_role_name": "c2ClientOrigin",
+   "end1_multiplicity": "*",
+   "end2_asset_type": "RemoteSystem",
+   "end2_role_name": "c2ServerConnection",
+   "end2_multiplicity": "*"
+  }
+ ]
+}

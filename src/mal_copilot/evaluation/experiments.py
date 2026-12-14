@@ -648,6 +648,8 @@ class ExperimentEngine:
                 c.provider, threading.Semaphore(self.settings.eval_concurrency.get(c.provider, 1))
             )
         workers = max(1, sum(self.settings.eval_concurrency.get(p, 1) for p in semaphores))
+        if spec.sequential:
+            workers = 1  # no unit shares the machine with another: latency stays comparable (D-069)
 
         def job(unit: Unit) -> None:
             with gate_origin("eval"):  # automatic approvals are recorded as such (D-062)

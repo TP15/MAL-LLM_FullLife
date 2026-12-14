@@ -79,12 +79,13 @@ and the automatic gate approval differ. The evaluation never changes the behavio
 
 | ID | Cases | Conditions | Repetitions | Scorers |
 |---|---|---|---|---|
-| Q1 | R | 3 providers × {new stage 1, historical baseline} | 5 | compiler, requirements (3 judges), time, size |
-| Q2 | T1–T5 | 3 providers × new stage 1 | 5 | compiler, ExPerT (3 judges), Jaccard vs ER 2025 output |
+| Q1 | R | 3 providers × {new stage 1, historical baseline}; retrieval off; sequential (D-069) | 5 | compiler (first-attempt rate), requirements (3 judges), time, size |
+| Q2 | T1–T5 | main model × {new stage 1, historical baseline}; retrieval off (D-069) | 5 | compiler, ExPerT (3 judges), Jaccard vs ER 2025 output; table B as a/b/c decomposition with Q2b |
 | Q2b | ER 2025 outputs of R and T | no generation | – | requirements and ExPerT (3 judges) |
 | Q3 | T1–T5 (D-068) | main provider, cheap model × repair {0, 3 patch, 3 full} | 5 | compiler, attempts, tokens, latency |
 | Q4 | R, T1–T5 | main provider × retrieval {on, off} | 5 | as Q1 / Q2 |
 | Q6 | L1–L3 | context mode {full, artifact_only, no_decisions}; stage 1 fixed | 5 | probes, validity |
+| Q6b | L1 | second model family × context mode {full, artifact_only}; stage 1 fixed (D-069) | 5 | probes, validity |
 | Q7 | L1–L3 | full; override one probe decision, regenerate stages 2–3 | 5 | probes, context membership, report citations |
 | Q8 | all runs of Q6, Q9 | – | – | tokens per tier vs. number of records |
 | Q9 | L1–L3 | context mode {full, artifact_only}; all stages generated | 5 | stage pass rates, reference agreement, probes, tokens, latency, metric deviation |
@@ -349,7 +350,10 @@ frontend/src/routes/eval/…
   structured output strict; manifest with commit build argument, explicit temperatures and retrieval; export
   with tables A-C, ER 2025 reference and judge status; retrieval "on" refused without an index.
   Q3 on T1–T5 with the cheap model (new factor `model`: main | cheap); case R kept for the ER 2025
-  comparison (D-068).
+  comparison (D-068). Q1 retrieval off and sequential, Q2 main model × {copilot, baseline}, table B as
+  decomposition a (Q2b) / b (baseline) / c (copilot), first-attempt compile rate in table A, Q6b, offline
+  baseline fixtures for T1–T5 (`eval/tools/baseline_fixture_from_mal.py`), protocol
+  `docs/evaluation_protocol.md` (D-069).
   *Check:* `test_a_failing_judge_is_reported_not_silently_dropped`, `test_model_factor_picks_the_cheap_model`,
   `test_retrieval_on_is_refused_when_retrieval_is_not_available`,
   `test_openai_judge_sends_no_temperature_by_default`, `test_openai_strict_schema_*`,

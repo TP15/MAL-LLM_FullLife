@@ -2,19 +2,20 @@
 \centering
 \caption{Case R: new stage 1 and historical MAL-LLM vs. ER 2025}
 \label{tab:eval-a}
-\begin{tabular}{llrrrrrr}
+\begin{tabular}{llrrrrrrr}
 \toprule
-Method & Syntax errors & Semantic errors (strict) & Semantic errors (lenient) & Time [s] & Lines & Assets & n \\
+Method & Compiles 1st attempt & Syntax errors & Semantic errors (strict) & Semantic errors (lenient) & Time [s] & Lines & Assets & n \\
 \midrule
-Base-LLM (ER 2025) & 25 & 6 & -- & 80 & -- & -- & 1 \\
-Base-LLM (ER 2025, re-scored) & 2 & 4.3 (2.0--7.0) & 4.3 (2.0--7.0) & -- & 67 & 4 & 1 \\
-MAL-LLM (ER 2025) & 0 & 1 & -- & 255 & -- & -- & 1 \\
-MAL-LLM (ER 2025, re-scored) & 1 & 8.3 (5.0--10.0) & 8.3 (5.0--10.0) & -- & 37 & 4 & 1 \\
-fake $\cdot$ new stage 1 & 0 & 8.3 (5.0--10.0) & 8.3 (5.0--10.0) & 0 & 90 & 4 & 2 \\
-fake $\cdot$ historical MAL-LLM & 1 & 8.3 (5.0--10.0) & 8.3 (5.0--10.0) & 0 & 37 & 4 & 2 \\
+Base-LLM (ER 2025) & -- & 25 & 6 & -- & 80 & -- & -- & 1 \\
+Base-LLM (ER 2025, re-scored) & -- & 2 & 4.3 (2.0--7.0) & 4.3 (2.0--7.0) & -- & 67 & 4 & 1 \\
+MAL-LLM (ER 2025) & -- & 0 & 1 & -- & 255 & -- & -- & 1 \\
+MAL-LLM (ER 2025, re-scored) & -- & 1 & 8.3 (5.0--10.0) & 8.3 (5.0--10.0) & -- & 37 & 4 & 1 \\
+fake $\cdot$ new stage 1 & 2/2 & 0 & 8.3 (5.0--10.0) & 8.3 (5.0--10.0) & 0 & 90 & 4 & 2 \\
+fake $\cdot$ historical MAL-LLM & 0/2 & 1 & 8.3 (5.0--10.0) & 8.3 (5.0--10.0) & 0 & 37 & 4 & 2 \\
 \bottomrule
 \end{tabular}
 \par\footnotesize Experiment Q1; manifest <hash>; commit 0000000000000000000000000000000000000000.
 \par\footnotesize ER 2025 rows: published values (Table 1 of ER 2025); human participants are not part of the evaluation (D-046).
+\par\footnotesize Compiles 1st attempt: runs whose first generated language passed the validator, of all runs (main measure: the baseline has a single call, D-069).
 \par\footnotesize Syntax errors of new rows: error diagnostics of the independent stage-1 validator on the final language. Semantic errors: 20 minus present requirements, judge-matrix headline (range of the single judges in parentheses). Time: summed model latency.
 \end{table}

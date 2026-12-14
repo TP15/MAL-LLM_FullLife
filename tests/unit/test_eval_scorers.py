@@ -253,3 +253,20 @@ def test_model_factor_picks_the_cheap_model(settings):
     assert q3.cases == ["T1", "T2", "T3", "T4", "T5"]
     assert {c.model for c in conditions} == {settings.cheap_model()}
     assert [c.id for c in conditions] == ["0", "3-patch", "3-full"]
+
+
+def test_q1_q2_templates_follow_the_protocol():
+    """D-069: retrieval off in Q1/Q2, Q1 sequential, Q2 = main model x {copilot, baseline}."""
+    import yaml
+
+    from mal_copilot.evaluation.models import ExperimentSpec
+
+    def load(name: str) -> ExperimentSpec:
+        path = ROOT / "eval" / "experiments" / f"{name}.yaml"
+        return ExperimentSpec.model_validate(yaml.safe_load(path.read_text()))
+
+    q1, q2, q6b = load("Q1"), load("Q2"), load("Q6b")
+    assert q1.sequential and q1.factors.retrieval == ["off"] and len(q1.factors.provider) == 3
+    assert q2.factors.provider == ["main"] and q2.factors.pipeline == ["copilot", "baseline"]
+    assert q2.factors.retrieval == ["off"]
+    assert q6b.cases == ["L1"] and q6b.factors.context_mode == ["full", "artifact_only"]

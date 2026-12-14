@@ -1,0 +1,568 @@
+{
+ "meta": {
+  "language_version": "1.0.0",
+  "language_name": "com.mitre.attack.driveby.compromise.v2",
+  "description": null
+ },
+ "category_definitions": [
+  {
+   "category_name": "ClientInfrastructure",
+   "description": null
+  },
+  {
+   "category_name": "WebInfrastructure",
+   "description": null
+  }
+ ],
+ "asset_definitions": [
+  {
+   "asset_name": "UserEndpoint",
+   "is_abstract": false,
+   "extends": null,
+   "category": "ClientInfrastructure",
+   "attack_steps": [
+    {
+     "attackstep_name": "visitWebsite",
+     "attackstep_type": "OR",
+     "ttc_distribution": null,
+     "reaches": [
+      {
+       "target_attack_step_name": "fetchAndRenderContent",
+       "target_asset_role": "usesBrowser"
+      }
+     ]
+    },
+    {
+     "attackstep_name": "allowMaliciousPushNotification",
+     "attackstep_type": "OR",
+     "ttc_distribution": null,
+     "reaches": [
+      {
+       "target_attack_step_name": "executePushNotificationPayload",
+       "target_asset_role": "usesBrowser"
+      }
+     ]
+    },
+    {
+     "attackstep_name": "gainSystemAccess",
+     "attackstep_type": "AND",
+     "ttc_distribution": {
+      "type": "Exponential",
+      "p": null,
+      "n": null,
+      "λ": 0.1,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": null
+    }
+   ],
+   "defenses": [
+    {
+     "defense_name": "endpointSecuritySoftwareActive",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "gainSystemAccess",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "defense_name": "userSecurityAwareness",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "allowMaliciousPushNotification",
+       "target_asset_role": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "asset_name": "Browser",
+   "is_abstract": false,
+   "extends": null,
+   "category": "ClientInfrastructure",
+   "attack_steps": [
+    {
+     "attackstep_name": "fetchAndRenderContent",
+     "attackstep_type": "AND",
+     "ttc_distribution": null,
+     "reaches": [
+      {
+       "target_attack_step_name": "deliverPayloadToBrowserUponVisit",
+       "target_asset_role": "accessesWebsite"
+      },
+      {
+       "target_attack_step_name": "fingerprintBrowser",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "fingerprintBrowser",
+     "attackstep_type": "OR",
+     "ttc_distribution": {
+      "type": "Exponential",
+      "p": null,
+      "n": null,
+      "λ": 0.5,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "deliverTargetedExploit",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "processMaliciousScripts",
+     "attackstep_type": "AND",
+     "ttc_distribution": {
+      "type": "Exponential",
+      "p": null,
+      "n": null,
+      "λ": 0.8,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "exploitBrowserVulnerability",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "deliverTargetedExploit",
+     "attackstep_type": "AND",
+     "ttc_distribution": null,
+     "reaches": [
+      {
+       "target_attack_step_name": "exploitBrowserVulnerability",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "exploitBrowserVulnerability",
+     "attackstep_type": "AND",
+     "ttc_distribution": {
+      "type": "Gamma",
+      "p": null,
+      "n": null,
+      "λ": null,
+      "k": 2.0,
+      "theta": 2.0,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "gainSystemAccess",
+       "target_asset_role": "runsOnEndpoint"
+      }
+     ]
+    },
+    {
+     "attackstep_name": "executePushNotificationPayload",
+     "attackstep_type": "AND",
+     "ttc_distribution": {
+      "type": "Exponential",
+      "p": null,
+      "n": null,
+      "λ": 0.7,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "gainSystemAccess",
+       "target_asset_role": "runsOnEndpoint"
+      }
+     ]
+    }
+   ],
+   "defenses": [
+    {
+     "defense_name": "softwareUpdatesApplied",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "exploitBrowserVulnerability",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "defense_name": "sandboxingEffectivelyEnabled",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "gainSystemAccess",
+       "target_asset_role": "runsOnEndpoint"
+      }
+     ]
+    },
+    {
+     "defense_name": "scriptBlockingActive",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "processMaliciousScripts",
+       "target_asset_role": null
+      },
+      {
+       "target_attack_step_name": "fingerprintBrowser",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "defense_name": "pushNotificationsRestrictedByUser",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "executePushNotificationPayload",
+       "target_asset_role": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "asset_name": "Website",
+   "is_abstract": false,
+   "extends": null,
+   "category": "WebInfrastructure",
+   "attack_steps": [
+    {
+     "attackstep_name": "compromiseLegitimateSite",
+     "attackstep_type": "OR",
+     "ttc_distribution": {
+      "type": "Exponential",
+      "p": null,
+      "n": null,
+      "λ": 0.01,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "enablePayloadDelivery",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "injectXSSPayload",
+     "attackstep_type": "OR",
+     "ttc_distribution": {
+      "type": "Exponential",
+      "p": null,
+      "n": null,
+      "λ": 0.05,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "enablePayloadDelivery",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "receiveMaliciousAd",
+     "attackstep_type": "OR",
+     "ttc_distribution": null,
+     "reaches": [
+      {
+       "target_attack_step_name": "enablePayloadDelivery",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "receiveCompromisedScript",
+     "attackstep_type": "OR",
+     "ttc_distribution": null,
+     "reaches": [
+      {
+       "target_attack_step_name": "enablePayloadDelivery",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "enablePayloadDelivery",
+     "attackstep_type": "OR",
+     "ttc_distribution": null,
+     "reaches": [
+      {
+       "target_attack_step_name": "deliverPayloadToBrowserUponVisit",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "deliverPayloadToBrowserUponVisit",
+     "attackstep_type": "AND",
+     "ttc_distribution": null,
+     "reaches": [
+      {
+       "target_attack_step_name": "processMaliciousScripts",
+       "target_asset_role": "isAccessedByBrowser"
+      }
+     ]
+    }
+   ],
+   "defenses": [
+    {
+     "defense_name": "websitePlatformHardening",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "compromiseLegitimateSite",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "defense_name": "xssProtectionsInPlace",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "injectXSSPayload",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "defense_name": "thirdPartyContentVettingProcess",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "receiveMaliciousAd",
+       "target_asset_role": null
+      },
+      {
+       "target_attack_step_name": "receiveCompromisedScript",
+       "target_asset_role": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "asset_name": "AdProvider",
+   "is_abstract": false,
+   "extends": null,
+   "category": "WebInfrastructure",
+   "attack_steps": [
+    {
+     "attackstep_name": "acceptMaliciousAdCampaign",
+     "attackstep_type": "OR",
+     "ttc_distribution": {
+      "type": "Uniform",
+      "p": null,
+      "n": null,
+      "λ": null,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": 1.0,
+      "b": 5.0
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "distributeMaliciousAdToWebsites",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "distributeMaliciousAdToWebsites",
+     "attackstep_type": "AND",
+     "ttc_distribution": null,
+     "reaches": [
+      {
+       "target_attack_step_name": "receiveMaliciousAd",
+       "target_asset_role": "servesAdsToWebsite"
+      }
+     ]
+    }
+   ],
+   "defenses": [
+    {
+     "defense_name": "robustAdContentScreening",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "acceptMaliciousAdCampaign",
+       "target_asset_role": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "asset_name": "CloudStorageBucket",
+   "is_abstract": false,
+   "extends": null,
+   "category": "WebInfrastructure",
+   "attack_steps": [
+    {
+     "attackstep_name": "compromiseBucketWriteAccess",
+     "attackstep_type": "OR",
+     "ttc_distribution": {
+      "type": "Exponential",
+      "p": null,
+      "n": null,
+      "λ": 0.03,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "modifyStoredScriptFiles",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "modifyStoredScriptFiles",
+     "attackstep_type": "AND",
+     "ttc_distribution": null,
+     "reaches": [
+      {
+       "target_attack_step_name": "distributeCompromisedScriptToWebsites",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "distributeCompromisedScriptToWebsites",
+     "attackstep_type": "AND",
+     "ttc_distribution": null,
+     "reaches": [
+      {
+       "target_attack_step_name": "receiveCompromisedScript",
+       "target_asset_role": "providesScriptsToWebsite"
+      }
+     ]
+    }
+   ],
+   "defenses": [
+    {
+     "defense_name": "strongBucketAccessControls",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "compromiseBucketWriteAccess",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "defense_name": "scriptFileIntegrityMonitoring",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "modifyStoredScriptFiles",
+       "target_asset_role": null
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "association_definitions": [
+  {
+   "association_name": "UserBrowserUsage",
+   "end1_asset_type": "UserEndpoint",
+   "end1_role_name": "runsOnEndpoint",
+   "end1_multiplicity": "1..*",
+   "end2_asset_type": "Browser",
+   "end2_role_name": "usesBrowser",
+   "end2_multiplicity": "1..*"
+  },
+  {
+   "association_name": "BrowserWebsiteConnection",
+   "end1_asset_type": "Browser",
+   "end1_role_name": "isAccessedByBrowser",
+   "end1_multiplicity": "*",
+   "end2_asset_type": "Website",
+   "end2_role_name": "accessesWebsite",
+   "end2_multiplicity": "*"
+  },
+  {
+   "association_name": "WebsiteAdIntegration",
+   "end1_asset_type": "Website",
+   "end1_role_name": "servesAdsToWebsite",
+   "end1_multiplicity": "*",
+   "end2_asset_type": "AdProvider",
+   "end2_role_name": "displaysAdsFrom",
+   "end2_multiplicity": "*"
+  },
+  {
+   "association_name": "WebsiteScriptSourcing",
+   "end1_asset_type": "Website",
+   "end1_role_name": "providesScriptsToWebsite",
+   "end1_multiplicity": "*",
+   "end2_asset_type": "CloudStorageBucket",
+   "end2_role_name": "sourcesScriptsFrom",
+   "end2_multiplicity": "*"
+  }
+ ]
+}

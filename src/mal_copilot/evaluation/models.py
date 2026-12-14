@@ -71,6 +71,8 @@ class ExperimentSpec(_Model):
     repetitions: int = Field(default=5, ge=1)
     scorers: list[str] = Field(default_factory=list)
     judges: list[str] = Field(default_factory=list)
+    #: one unit at a time across all providers: the time per method is a result (Q1, ER 2025 Table 1; D-069)
+    sequential: bool = False
     #: lifecycle: ``dsl`` = stage 1 is generated once per case and shared by all units (Q6)
     fixed_stage: Literal["dsl"] | None = None
     #: lifecycle: ``override_probe_decision`` = override one probe decision, regenerate stages 2-3 (Q7)

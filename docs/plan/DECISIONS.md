@@ -675,3 +675,20 @@ missing requirements of 20, REQ-15 strict fails for every pipeline because none 
 is kept unchanged because it is the only case with published ER 2025 syntax and semantic error counts. Q1
 answers the syntax question; the semantic quality claim rests on Q2 (ExPerT on T1–T5).
 
+### D-069 Evaluation design from the paper's claims — ACCEPTED (owner, December 2026)
+The owner ranked the claims: core (RQ2/RQ3) = the LCO context handoff improves downstream stages over a
+file-only handoff (Q6, Q7, Q9); secondary = the new stage 1 is at least as good as MAL-LLM of ER 2025 (Q1, Q2);
+no claim about which model is best. Generators are varied only where they secure a claim. Decisions:
+(1) One fixed main model for Q2-Q9, chosen by criteria written down before Q2 runs (non-preview pinned
+version, availability through the revision, cost; `docs/evaluation_protocol.md`). (2) Q1 keeps three
+families as the robustness check of the stage-1 claim (the copilot compiled 15/15 with all three, the
+baseline 0/5-5/5 depending on the model), retrieval off for both pipelines, units run one at a time
+(`sequential: true`) because the time per method is reported; the first-attempt compile rate is the main
+measure (the baseline has a single call; column "Compiles 1st attempt" in table A). (3) Q2 = main model ×
+{copilot, baseline} with retrieval off; table B decomposes ExPerT F1 into a = ER 2025 output scored by the
+same judges (Q2b), b = historical prompt with the main model, c = copilot with the main model: a -> b is model
+progress, b -> c the method gain. Comparisons stay within one judge procedure; the published ER 2025 F1 is
+a calibration column only. (4) Q6b: small repetition of Q6 (L1, full vs. artifact_only) with a second model
+family, because a reviewer will ask whether the context gain depends on one model. (5) Offline fixtures of
+the baseline for T1-T5 are converted from the ER 2025 outputs (`eval/tools/baseline_fixture_from_mal.py`).
+
