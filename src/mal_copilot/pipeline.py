@@ -60,13 +60,16 @@ def build_copilots(settings: Settings, llm: LLMClient | None = None) -> Copilots
     )
 
 
-def with_settings(copilots: Copilots, settings: Settings) -> Copilots:
-    """Services for ``settings`` (e.g. another LLM selection) on the same storage as ``copilots``."""
+def with_settings(copilots: Copilots, settings: Settings, keep_llm: bool = False) -> Copilots:
+    """Services for ``settings`` (e.g. another LLM selection) on the same storage as ``copilots``.
+
+    ``keep_llm`` reuses the LLM client of ``copilots`` (for settings that the client does not use, D-072).
+    """
     if settings == copilots.settings:
         return copilots
     from mal_copilot.llm import factory  # looked up at call time (tests replace build_llm)
 
-    client = factory.build_llm(settings, copilots.repo, copilots.blobs)
+    client = copilots.llm if keep_llm else factory.build_llm(settings, copilots.repo, copilots.blobs)
     args = (copilots.repo, copilots.blobs, client, settings)
     return Copilots(
         settings,

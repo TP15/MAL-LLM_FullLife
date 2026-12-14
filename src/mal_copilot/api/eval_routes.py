@@ -54,6 +54,8 @@ def service_for(c: Copilots) -> EvaluationService:
 
         svc = EvaluationService(c.settings, c.repo, c.blobs, EvalStore(kv_for(c)))
         _SERVICES[c.repo] = svc
+    elif svc.engine.settings != c.settings:  # settings changed in the running tool (D-072)
+        svc.engine.settings = c.settings
     return svc
 
 

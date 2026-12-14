@@ -127,7 +127,7 @@ All scorers are pure functions over stored artefacts plus, where named, judge ca
   (matched + generated-only), recall = matched / (matched + reference-only), F1 harmonic mean; content and
   style mapped to LOW / MEDIUM / HIGH as in ER 2025. The metric formulas are code, not prompt output.
   Since D-066, 3c and 3d run once over all matched evidence by default, as ER 2025 did; per matched pair is
-  `MALC_EVAL_EXPERT_ALIGNMENT=per_pair`.
+  `per_pair` (UI: *Server settings → Evaluation → ExPerT alignment*, D-072; or `MALC_EVAL_EXPERT_ALIGNMENT`).
 - **FR-23 Judge matrix.** Each judged scorer runs with all three judges. Results are stored per
   (generator, judge). The headline value is the mean of the two judges of other families; the self-judged
   value is stored and shown separately; their difference is reported as homologous bias.

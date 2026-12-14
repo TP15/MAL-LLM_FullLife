@@ -299,6 +299,10 @@ export const api = {
 
   docs: () => request<import("./types").DocEntry[]>("/v1/docs"),
   docContent: (path: string) => request<string>(`/v1/docs/content?path=${encodeURIComponent(path)}`),
+  serverSettings: () => request<import("./types").ServerSettings>("/v1/settings"),
+  saveServerSettings: (values: Record<string, unknown>, actor?: string) =>
+    request<import("./types").ServerSettings>("/v1/settings", { method: "PUT", json: { values, actor } }),
+  resetServerSettings: () => request<import("./types").ServerSettings>("/v1/settings", { method: "DELETE" }),
 
   simulationStatus: (id: string) => request<SimulationStatus>(`${run(id)}/simulation/status`),
   runSimulation: (id: string, signal?: AbortSignal) =>

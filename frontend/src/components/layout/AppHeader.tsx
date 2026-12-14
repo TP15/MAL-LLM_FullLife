@@ -161,6 +161,9 @@ function Sidebar({ runId }: { runId?: string }) {
         <NavLink to="/docs" className={({ isActive }) => navItem(isActive)}>
           Documentation
         </NavLink>
+        <NavLink to="/settings" className={({ isActive }) => navItem(isActive)}>
+          Server settings
+        </NavLink>
       </nav>
       <RecentRuns activeRunId={runId} />
       <div className="ml-auto flex items-center gap-1 lg:ml-0 lg:mt-auto lg:flex-col lg:items-stretch lg:border-t lg:border-border lg:pt-3">

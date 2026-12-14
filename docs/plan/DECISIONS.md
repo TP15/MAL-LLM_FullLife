@@ -710,3 +710,17 @@ the provider of ordinary runs: it is `eval_main_provider` / `eval_main_model` (d
 Q1 use the same pinned snapshot. The Cloud Build file also takes the commit from a trigger's `COMMIT_SHA`.
 Q4 still needs an image with `WITH_RAG=true`, because retrieval is built into the image.
 
+
+### D-072 Settings are changed in the running tool, not by environment variables — ACCEPTED (owner, December 2026)
+The owner wants no environment variable to be needed for using or evaluating the tool. Every setting that is
+not needed to start the service and is safe to set from a browser is editable on the UI page *Server
+settings* (`/settings`) through `GET|PUT|DELETE /v1/settings`. Overrides are one JSON document in the
+key-value storage (`settings/runtime.json`, D-015), validated against the types and bounds of `Settings`,
+recorded with time and supervisor name, and applied to every route from the next request on (cache of 10 s
+across instances); `null` returns a setting to its start value. Environment variables and `.env` remain the
+start values. Not editable, on purpose: storage location (the overrides live there), secrets (keys stay per
+browser, D-029; the server never stores a browser's key), server file paths (`malc`, RAG index, fixtures,
+eval and docs folders), the deployment's security switches (`client_llm_selection`, CORS, access code) and
+`context_mode` (fixed per evaluation condition, D-045). Settings the LLM client does not use keep the client;
+a running experiment reads the current values, so change evaluation settings between experiments. The CLI
+keeps reading the environment only.
