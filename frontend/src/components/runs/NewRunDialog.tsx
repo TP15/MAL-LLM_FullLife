@@ -117,7 +117,7 @@ export function NewRunDialog({
                 <option value="">No project</option>
               </select>
               {projectId === NEW_PROJECT && (
-                <Input aria-label="Name of the new project" value={newProject} onChange={(e) => setNewProject(e.target.value)} placeholder="Project name" className="glass-input" />
+                <Input aria-label="Name of the new project" value={newProject} onChange={(e) => setNewProject(e.target.value)} placeholder="Project name" />
               )}
             </div>
             <p className="text-xs text-muted-foreground">Branches of this run stay in the same project.</p>
@@ -147,7 +147,7 @@ export function NewRunDialog({
           )}
           <div className="space-y-1">
             <Label htmlFor="run-name">Name</Label>
-            <Input id="run-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. demo-webshop" className="glass-input" />
+            <Input id="run-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. demo-webshop" />
           </div>
           <div className="space-y-1">
             <Label htmlFor="run-intent">Intent</Label>
@@ -157,42 +157,43 @@ export function NewRunDialog({
               onChange={(e) => setIntent(e.target.value)}
               rows={8}
               placeholder="Describe the threats, the domain and what the language must cover (e.g. paste a CTI report)…"
-              className="glass-input"
             />
-            <p className="flex items-center gap-1 text-xs text-warn">
+            <p className="flex items-center gap-1 text-xs text-muted-foreground">
               <Lock className="h-3 w-3" aria-hidden /> The intent cannot be edited later – it is the immutable user intent of the run.
             </p>
           </div>
           <FileDropzone files={files} onChange={setFiles} />
-          <div className="space-y-1">
-            <Label htmlFor="run-base">Base language (optional)</Label>
-            <div className="flex gap-2">
-              <Input
-                id="run-base"
-                value={baseUrl}
-                onChange={(e) => {
-                  setBaseUrl(e.target.value);
-                  setBasePreview(null);
-                }}
-                placeholder="https://github.com/mal-lang/coreLang"
-                className="glass-input"
-              />
-              <Button variant="outline" onClick={checkBase} disabled={checking || !baseUrl.trim()}>
-                {checking ? "Checking…" : "Check"}
-              </Button>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              GitHub link of an existing MAL language (repository, folder or .mal file). Stage 1 then extends it through
-              inheritance instead of starting from scratch.
-            </p>
-            {basePreview && (
-              <p className="text-xs text-ok" data-testid="base-preview">
-                {basePreview.language_id} {basePreview.version} · {basePreview.assets.length} assets ·{" "}
-                {basePreview.association_count} associations · {basePreview.files.length} files ·{" "}
-                {basePreview.commit_sha ? basePreview.commit_sha.slice(0, 12) : basePreview.ref}
+          <details className="rounded-lg border border-border px-3 py-2" open={Boolean(baseUrl)}>
+            <summary className="cursor-pointer text-sm font-medium">Advanced: extend an existing MAL language</summary>
+            <div className="mt-2 space-y-1">
+              <Label htmlFor="run-base">Base language (optional)</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="run-base"
+                  value={baseUrl}
+                  onChange={(e) => {
+                    setBaseUrl(e.target.value);
+                    setBasePreview(null);
+                  }}
+                  placeholder="https://github.com/mal-lang/coreLang"
+                />
+                <Button variant="outline" onClick={checkBase} disabled={checking || !baseUrl.trim()}>
+                  {checking ? "Checking…" : "Check"}
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                GitHub link of an existing MAL language (repository, folder or .mal file). Stage 1 then extends it through
+                inheritance instead of starting from scratch.
               </p>
-            )}
-          </div>
+              {basePreview && (
+                <p className="text-xs text-ok" data-testid="base-preview">
+                  {basePreview.language_id} {basePreview.version} · {basePreview.assets.length} assets ·{" "}
+                  {basePreview.association_count} associations · {basePreview.files.length} files ·{" "}
+                  {basePreview.commit_sha ? basePreview.commit_sha.slice(0, 12) : basePreview.ref}
+                </p>
+              )}
+            </div>
+          </details>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>

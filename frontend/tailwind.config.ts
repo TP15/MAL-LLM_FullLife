@@ -2,7 +2,7 @@ import type { Config } from "tailwindcss";
 import animate from "tailwindcss-animate";
 import typography from "@tailwindcss/typography";
 
-// Tokens of the original MAL-LLM frontend (dark only, green accent) plus status colours (UI spec §3).
+// Design tokens (D-064): dark and light theme, one action colour, status colours (UI spec §3).
 const token = (name: string) => `hsl(var(--${name}) / <alpha-value>)`;
 
 export default {
@@ -12,8 +12,8 @@ export default {
     container: { center: true, padding: "1rem", screens: { "2xl": "1440px" } },
     extend: {
       fontFamily: {
-        sans: ["Inter", "system-ui", "sans-serif"],
-        mono: ["JetBrains Mono", "ui-monospace", "monospace"],
+        sans: ["IBM Plex Sans", "system-ui", "sans-serif"],
+        mono: ["IBM Plex Mono", "ui-monospace", "monospace"],
       },
       colors: {
         border: token("border"),
@@ -30,6 +30,8 @@ export default {
         card: { DEFAULT: token("card"), foreground: token("card-foreground") },
         surface: { elevated: token("surface-elevated"), hover: token("surface-hover") },
         dim: token("text-dim"),
+        link: token("link"),
+        sidebar: token("sidebar"),
         ok: token("ok"),
         warn: token("warn"),
         error: token("error"),

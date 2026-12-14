@@ -24,7 +24,7 @@ export function Markdown({ children }: { children: string }) {
             if (href?.startsWith("#decision-")) return <DecisionChip id={href.slice("#decision-".length)} />;
             const safe = href && /^(https?:|mailto:|#)/.test(href) ? href : undefined;
             return (
-              <a href={safe} target="_blank" rel="noopener noreferrer" className="text-primary">
+              <a href={safe} target="_blank" rel="noopener noreferrer" className="link">
                 {label}
               </a>
             );

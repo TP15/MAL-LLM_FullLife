@@ -364,6 +364,10 @@ action is done or abandoned:
   report with decision chips.
 - [x] **UI-M8 Polish & checks.** Error mapping, empty states, safe Markdown rendering, keyboard access,
   < 1024 px layout. End-to-end click-through on `cases/demo` against the backend with the fake LLM.
+- [x] **UI-M9 Redesign (D-064).** Design tokens (one accent for actions, status colours only for validator
+  results), self-hosted IBM Plex, dark/light/system theme, sidebar shell with projects and recent runs, run
+  header with stepper, context summary with the full LCO in a drawer, gate review as checks table plus decision
+  panel, quieter pages and forms (advanced options behind disclosures).
 
 Acceptance for the MVP: a supervisor can complete `cases/demo` from intent to report without leaving the UI,
 override one decision at gate 2 and see it disappear from "Next context", and export the LCO and token ledger.
@@ -397,6 +401,7 @@ on the current WP5 metrics; it will follow if D-010 changes.
 | UI-M6 | `components/instance/` (tables, Cytoscape graph, gap report, coverage) |
 | UI-M7 | `components/simulation/` (config form, metrics, CDF chart, attack paths, report) |
 | UI-M8 | error mapping (`lib/api.ts`), empty states, safe Markdown, `< 1024 px` layout, `frontend/e2e/demo.spec.ts` |
+| UI-M9 | `index.css`, `tailwind.config.ts`, `lib/theme.ts`, `components/layout/AppHeader.tsx` (`AppShell`, `PageHeader`), `components/lco/ContextSummary.tsx`, `components/gate/GatePanel.tsx`, `components/ui/` |
 
 Acceptance (§13) is automated in `frontend/e2e/demo.spec.ts`: the demo case is completed from intent to report in
 the UI, one decision is overridden at gate 2 and is shown to be absent from "Next context", and the LCO export and

@@ -107,7 +107,7 @@ function Overview({ lco }: { lco: LCO }) {
           <ul className="space-y-1 text-xs">
             {(lco.image_descriptions ?? []).map((i) => (
               <li key={i.image_id} className="rounded-md border border-border p-2">
-                <a href={api.imageUrl(lco.run_id, i.image_id)} target="_blank" rel="noreferrer" className="font-mono text-primary hover:underline">
+                <a href={api.imageUrl(lco.run_id, i.image_id)} target="_blank" rel="noreferrer" className="font-mono link">
                   {i.image_id}
                 </a>{" "}
                 · stage {STAGE_LABEL[i.stage]} · {i.filename} ·{" "}
@@ -246,14 +246,14 @@ function Artifacts({ lco }: { lco: LCO }) {
             <ul className="space-y-1">
               {list.map((a) => (
                 <li key={a.artifact_id} className="flex flex-wrap items-center gap-2 rounded-md border border-border px-2 py-1 text-xs">
-                  <button type="button" className="font-mono hover:text-primary" onClick={() => setOpen(open?.artifact_id === a.artifact_id ? null : a)}>
+                  <button type="button" className="font-mono hover:text-link" onClick={() => setOpen(open?.artifact_id === a.artifact_id ? null : a)}>
                     v{a.version}
                   </button>
                   {a.supersedes && <span className="text-muted-foreground">supersedes {a.supersedes.slice(0, 8)}</span>}
                   <ValidationChip result={a.validation} />
                   <span className="text-muted-foreground">{attributeArtifact(lco, a).label}</span>
                   <span className="font-mono text-muted-foreground">{shortSha(a.sha256)}</span>
-                  <a className="ml-auto text-primary hover:underline" href={`/v1/runs/${lco.run_id}/artifacts/${a.artifact_id}/content`} download>
+                  <a className="ml-auto link" href={`/v1/runs/${lco.run_id}/artifacts/${a.artifact_id}/content`} download>
                     download
                   </a>
                 </li>

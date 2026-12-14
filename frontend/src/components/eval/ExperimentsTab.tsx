@@ -24,7 +24,7 @@ export function ExperimentsTab({ current, project, onSelect, onProgress }: { cur
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <CreateExperiment project={project} providers={providers.data ?? {}} onSelect={onSelect} />
-      <section className="space-y-3 rounded-xl border border-border p-4" aria-label="Selected experiment">
+      <section className="space-y-3 rounded-lg border border-border p-4" aria-label="Selected experiment">
         {/* keyed: pilot, budget and dry run belong to one experiment and start fresh for another */}
         {!exp ? <NoExperiment /> : <ExperimentControls key={exp.id} exp={exp} keyHeaders={keyHeaders} onProgress={onProgress} />}
       </section>
@@ -55,7 +55,7 @@ function CreateExperiment({ project, providers, onSelect }: { project: Project |
   };
 
   return (
-    <section className="space-y-3 rounded-xl border border-border p-4" aria-label="Create experiment">
+    <section className="space-y-3 rounded-lg border border-border p-4" aria-label="Create experiment">
       <h2 className="font-semibold">New experiment from a template</h2>
       <div className="flex flex-wrap gap-2">
         <select aria-label="Template" className={SELECT} value={template} onChange={(e) => setTemplate(e.target.value)}>

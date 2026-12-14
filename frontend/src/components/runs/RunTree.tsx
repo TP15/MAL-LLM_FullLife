@@ -47,7 +47,7 @@ export function RunTree({ runs, projects, showProject, onMoved }: { runs: RunSum
     }
   };
   return (
-    <div className="overflow-x-auto rounded-xl border border-border">
+    <div className="overflow-x-auto rounded-lg border border-border">
       <table className="w-full text-sm">
         <thead className="bg-card text-left text-xs text-muted-foreground">
           <tr>
@@ -67,7 +67,7 @@ export function RunTree({ runs, projects, showProject, onMoved }: { runs: RunSum
               <td className="px-4 py-2" style={{ paddingLeft: `${1 + depth * 1.5}rem` }}>
                 <span className="flex items-center gap-1">
                   {depth > 0 && <GitBranch className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label="branch" />}
-                  <Link to={`/runs/${r.run_id}/dsl`} className="font-medium hover:text-primary">
+                  <Link to={`/runs/${r.run_id}/dsl`} className="font-medium hover:text-link">
                     {r.name || r.run_id.slice(0, 8)}
                   </Link>
                 </span>
@@ -77,7 +77,7 @@ export function RunTree({ runs, projects, showProject, onMoved }: { runs: RunSum
                     {r.parent_deleted ? (
                       <span title="This run was deleted">{r.forked_from.run_name || r.forked_from.run_id.slice(0, 8)} (deleted)</span>
                     ) : (
-                      <Link to={`/runs/${r.forked_from.run_id}/dsl`} className="hover:text-primary">
+                      <Link to={`/runs/${r.forked_from.run_id}/dsl`} className="hover:text-link">
                         {r.forked_from.run_name || r.forked_from.run_id.slice(0, 8)}
                       </Link>
                     )}
@@ -93,7 +93,7 @@ export function RunTree({ runs, projects, showProject, onMoved }: { runs: RunSum
               {showProject && (
                 <td className="px-4 py-2 text-xs text-muted-foreground">
                   {r.project_id ? (
-                    <Link to={`/?project=${encodeURIComponent(r.project_id)}`} className="hover:text-primary">
+                    <Link to={`/?project=${encodeURIComponent(r.project_id)}`} className="hover:text-link">
                       {names.get(r.project_id) ?? r.project_id}
                     </Link>
                   ) : (

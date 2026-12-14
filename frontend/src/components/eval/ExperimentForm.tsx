@@ -67,6 +67,9 @@ function CheckGroup({ label, help, options, value, onChange, ready }: {
   );
 }
 
+// factors most experiments keep as in the template; shown behind a disclosure (D-064)
+const ADVANCED: FactorKey[] = ["repair", "retrieval", "context_mode"];
+
 /** Settings of a new experiment as a form; the result is the override object of the API (owner feedback). */
 export function ExperimentForm({ tpl, providers, onCreate }: {
   tpl: EvalTemplate;
@@ -106,6 +109,8 @@ export function ExperimentForm({ tpl, providers, onCreate }: {
         </Button>
       </div>
 
+      <section className="space-y-4" aria-labelledby="exp-design">
+      <h4 id="exp-design" className="label-quiet border-b border-border pb-1">Design</h4>
       <div className="flex flex-wrap items-end gap-4">
         <div className="space-y-1">
           <Label htmlFor="exp-reps">Repetitions</Label>
@@ -127,7 +132,7 @@ export function ExperimentForm({ tpl, providers, onCreate }: {
       )}
 
       {generates &&
-        factorKeys.map((key) => {
+        factorKeys.filter((key) => !ADVANCED.includes(key)).map((key) => {
           const options = [...new Set([...FACTOR_OPTIONS[key], ...(tpl.factors[key] ?? [])])];
           return (
             <CheckGroup
@@ -142,6 +147,32 @@ export function ExperimentForm({ tpl, providers, onCreate }: {
           );
         })}
 
+      {generates && factorKeys.some((key) => ADVANCED.includes(key)) && (
+        <details className="rounded-lg border border-border px-3 py-2" open={factorKeys.some((key) => ADVANCED.includes(key) && (form.factors[key] ?? []).length > 1)}>
+          <summary className="cursor-pointer text-sm font-medium">Advanced: repair loop, retrieval and context</summary>
+          <div className="mt-3 space-y-4">
+            {factorKeys
+              .filter((key) => ADVANCED.includes(key))
+              .map((key) => {
+                const options = [...new Set([...FACTOR_OPTIONS[key], ...(tpl.factors[key] ?? [])])];
+                return (
+                  <CheckGroup
+                    key={key}
+                    label={FACTOR_LABEL[key].title}
+                    help={FACTOR_LABEL[key].help}
+                    options={options}
+                    value={form.factors[key]}
+                    onChange={(next) => setFactor(key, next)}
+                  />
+                );
+              })}
+          </div>
+        </details>
+      )}
+      </section>
+
+      <section className="space-y-4" aria-labelledby="exp-scoring">
+      <h4 id="exp-scoring" className="label-quiet border-b border-border pb-1">Scoring</h4>
       {tpl.judges.length > 0 ? (
         <CheckGroup
           label="Judges"
@@ -154,8 +185,9 @@ export function ExperimentForm({ tpl, providers, onCreate }: {
       ) : (
         <p className="text-xs text-muted-foreground">No judges: the scorers of this template ({tpl.scorers.join(", ")}) are deterministic.</p>
       )}
+      </section>
 
-      <div className="rounded-lg border border-border bg-card/40 p-3 text-sm" aria-label="Plan">
+      <div className="rounded-lg border border-border bg-card p-3 text-sm" aria-label="Plan">
         {generates ? (
           <p>
             <span className="font-medium">{units.units} units</span> = {form.cases.length} case(s) × {units.conditions} condition(s) × {form.repetitions} repetition(s)
@@ -165,7 +197,7 @@ export function ExperimentForm({ tpl, providers, onCreate }: {
         ) : (
           <p>This template generates nothing: it {tpl.generation === "none" ? "scores the stored ER 2025 outputs" : tpl.generation === "replay" ? "replays recorded runs offline" : "analyses the runs of other experiments"}.</p>
         )}
-        {issues.map((p) => <p key={p} className="text-destructive">{p}</p>)}
+        {issues.map((p) => <p key={p} className="text-error">{p}</p>)}
         <details className="mt-2 text-xs text-muted-foreground">
           <summary className="cursor-pointer">Changes to the template as sent to the server</summary>
           <pre className="mt-1 whitespace-pre-wrap font-mono">{Object.keys(overrides).length ? JSON.stringify(overrides, null, 2) : "none – the template runs as it is"}</pre>

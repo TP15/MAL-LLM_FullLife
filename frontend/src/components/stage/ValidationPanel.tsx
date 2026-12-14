@@ -30,7 +30,7 @@ export function ValidationPanel({ lco, stage, onLocateLine }: { lco: LCO; stage:
     <div className="space-y-5">
       <div className="glass-card space-y-2 p-4">
         <SectionTitle actions={<ValidationChip result={result} />}>
-          <ShieldCheck className="mr-1 inline h-4 w-4 text-primary" /> Validation of v{latest.version}
+          <ShieldCheck className="mr-1 inline h-4 w-4 text-muted-foreground" /> Validation of v{latest.version}
         </SectionTitle>
         {result ? (
           <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">

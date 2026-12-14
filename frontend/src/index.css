@@ -1,43 +1,79 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap");
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Look and feel of the original MAL-LLM frontend (dark only), extended by status colours (UI spec §3). */
+/* Design tokens (UI redesign, D-064): warm neutral grounds, one action colour (blue), status colours only
+   for validator and gate results. Dark is the default; `.light` on <html> switches the theme. */
 @layer base {
   :root {
-    --background: 0 0% 7%;
-    --foreground: 0 0% 95%;
-    --card: 0 0% 10%;
-    --card-foreground: 0 0% 95%;
-    --popover: 0 0% 10%;
-    --popover-foreground: 0 0% 95%;
-    --primary: 142 70% 45%;
-    --primary-foreground: 0 0% 5%;
-    --secondary: 0 0% 14%;
-    --secondary-foreground: 0 0% 95%;
-    --muted: 0 0% 14%;
-    --muted-foreground: 0 0% 55%;
-    --accent: 142 50% 35%;
-    --accent-foreground: 0 0% 95%;
-    --destructive: 0 62% 50%;
-    --destructive-foreground: 0 0% 95%;
-    --border: 0 0% 18%;
-    --input: 0 0% 14%;
-    --ring: 142 70% 45%;
-    --radius: 0.75rem;
-    --surface-elevated: 0 0% 12%;
-    --surface-hover: 0 0% 16%;
-    --text-dim: 0 0% 45%;
+    --background: 40 3% 8%;
+    --foreground: 50 12% 91%;
+    --card: 60 2% 10.5%;
+    --card-foreground: 50 12% 91%;
+    --popover: 60 2% 12%;
+    --popover-foreground: 50 12% 91%;
+    --primary: 224 63% 56%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 60 2% 14%;
+    --secondary-foreground: 50 12% 91%;
+    --muted: 60 2% 14%;
+    --muted-foreground: 48 4% 62%;
+    --accent: 60 2% 16%;
+    --accent-foreground: 50 12% 91%;
+    --destructive: 9 75% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 45 4% 17.5%;
+    --input: 45 4% 19%;
+    --ring: 224 63% 62%;
+    --radius: 0.5rem;
+    --surface-elevated: 60 2% 13%;
+    --surface-hover: 60 2% 16%;
+    --text-dim: 48 4% 55%;
+    --link: 224 72% 79%;
+    --sidebar: 60 2% 8.8%;
 
     /* status colours: never used alone - every chip also carries an icon and a word */
-    --ok: 142 70% 45%;
-    --warn: 38 92% 55%;
-    --error: 0 72% 58%;
-    --info: 210 90% 62%;
-    --stale: 265 70% 68%;
-    --locked: 0 0% 45%;
+    --ok: 142 38% 60%;
+    --warn: 40 70% 61%;
+    --error: 9 78% 70%;
+    --info: 224 72% 74%;
+    --stale: 265 45% 72%;
+    --locked: 48 4% 55%;
+    color-scheme: dark;
+  }
+  .light {
+    --background: 45 14% 96%;
+    --foreground: 45 6% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 45 6% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 45 6% 10%;
+    --primary: 224 59% 45%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 45 10% 92%;
+    --secondary-foreground: 45 6% 10%;
+    --muted: 45 10% 92%;
+    --muted-foreground: 45 4% 36%;
+    --accent: 45 10% 90%;
+    --accent-foreground: 45 6% 10%;
+    --destructive: 5 63% 42%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 45 9% 85%;
+    --input: 45 9% 82%;
+    --ring: 224 59% 45%;
+    --surface-elevated: 45 12% 94%;
+    --surface-hover: 45 10% 90%;
+    --text-dim: 45 4% 40%;
+    --link: 224 62% 40%;
+    --sidebar: 45 11% 93.5%;
+    --ok: 145 60% 27%;
+    --warn: 36 100% 27%;
+    --error: 5 63% 42%;
+    --info: 224 59% 42%;
+    --stale: 265 40% 45%;
+    --locked: 45 4% 40%;
+    color-scheme: light;
   }
 }
 
@@ -47,40 +83,52 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    font-size: 14px;
+    font-feature-settings: "tnum" 1;
   }
   code,
   pre,
   .font-mono {
-    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+  }
+  a {
+    text-underline-offset: 2px;
   }
 }
 
 @layer components {
+  /* a plain panel: no blur, no glow (the old .glass-card name is kept so call sites stay stable) */
   .glass-card {
-    @apply bg-card/80 backdrop-blur-xl border border-border/50 rounded-xl;
+    @apply rounded-lg border border-border bg-card;
   }
   .glass-input {
-    @apply bg-input border border-border/50 rounded-lg transition-all duration-200;
-    @apply focus:border-primary/50 focus:ring-2 focus:ring-primary/20;
+    @apply rounded-md border border-input bg-card transition-colors duration-150;
+    @apply focus:border-ring focus:ring-2 focus:ring-ring/25;
   }
   .glow-button {
-    @apply relative overflow-hidden transition-all duration-300 hover:shadow-[0_0_30px_rgba(34,197,94,0.3)];
+    @apply transition-colors duration-150;
   }
   .upload-zone {
-    @apply border-2 border-dashed border-border/50 rounded-xl transition-all duration-200;
+    @apply rounded-lg border border-dashed border-border transition-colors duration-150;
   }
   .upload-zone:hover {
-    @apply border-primary/50;
-    background-color: hsl(var(--surface-elevated) / 0.5);
+    @apply border-muted-foreground/50;
+    background-color: hsl(var(--surface-elevated));
   }
   .upload-zone-active {
     @apply border-primary bg-primary/5;
   }
   .fade-in {
-    animation: fadeIn 0.3s ease-out;
+    animation: fadeIn 0.15s ease-out;
   }
-  .pulse-glow {
-    animation: pulseGlow 2s ease-in-out infinite;
+  .label-quiet {
+    @apply text-xs font-medium text-muted-foreground;
+  }
+  .link {
+    color: hsl(var(--link));
+  }
+  .link:hover {
+    @apply underline;
   }
 }
 
@@ -88,16 +136,15 @@
   from { opacity: 0; }
   to { opacity: 1; }
 }
-@keyframes pulseGlow {
-  0%, 100% { box-shadow: 0 0 20px rgba(34, 197, 94, 0.2); }
-  50% { box-shadow: 0 0 40px rgba(34, 197, 94, 0.4); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: hsl(var(--background)); }
-::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 3px; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: hsl(var(--muted-foreground)); }
 
-/* CodeMirror inside the dark theme */
+/* CodeMirror inside the app theme */
 .cm-editor { font-size: 12.5px; }
 .cm-editor .cm-gutters { background: hsl(var(--card)); border-right: 1px solid hsl(var(--border)); }

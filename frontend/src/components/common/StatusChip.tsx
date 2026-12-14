@@ -4,15 +4,15 @@ import type { StageStatus, ValidationResult } from "@/lib/types";
 
 // Status is never shown by colour alone: every chip has an icon and a word (UI spec §3).
 const STAGE: Record<StageStatus | "locked", { label: string; icon: LucideIcon; tone: string }> = {
-  not_started: { label: "Not started", icon: CircleDashed, tone: "text-muted-foreground border-border" },
-  in_progress: { label: "In progress", icon: CircleDot, tone: "text-info border-info/40 bg-info/10" },
-  ready_for_gate: { label: "Ready for gate", icon: Clock, tone: "text-warn border-warn/40 bg-warn/10" },
+  not_started: { label: "Not started", icon: CircleDashed, tone: "text-muted-foreground bg-muted" },
+  in_progress: { label: "In progress", icon: CircleDot, tone: "text-foreground/80 bg-muted" },
+  ready_for_gate: { label: "Ready for gate", icon: Clock, tone: "text-link bg-primary/15" },
   approved: { label: "Approved", icon: Check, tone: "text-ok border-ok/40 bg-ok/10" },
   stale: { label: "Stale", icon: RotateCcw, tone: "text-stale border-stale/40 bg-stale/10" },
-  locked: { label: "Locked", icon: Lock, tone: "text-locked border-border" },
+  locked: { label: "Locked", icon: Lock, tone: "text-locked bg-muted" },
 };
 
-const chip = "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap";
+const chip = "inline-flex items-center gap-1 rounded px-1.5 py-px text-xs font-medium leading-5 whitespace-nowrap";
 
 export function StageStatusChip({ status, className }: { status: StageStatus | "locked"; className?: string }) {
   const s = STAGE[status];
@@ -45,7 +45,7 @@ export function DecisionStatusChip({ status }: { status: "active" | "invalidated
 export function ValidationChip({ result }: { result: ValidationResult | null | undefined }) {
   if (!result) {
     return (
-      <span className={cn(chip, "text-muted-foreground border-border")}>
+      <span className={cn(chip, "text-muted-foreground bg-muted")}>
         <CircleDashed className="h-3 w-3" aria-hidden /> Not validated
       </span>
     );

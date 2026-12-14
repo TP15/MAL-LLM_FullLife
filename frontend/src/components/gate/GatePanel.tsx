@@ -34,7 +34,6 @@ import { STAGE_NUMBER, type GateCondition, type LCO, type StageId } from "@/lib/
 import { cn } from "@/lib/utils";
 
 const ICON = { ok: Check, fail: X, warn: AlertTriangle, pending: CircleDashed };
-const TONE = { ok: "text-ok", fail: "text-error", warn: "text-warn", pending: "text-muted-foreground" };
 
 /** Gate panel shared by all three gates (UI spec §7). */
 export function GatePanel({ lco, stage }: { lco: LCO; stage: StageId }) {
@@ -68,35 +67,69 @@ export function GatePanel({ lco, stage }: { lco: LCO; stage: StageId }) {
     await refresh();
   };
 
+  const what = stage === "dsl" ? "language" : stage === "instance" ? "instance model" : "simulation configuration";
+  const approved = gate.status === "approved";
   return (
-    <div className="space-y-5">
-      <div className="glass-card space-y-4 p-4">
-        <SectionTitle actions={<StageStatusChip status={gate.status} />}>
-          <Diamond className="mr-1 inline h-4 w-4 text-primary" /> Gate {number}
-          {gate.artifact ? ` — approve ${stage === "dsl" ? "language" : stage === "instance" ? "instance model" : "simulation config"} v${gate.artifact.version}` : ""}
-        </SectionTitle>
-        <div>
-          <p className="mb-2 text-xs font-medium text-muted-foreground">Crossing conditions (Validated Handoff Protocol)</p>
-          <ul className="space-y-1.5">
-            {gate.conditions.map((c) => (
-              <ConditionRow key={c.id} condition={c} />
-            ))}
-          </ul>
+    <div className="grid gap-x-8 gap-y-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="min-w-0 space-y-7">
+        <div className="space-y-1">
+          <h3 className="flex items-center gap-2 text-[17px] font-semibold tracking-tight">
+            <Diamond className={cn("h-4 w-4", approved ? "fill-ok text-ok" : "text-muted-foreground")} aria-hidden />
+            Gate {number}
+            {gate.artifact ? ` · approve the ${what} v${gate.artifact.version}?` : ""}
+            <StageStatusChip status={gate.status} />
+          </h3>
+          <p className="text-[13px] text-muted-foreground">
+            {number < 3 ? `Stage ${number + 1}` : "The simulation run"} starts only after a human decision. The copilot cannot pass this gate on its own; the checks below come from
+            deterministic validators, not from the copilot.
+          </p>
         </div>
+
+        <section className="space-y-2" aria-label="Crossing conditions">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h4 className="text-[15px] font-semibold">Independent checks</h4>
+            <span className="text-xs text-muted-foreground">Validated Handoff Protocol{gate.artifact ? <> · artifact <span className="font-mono">sha {shortSha(gate.artifact.sha256)}</span></> : null}</span>
+          </div>
+          <div className="overflow-hidden rounded-lg border border-border bg-card">
+            <table className="w-full text-[13.5px]">
+              <thead>
+                <tr className="border-b border-border text-left text-xs text-muted-foreground">
+                  <th scope="col" className="px-4 py-2 font-medium">Condition</th>
+                  <th scope="col" className="w-40 px-4 py-2 font-medium">Result</th>
+                </tr>
+              </thead>
+              <tbody>
+                {gate.conditions.map((c) => (
+                  <ConditionRow key={c.id} condition={c} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <GateQuestions lco={lco} stage={stage} />
+
+        {approved && <DigestView lco={lco} stage={stage} canRegenerate={gate.can_regenerate_digest} onRegenerated={refresh} />}
+
+        <GateLog lco={lco} stage={stage} />
+      </div>
+
+      <aside aria-label="Your decision" className="h-fit space-y-4 rounded-lg border border-border bg-card p-5 xl:sticky xl:top-4">
+        <h4 className="text-[15px] font-semibold">Your decision</h4>
         {running && <ProgressState label={running} elapsed={elapsed} />}
         {/* always rendered: hiding it once a name exists would unmount it after the first letter */}
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <label htmlFor="gate-actor" className="text-muted-foreground">
-            Supervisor name (required, stored with the decision):
+        <div className="space-y-1.5">
+          <label htmlFor="gate-actor" className="label-quiet block">
+            Supervisor name (required, stored with the decision)
           </label>
-          <Input id="gate-actor" className="glass-input h-8 w-56" value={settings.supervisor} placeholder="e.g. A. Analyst" onChange={(e) => update((s) => ({ ...s, supervisor: e.target.value }))} />
+          <Input id="gate-actor" value={settings.supervisor} placeholder="e.g. A. Analyst" onChange={(e) => update((s) => ({ ...s, supervisor: e.target.value }))} />
         </div>
-        {gate.status !== "approved" && (
-          <div className="space-y-1">
-            <label htmlFor="gate-comment" className="text-sm text-muted-foreground">
+        {!approved && (
+          <div className="space-y-1.5">
+            <label htmlFor="gate-comment" className="label-quiet block">
               Comment (optional)
             </label>
-            <Textarea id="gate-comment" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} className="glass-input" />
+            <Textarea id="gate-comment" rows={3} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Why you approve or send back" />
           </div>
         )}
         {!ready && gate.can_approve && (
@@ -104,34 +137,29 @@ export function GatePanel({ lco, stage }: { lco: LCO; stage: StageId }) {
             Approving writes the stage digest with the LLM. <button type="button" className="underline" onClick={() => setOpen(true)}>Configure API settings first…</button>
           </p>
         )}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-col gap-2">
           <Button onClick={() => setConfirm(true)} disabled={!gate.can_approve || !actor || !ready || Boolean(running)} title={failing.length ? failing.map((c) => c.reason).join("; ") : undefined}>
-            <Check className="mr-1 h-4 w-4" /> Approve
+            <Check className="h-4 w-4" /> Approve
           </Button>
-          <Button variant="outline" onClick={() => setOverriding(true)} disabled={!gate.can_override || !actor || Boolean(running)}>
-            <ShieldX className="mr-1 h-4 w-4" /> Override…
-          </Button>
+          {failing.length > 0 && !approved && <p className="text-xs text-error">Approve is disabled: {failing.map((c) => c.reason).join("; ")}.</p>}
           {gate.can_reopen && (
             <Button variant="outline" onClick={() => setReopening(true)} disabled={!actor || Boolean(running)}>
-              <RotateCcw className="mr-1 h-4 w-4" /> Reopen
+              <RotateCcw className="h-4 w-4" /> Reopen
             </Button>
           )}
           {stage === "instance" && gate.artifact && (
             <Button variant="outline" onClick={() => setSendingBack(true)} disabled={!actor || Boolean(running)} title="The language cannot represent everything: send the gaps to gate 1">
-              <Undo2 className="mr-1 h-4 w-4" /> Send findings to gate 1…
+              <Undo2 className="h-4 w-4" /> Send findings to gate 1…
             </Button>
           )}
         </div>
-        {failing.length > 0 && gate.status !== "approved" && <p className="text-xs text-error">Approve is disabled: {failing.map((c) => c.reason).join("; ")}.</p>}
-      </div>
-
-      <GateQuestions lco={lco} stage={stage} />
-
-      {gate.status === "approved" && (
-        <DigestView lco={lco} stage={stage} canRegenerate={gate.can_regenerate_digest} onRegenerated={refresh} />
-      )}
-
-      <GateLog lco={lco} stage={stage} />
+        <div className="space-y-1.5 border-t border-border pt-4">
+          <Button variant="destructive" className="w-full" onClick={() => setOverriding(true)} disabled={!gate.can_override || !actor || Boolean(running)}>
+            <ShieldX className="h-4 w-4" /> Override…
+          </Button>
+          <p className="text-xs text-muted-foreground">Rejects decisions you name: they are invalidated and logged in the gate log.</p>
+        </div>
+      </aside>
 
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
@@ -177,16 +205,21 @@ function GateQuestions({ lco, stage }: { lco: LCO; stage: StageId }) {
 
 function ConditionRow({ condition: c }: { condition: GateCondition }) {
   const Icon = ICON[c.status];
+  const word = { ok: "Passed", fail: "Failed", warn: "Warning", pending: "Pending" }[c.status];
+  const chip = { ok: "text-ok bg-ok/10", fail: "text-error bg-error/10", warn: "text-warn bg-warn/10", pending: "text-muted-foreground bg-muted" }[c.status];
   return (
-    <li className="flex items-start gap-2 text-sm">
-      <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", TONE[c.status])} aria-hidden />
-      <span>
+    <tr className="border-b border-border align-top last:border-b-0">
+      <td className="px-4 py-2.5">
         {c.label}
-        <span className="sr-only"> – {c.status}</span>
-        {!c.required && <span className="ml-1 text-xs text-muted-foreground">(non-blocking)</span>}
+        {!c.required && <span className="ml-1.5 text-xs text-muted-foreground">(non-blocking)</span>}
         {c.reason && <span className={cn("block text-xs", c.status === "fail" ? "text-error" : "text-muted-foreground")}>{c.reason}</span>}
-      </span>
-    </li>
+      </td>
+      <td className="px-4 py-2.5">
+        <span className={cn("inline-flex items-center gap-1 rounded px-1.5 text-xs font-medium leading-5", chip)}>
+          <Icon className="h-3 w-3" aria-hidden /> {word}
+        </span>
+      </td>
+    </tr>
   );
 }
 
@@ -200,7 +233,7 @@ function DigestView({ lco, stage, canRegenerate, onRegenerated }: { lco: LCO; st
     await onRegenerated();
   };
   return (
-    <div className="glass-card space-y-3 p-4">
+    <section className="space-y-3">
       <SectionTitle
         actions={
           canRegenerate && (
@@ -231,7 +264,7 @@ function DigestView({ lco, stage, canRegenerate, onRegenerated }: { lco: LCO; st
           </p>
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -243,7 +276,7 @@ function GateLog({ lco, stage }: { lco: LCO; stage: StageId }) {
       <SectionTitle>Gate log</SectionTitle>
       <ol className="space-y-1 text-sm">
         {events.map((e) => (
-          <li key={e.event_id} className="rounded-md border border-border px-3 py-2">
+          <li key={e.event_id} className="border-b border-border py-2 last:border-b-0">
             <span className="font-mono text-xs">{e.event_id}</span> <strong>{e.action}</strong> by {e.actor} · {formatTime(e.timestamp)}
             {e.comment && <span className="block text-muted-foreground">“{e.comment}”</span>}
             {e.invalidated_decision_ids.length > 0 && <span className="block text-xs text-error">invalidated: {e.invalidated_decision_ids.join(", ")}</span>}
@@ -299,7 +332,7 @@ function OverrideDialog({ lco, stage, open, onOpenChange, decisionIds, stale, ac
               <label className="flex items-start gap-2 text-sm">
                 <Checkbox checked={chosen.includes(d.decision_id)} onCheckedChange={(v) => setChosen((c) => (v === true ? [...c, d.decision_id] : c.filter((x) => x !== d.decision_id)))} />
                 <span>
-                  <span className="font-mono text-xs text-primary">{d.decision_id}</span> {d.summary}
+                  <span className="font-mono text-xs text-muted-foreground">{d.decision_id}</span> {d.summary}
                 </span>
               </label>
             </li>

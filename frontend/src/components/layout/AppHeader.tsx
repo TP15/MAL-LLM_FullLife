@@ -1,8 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ChevronDown, Cpu, FlaskConical, FolderOpen, MessageSquareText, Plus, Settings } from "lucide-react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { ChevronsUpDown, Plus, Settings } from "lucide-react";
 import type { ReactNode } from "react";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,19 +13,27 @@ import {
 import { setCurrentProject, useCurrentProject } from "@/hooks/useProject";
 import { useSettings } from "@/hooks/useSettings";
 import { api } from "@/lib/api";
+import { STAGES, type RunSummary } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { SettingsDialog } from "./SettingsDialog";
 
-export function Logo() {
-  return (
-    <Link to="/" className="flex items-center gap-2" aria-label="MAL-LLM home">
-      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/20 pulse-glow">
-        <img src="/helmet-2.svg" alt="" className="h-5 w-5 object-contain" />
-      </div>
-      <span className="text-lg font-semibold tracking-tight">
-        <span className="text-primary">MAL</span>
-        <span className="text-muted-foreground">-LLM</span>
-      </span>
+/** Word mark: a plain monogram, no glow (D-064). */
+export function Logo({ asLink = true }: { asLink?: boolean }) {
+  const mark = (
+    <span className="flex items-center gap-2.5">
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden className="shrink-0 text-foreground">
+        <rect x="1" y="1" width="18" height="18" rx="4" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M5 13V7l5 4 5-4v6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+      </svg>
+      <span className="text-[15px] font-semibold tracking-tight">MAL Copilot</span>
+    </span>
+  );
+  return asLink ? (
+    <Link to="/" aria-label="MAL Copilot home">
+      {mark}
     </Link>
+  ) : (
+    mark
   );
 }
 
@@ -38,7 +45,7 @@ function ProjectSwitcher() {
   const { data } = useQuery({ queryKey: ["projects"], queryFn: api.projects });
   const projects = data?.projects ?? [];
   const known = projects.find((p) => p.project_id === current);
-  const label = known ? known.name : current === "none" ? "without project" : "all";
+  const label = known ? known.name : current === "none" ? "Without project" : "All projects";
   const choose = (id: string) => {
     setCurrentProject(id);
     // on the Runs page the project is also in the URL; elsewhere the page reads the stored choice
@@ -49,14 +56,19 @@ function ProjectSwitcher() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="max-w-[18rem] gap-1" aria-label="Select project">
-          <FolderOpen className="h-3.5 w-3.5 text-primary" />
-          <span className="text-muted-foreground">Project:</span>
-          <span className="truncate">{label}</span>
-          <ChevronDown className="h-3.5 w-3.5" />
-        </Button>
+        <button
+          type="button"
+          className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-surface-hover"
+          aria-label="Select project"
+        >
+          <span className="min-w-0">
+            <span className="label-quiet block">Project</span>
+            <span className="block truncate text-[13.5px]">{label}</span>
+          </span>
+          <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+        </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-[70vh] w-80 overflow-auto">
+      <DropdownMenuContent align="start" className="max-h-[70vh] w-72 overflow-auto">
         <DropdownMenuItem onSelect={() => choose("")}>All projects</DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuLabel>Projects</DropdownMenuLabel>
@@ -86,62 +98,110 @@ function ProjectSwitcher() {
   );
 }
 
-/** Header (UI spec §4.1): logo · project switcher · run selector · model indicator · settings. */
-export function AppHeader({ runId, runName, extra }: { runId?: string; runName?: string; extra?: ReactNode }) {
-  const { settings, provider, mainModel, setOpen } = useSettings();
-  const navigate = useNavigate();
+const navItem = (active: boolean) =>
+  cn(
+    "flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-[13.5px] transition-colors",
+    active ? "bg-surface-hover text-foreground" : "text-muted-foreground hover:bg-surface-hover hover:text-foreground",
+  );
+
+function approvedCount(r: RunSummary): number {
+  return STAGES.filter((s) => r.stage_status[s] === "approved").length;
+}
+
+/** Recent runs of the current project, with how many of the three gates are passed. */
+function RecentRuns({ activeRunId }: { activeRunId?: string }) {
   const project = useCurrentProject();
   const { data: runs } = useQuery({ queryKey: ["runs", project], queryFn: () => api.runs(project || undefined) });
+  const recent = (runs ?? []).filter((r) => !r.eval_tag).slice(0, 8);
   return (
-    <header className="sticky top-0 z-30 border-b border-border/50 bg-background/90 backdrop-blur">
-      <div className="mx-auto flex max-w-workspace flex-wrap items-center gap-3 px-4 py-3">
+    <nav aria-label="Recent runs" className="hidden flex-col gap-px lg:flex">
+      <div className="label-quiet px-2.5 pb-1 pt-5">Recent runs</div>
+      {recent.map((r) => (
+        <Link key={r.run_id} to={`/runs/${r.run_id}/dsl`} className={navItem(r.run_id === activeRunId)} title={r.intent_preview.split("\n")[0]}>
+          <span className="truncate">{r.name || r.intent_preview.split("\n")[0] || r.run_id.slice(0, 8)}</span>
+          <span className="shrink-0 text-xs text-muted-foreground" aria-label={`${approvedCount(r)} of 3 gates passed`}>
+            {approvedCount(r)}/3
+          </span>
+        </Link>
+      ))}
+      {!recent.length && <p className="px-2.5 text-xs text-muted-foreground">No runs yet.</p>}
+      <Link to="/?new=1" className={cn(navItem(false), "text-link hover:text-link")}>
+        <span className="flex items-center gap-1.5">
+          <Plus className="h-3.5 w-3.5" aria-hidden /> Start a new run
+        </span>
+      </Link>
+    </nav>
+  );
+}
+
+/** Side navigation (D-064): quiet, out of the way; content wins the attention. */
+function Sidebar({ runId }: { runId?: string }) {
+  const { settings, provider, mainModel, setOpen } = useSettings();
+  return (
+    <aside
+      className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border bg-sidebar px-3 py-2 lg:sticky lg:top-0 lg:h-screen lg:w-[232px] lg:flex-col lg:flex-nowrap lg:items-stretch lg:overflow-y-auto lg:border-b-0 lg:border-r lg:px-3 lg:py-4"
+      aria-label="Main navigation"
+    >
+      <div className="px-2.5 pb-2 lg:pb-4">
         <Logo />
-        <ProjectSwitcher />
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" className="max-w-[18rem] gap-1" aria-label="Select run">
-              <span className="text-muted-foreground">Run:</span>
-              <span className="truncate">{runId ? runName || runId.slice(0, 8) : "none"}</span>
-              <ChevronDown className="h-3.5 w-3.5" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-80">
-            <DropdownMenuLabel>Recent runs{project ? " of this project" : ""}</DropdownMenuLabel>
-            {(runs ?? []).slice(0, 10).map((r) => (
-              <DropdownMenuItem key={r.run_id} onSelect={() => navigate(`/runs/${r.run_id}/dsl`)}>
-                <span className="truncate">{r.name || r.intent_preview.split("\n")[0] || r.run_id}</span>
-              </DropdownMenuItem>
-            ))}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => navigate("/?new=1")}>
-              <Plus className="mr-2 h-4 w-4" /> New run
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => navigate("/")}>All runs</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <Button variant="ghost" size="sm" className="gap-1" asChild>
-          <Link to="/eval">
-            <FlaskConical className="h-4 w-4" /> Evaluation
-          </Link>
-        </Button>
-        <Button variant="ghost" size="sm" className="gap-1" asChild>
-          <Link to="/prompts">
-            <MessageSquareText className="h-4 w-4" /> Prompts
-          </Link>
-        </Button>
-        <div className="ml-auto flex items-center gap-2">
-          {extra}
-          <Button variant="outline" size="sm" className="gap-2" onClick={() => setOpen(true)} aria-label="Model settings">
-            <Cpu className="h-4 w-4 text-primary" />
-            <span className="hidden sm:inline">{provider?.label ?? (settings.activeProvider || "No model")}</span>
-            <span className="hidden max-w-[12rem] truncate font-mono text-xs text-muted-foreground md:inline">{mainModel}</span>
-          </Button>
-          <Button variant="ghost" size="icon" onClick={() => setOpen(true)} aria-label="Settings">
-            <Settings className="h-4 w-4" />
-          </Button>
-        </div>
       </div>
+      <div className="lg:mb-2">
+        <ProjectSwitcher />
+      </div>
+      <nav aria-label="Sections" className="flex gap-px lg:flex-col">
+        <NavLink to="/" end className={({ isActive }) => navItem(isActive)}>
+          Runs
+        </NavLink>
+        <NavLink to="/eval" className={({ isActive }) => navItem(isActive)}>
+          Evaluation
+        </NavLink>
+        <NavLink to="/prompts" className={({ isActive }) => navItem(isActive)}>
+          Prompts
+        </NavLink>
+      </nav>
+      <RecentRuns activeRunId={runId} />
+      <div className="ml-auto flex items-center gap-1 lg:ml-0 lg:mt-auto lg:flex-col lg:items-stretch lg:border-t lg:border-border lg:pt-3">
+        <button type="button" onClick={() => setOpen(true)} className={cn(navItem(false), "flex-col items-start gap-0 text-left")} aria-label="Model settings">
+          <span className="label-quiet">Model</span>
+          <span className="max-w-[12rem] truncate text-[13px] text-foreground">
+            {provider?.label ?? (settings.activeProvider || "No model")}
+            {mainModel && <span className="ml-1.5 font-mono text-xs text-muted-foreground">{mainModel}</span>}
+          </span>
+        </button>
+        <button type="button" onClick={() => setOpen(true)} className={navItem(false)} aria-label="Settings">
+          <span className="flex items-center gap-1.5">
+            <Settings className="h-3.5 w-3.5" aria-hidden /> Settings
+          </span>
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+/** App frame: side navigation plus the page (UI spec §4, redesign D-064). */
+export function AppShell({ runId, children }: { runId?: string; children: ReactNode }) {
+  return (
+    <div className="min-h-screen lg:flex">
+      <Sidebar runId={runId} />
+      <div className="min-w-0 flex-1">{children}</div>
       <SettingsDialog />
+    </div>
+  );
+}
+
+/** Page heading used by the top-level pages: breadcrumb, title, optional description and actions. */
+export function PageHeader({ crumb, title, description, actions, children }: { crumb?: ReactNode; title: ReactNode; description?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
+  return (
+    <header className="border-b border-border px-6 pt-5 lg:px-8">
+      <div className="flex flex-wrap items-start justify-between gap-4 pb-4">
+        <div className="min-w-0">
+          {crumb && <div className="label-quiet">{crumb}</div>}
+          <h1 className="mt-0.5 text-[22px] font-semibold tracking-tight">{title}</h1>
+          {description && <p className="mt-0.5 max-w-3xl text-[13px] text-muted-foreground">{description}</p>}
+        </div>
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      </div>
+      {children}
     </header>
   );
 }

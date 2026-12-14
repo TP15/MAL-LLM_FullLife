@@ -594,3 +594,26 @@ stays complete; its `forked_from` keeps the parent's id and name, and run summar
 Runs of an evaluation experiment (`eval_tag` set) are refused with HTTP 409 `RUN_IN_EXPERIMENT`, because the
 experiment's units, recordings and scores refer to them; they go with their experiment. A deleted run cannot
 be restored except by importing an earlier export.
+
+### D-064 UI redesign and lifecycle visualisations; replayed iterations are not results — ACCEPTED (owner, December 2026)
+The owner asked for a UI that follows UX practice instead of looking generated, plus four views: the language as
+a graph in stage 1, coverage and gap report together in stage 2, the attack steps of every asset, and where the
+attackers are in the simulation. Decision (UI-M9, UI-M10; proposal and audit in the owner's design document):
+- *Visual system.* One accent colour, only for actions and links; green, amber and red only for validator
+  results and attack state, never for decoration or asset types. IBM Plex Sans/Mono, self-hosted (no request
+  to a font CDN). Dark by default (the E5 material shows it), light or system on request, stored per browser.
+- *Layout.* A sidebar (project, sections, recent runs, model, settings) replaces the top bar. The workspace
+  shows a context summary; the full LCO opens as a drawer or on `/runs/:id/lco`, so the stage gets the width.
+  The gate is a review: the independent checks as a table, the decision (supervisor, comment, approve,
+  reopen, override) in its own panel; override stays visually separated with its consequence spelled out.
+- *Language graph.* Built from the validated `mal_json` artifact only (asset types, `extends`, associations,
+  `reaches`); only plain `step` and `field.step` expressions are followed, others are shown as text. The
+  attack steps of an asset (own and inherited, `+>` appended) show in the language graph and, with the defense
+  state of the instance model, next to the assets of stage 2.
+- *Coverage and gaps* are one table: every component of the description with what it became in the model,
+  or why the language cannot express it and which type comes closest; the send-back action sits there.
+- *Attacker view.* `GET /runs/{id}/simulation/trace` replays one iteration of an approved configuration with
+  the engine's own seed and draw (same `_draw` as `run()`), once per attacker from its own entry points and
+  once combined; the combined replay equals the engine's iteration (unit test). It is computed on request,
+  never stored as an artifact, and feeds no metric, report or LCO entry: the numbers stay those of D-010 over
+  all iterations. Per-attacker replays are a visual aid; the engine treats attackers as one combined set.
