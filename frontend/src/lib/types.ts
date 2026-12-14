@@ -654,3 +654,10 @@ export interface EvalJudges {
   uncertain: { unit_id: string; artefact: string; type: string; key: string; answers: Record<string, unknown> }[];
   matrix: { unit_id: string; scorer: string; judge: string; judge_family: string | null; generator_family: string | null; self: boolean; f1: number | null; semantic_errors_lenient: number | null }[];
 }
+
+/** One document of the Documentation page (GET /v1/docs, D-065). */
+export interface DocEntry {
+  path: string;
+  title: string;
+  group: "README" | "Documentation";
+}

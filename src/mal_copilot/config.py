@@ -155,6 +155,9 @@ class Settings(BaseSettings):
     # --- evaluation (WP7) ---------------------------------------------------------------------------
     #: Folder with cases, experiments, baselines and prompts of the evaluation (default: ``<repo>/eval``).
     eval_dir: str | None = None
+    #: Root of the project documentation shown in the UI (READMEs and ``docs/``, D-065); default: the
+    #: repository.
+    docs_dir: str | None = None
     #: Judge models per judge ID (``gemini`` / ``anthropic`` / ``openai``); default: the provider's main
     #: model.
     eval_judge_models: dict[str, str] = Field(default_factory=dict)
@@ -213,6 +216,9 @@ class Settings(BaseSettings):
 
     def evaluation_dir(self) -> Path:
         return Path(self.eval_dir) if self.eval_dir else Path(__file__).resolve().parents[2] / "eval"
+
+    def documentation_dir(self) -> Path:
+        return Path(self.docs_dir) if self.docs_dir else Path(__file__).resolve().parents[2]
 
     def allowed_models(self, provider: str) -> list[str]:
         """Models the UI may select for ``provider``: the configured allow-list, else defaults + extras."""

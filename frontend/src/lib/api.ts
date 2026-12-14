@@ -297,6 +297,9 @@ export const api = {
   answerQuestion: (id: string, questionId: string, actor: string, resolution: string) =>
     request<import("./types").OpenQuestion>(`${run(id)}/questions/${encodeURIComponent(questionId)}/answer`, { json: { actor, resolution } }),
 
+  docs: () => request<import("./types").DocEntry[]>("/v1/docs"),
+  docContent: (path: string) => request<string>(`/v1/docs/content?path=${encodeURIComponent(path)}`),
+
   simulationStatus: (id: string) => request<SimulationStatus>(`${run(id)}/simulation/status`),
   runSimulation: (id: string, signal?: AbortSignal) =>
     request<Metrics>(`${run(id)}/simulation/run`, { method: "POST", llm: true, signal }),

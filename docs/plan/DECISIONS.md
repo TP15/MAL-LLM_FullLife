@@ -617,3 +617,12 @@ attackers are in the simulation. Decision (UI-M9, UI-M10; proposal and audit in 
   once combined; the combined replay equals the engine's iteration (unit test). It is computed on request,
   never stored as an artifact, and feeds no metric, report or LCO entry: the numbers stay those of D-010 over
   all iterations. Per-attacker replays are a visual aid; the engine treats attackers as one combined set.
+
+### D-065 Project documentation in the UI — ACCEPTED (owner, December 2026)
+The owner asked for one place in the UI with access to all READMEs. Decision: a "Documentation" entry in the
+sidebar opens `/docs`, which lists every `README.md` of the repository (dependency, virtual-environment and
+hidden folders are skipped) and the Markdown files of `docs/`, and renders the chosen file with the same safe
+Markdown renderer as the reports (no raw HTML, no remote images); links between listed documents stay in the
+app. The API serves them read-only (`GET /v1/docs`, `GET /v1/docs/content?path=`), only paths from that list,
+from `MALC_DOCS_DIR` (default: the repository; the container image copies the files to `/app/repo-docs`).
+The documents sit behind the access code of a public deployment like every other endpoint (D-033).

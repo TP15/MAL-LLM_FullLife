@@ -10,6 +10,7 @@ import LcoPage from "@/pages/LcoPage";
 import ClassicPage from "@/pages/ClassicPage";
 import EvalPage from "@/pages/EvalPage";
 import PromptsPage from "@/pages/PromptsPage";
+import DocsPage from "@/pages/DocsPage";
 import NotFound from "@/pages/NotFound";
 import { ApiError } from "@/lib/api";
 import { useTheme } from "@/lib/theme";
@@ -36,6 +37,7 @@ export default function App() {
               <Route path="/" element={<RunsPage />} />
               <Route path="/eval" element={<EvalPage />} />
               <Route path="/prompts" element={<PromptsPage />} />
+              <Route path="/docs" element={<DocsPage />} />
               <Route path="/classic" element={<ClassicPage />} />
               <Route path="/runs/:runId" element={<Navigate to="dsl" replace />} />
               <Route path="/runs/:runId/lco" element={<LcoPage />} />
