@@ -281,6 +281,10 @@ def test_evaluation_main_is_pinned_without_any_deployment_setting(settings):
     server = Settings(_env_file=None, llm_provider="gemini")  # type: ignore[call-arg]
     assert resolve_provider("main", server) == "openai"
     assert generator_models("openai", server)["main"] == "gpt-5.5-2026-04-23"
+    assert generator_models("openai", server)["cheap"] == "gpt-6.1-terra"
+    # the cheap model of the evaluation does not follow the cheap model of ordinary runs (D-076)
+    moved = server.model_copy(update={"model_cheap": "other-cheap", "llm_provider": "openai"})
+    assert generator_models("openai", moved)["cheap"] == "gpt-6.1-terra"
     assert judge_model(server, "openai") == "gpt-5.5-2026-04-23"
     assert resolve_provider("main", settings) == "fake"  # offline tests and demos
 

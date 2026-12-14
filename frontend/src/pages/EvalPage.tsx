@@ -1,26 +1,26 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Plus } from "lucide-react";
 import { AppShell, PageHeader } from "@/components/layout/AppHeader";
-import { Badge } from "@/components/ui/badge";
-import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { EmptyState } from "@/components/common/Feedback";
+import { ExperimentStatusChip } from "@/components/common/StatusChip";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { CasesTab } from "@/components/eval/CasesTab";
 import { api, evalApi } from "@/lib/api";
 import { useCurrentProject } from "@/hooks/useProject";
-import { defaultExperiment } from "@/lib/evalContext";
+import { STATUS_FILTERS, evalLink, legacyEvalRedirect, unitProgress } from "@/lib/evalContext";
+import { formatTime } from "@/lib/format";
 import type { EvalExperiment } from "@/lib/types";
-import { SELECT, NoExperiment } from "@/components/eval/shared";
-import { CasesTab } from "@/components/eval/CasesTab";
-import { ExperimentsTab } from "@/components/eval/ExperimentsTab";
-import { ProgressTab } from "@/components/eval/ProgressTab";
-import { ResultsTab } from "@/components/eval/ResultsTab";
-import { JudgesTab } from "@/components/eval/JudgesTab";
-import { ExportTab } from "@/components/eval/ExportTab";
 
-/** Evaluation section (WP7 FR-32 - FR-35): cases, experiments, progress, results, judges, export. */
-const TABS = ["cases", "experiments", "progress", "results", "judges", "export"];
-
+/**
+ * Evaluation section (WP7 FR-32 - FR-35, D-075): the list of experiments; one row opens the experiment.
+ * The reference cases are a library of their own and sit behind the switch above the list.
+ */
 export default function EvalPage() {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const stored = useCurrentProject();
   const projects = useQuery({ queryKey: ["projects"], queryFn: api.projects });
   // only real projects scope the page; "all" and "without project" show every experiment (D-053)
@@ -30,72 +30,136 @@ export default function EvalPage() {
     queryFn: () => evalApi.experiments(project?.project_id),
     refetchInterval: 5000,
   });
+  const cases = useQuery({ queryKey: ["eval", "cases"], queryFn: evalApi.cases });
+  const [status, setStatus] = useState("all");
+  const [text, setText] = useState("");
+  const legacy = legacyEvalRedirect(params);
+  if (legacy) return <Navigate to={legacy} replace />;
+
+  const view = params.get("view") === "cases" ? "cases" : "experiments";
   const list = experiments.data ?? [];
-  const requested = params.get("exp") ?? "";
-  const current = list.some((x) => x.id === requested) ? requested : defaultExperiment(list);
-  const tab = TABS.includes(params.get("tab") ?? "") ? (params.get("tab") as string) : "experiments";
-  const unit = params.get("unit") ?? "";
-  /** One place that changes the context; switching the experiment drops a unit focus of the old one. */
-  const go = (next: { exp?: string; tab?: string; unit?: string }) => {
-    const exp = next.exp ?? current;
-    const q: Record<string, string> = { tab: next.tab ?? tab };
-    if (exp) q.exp = exp;
-    const u = next.exp && next.exp !== current ? "" : next.unit ?? unit;
-    if (u) q.unit = u;
-    setParams(q);
-  };
-  const exp = list.find((x) => x.id === current);
+  const needle = text.trim().toLowerCase();
+  const shown = list.filter(
+    (x) => STATUS_FILTERS[status].match(x.status) && (!needle || `${x.id} ${x.title} ${x.cases.join(" ")}`.toLowerCase().includes(needle)),
+  );
   return (
-    <AppShell >
+    <AppShell>
       <PageHeader
         crumb={project ? `Project · ${project.name}` : "All projects"}
         title="Evaluation"
         description="Experiments Q1–Q10: the historical MAL-LLM process against the new copilots on the reference cases."
+        actions={
+          <Button asChild>
+            <Link to="/eval/new"><Plus className="mr-1 h-4 w-4" /> New experiment</Link>
+          </Button>
+        }
       />
       <div className="mx-auto max-w-workspace space-y-4 px-6 py-6 lg:px-8">
-        <Tabs value={tab} onValueChange={(t) => go({ tab: t })}>
-          <TabsList>
-            {TABS.map((t) => (
-              <TabsTrigger key={t} value={t} className="capitalize">{t}</TabsTrigger>
-            ))}
-          </TabsList>
-          {tab !== "cases" && <ExperimentContext list={list} exp={exp} onSelect={(id) => go({ exp: id })} />}
-          <TabsContent value="cases"><CasesTab /></TabsContent>
-          <TabsContent value="experiments">
-            <ExperimentsTab current={current} project={project} onSelect={(id) => go({ exp: id })} onProgress={() => go({ tab: "progress" })} />
-          </TabsContent>
-          {/* keyed by the experiment: filters and table choices of one experiment never carry over to another */}
-          <TabsContent value="progress">{current ? <ProgressTab key={current} id={current} unitFilter={unit} setUnitFilter={(u) => go({ unit: u })} /> : <NoExperiment />}</TabsContent>
-          <TabsContent value="results">{current ? <ResultsTab key={current} id={current} all={list} /> : <NoExperiment />}</TabsContent>
-          <TabsContent value="judges">{current ? <JudgesTab key={current} id={current} /> : <NoExperiment />}</TabsContent>
-          <TabsContent value="export">{current ? <ExportTab key={current} id={current} /> : <NoExperiment />}</TabsContent>
-        </Tabs>
+        <div className="flex flex-wrap items-center gap-3">
+          <Segmented
+            label="Show"
+            value={view}
+            options={[
+              { value: "experiments", label: `Experiments · ${list.length}` },
+              { value: "cases", label: `Reference cases · ${cases.data?.length ?? "–"}` },
+            ]}
+            onChange={(v) => setParams(v === "cases" ? { view: "cases" } : {})}
+          />
+          {view === "experiments" && (
+            <>
+              <span className="flex-1" />
+              <Segmented
+                label="Status"
+                value={status}
+                options={Object.entries(STATUS_FILTERS).map(([value, f]) => ({ value, label: f.label }))}
+                onChange={setStatus}
+              />
+              <Input aria-label="Filter experiments" placeholder="Filter…" value={text} onChange={(e) => setText(e.target.value)} className="w-52" />
+            </>
+          )}
+        </div>
+        {view === "cases" ? (
+          <CasesTab />
+        ) : !list.length && !experiments.isLoading ? (
+          <EmptyState>
+            No experiment yet. <Link className="link" to="/eval/new">Create one from a template</Link>.
+          </EmptyState>
+        ) : (
+          <ExperimentTable rows={shown} onOpen={(id) => navigate(evalLink(id))} />
+        )}
       </div>
     </AppShell>
   );
 }
 
-/** The experiment every tab refers to, shown above the tab content so the context is never implicit. */
-function ExperimentContext({ list, exp, onSelect }: { list: EvalExperiment[]; exp: EvalExperiment | undefined; onSelect: (id: string) => void }) {
+function Segmented({ label, value, options, onChange }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (v: string) => void }) {
   return (
-    <section className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm" aria-label="Selected experiment">
-      <Label htmlFor="eval-exp" className="font-medium">Experiment</Label>
-      <select id="eval-exp" className={SELECT} value={exp?.id ?? ""} onChange={(e) => onSelect(e.target.value)}>
-        {list.map((x) => (
-          <option key={x.id} value={x.id}>{x.id} · {x.status}</option>
-        ))}
-        {!list.length && <option value="">none yet</option>}
-      </select>
-      {exp && (
-        <>
-          <Badge variant={exp.status === "running" ? "default" : "outline"} className="capitalize">{exp.status}</Badge>
-          <span className="min-w-0 flex-1 truncate text-muted-foreground" title={exp.question}>{exp.title}</span>
-          <span className="text-muted-foreground">cases {exp.cases.join(", ") || "–"} · conditions {exp.conditions.map((c) => c.id).join(", ")}</span>
-          {exp.project_id && (
-            <Link className="link" to={`/?project=${encodeURIComponent(exp.project_id)}`}>runs in its project</Link>
+    <div role="radiogroup" aria-label={label} className="inline-flex rounded-md border border-border p-0.5">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={`rounded px-3 py-1 text-[13px] font-medium ${value === o.value ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ExperimentTable({ rows, onOpen }: { rows: EvalExperiment[]; onOpen: (id: string) => void }) {
+  return (
+    <div className="overflow-auto rounded-lg border border-border bg-card">
+      <table className="w-full text-sm" aria-label="Experiments">
+        <thead>
+          <tr className="border-b border-border text-left text-xs text-muted-foreground">
+            <th className="px-3 py-2 font-medium">Experiment</th>
+            <th className="px-3 py-2 font-medium">Status</th>
+            <th className="px-3 py-2 font-medium">Progress</th>
+            <th className="px-3 py-2 font-medium">Cases</th>
+            <th className="px-3 py-2 font-medium">Conditions</th>
+            <th className="px-3 py-2 font-medium">Judges</th>
+            <th className="px-3 py-2 font-medium">Last activity</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((x) => {
+            const p = unitProgress(x);
+            return (
+              <tr key={x.id} className="cursor-pointer border-b border-border/60 last:border-0 hover:bg-muted/50" onClick={() => onOpen(x.id)}>
+                <td className="px-3 py-2.5">
+                  <Link className="font-medium text-foreground hover:underline" to={evalLink(x.id)} onClick={(e) => e.stopPropagation()}>{x.id}</Link>
+                  <div className="max-w-md truncate text-xs text-muted-foreground" title={x.question}>{x.title}</div>
+                </td>
+                <td className="px-3 py-2.5"><ExperimentStatusChip exp={x} /></td>
+                <td className="w-48 px-3 py-2.5">
+                  {p.total ? (
+                    <>
+                      <div className="h-1.5 overflow-hidden rounded bg-muted" role="progressbar" aria-label={`${x.id} progress`} aria-valuemin={0} aria-valuemax={p.total} aria-valuenow={p.done}>
+                        <div className="h-full bg-primary" style={{ width: `${(100 * p.done) / p.total}%` }} />
+                      </div>
+                      <div className="mt-1 font-mono text-xs text-muted-foreground">{p.done} / {p.total} {x.last_start_pilot ? "pilot units" : "units"}</div>
+                    </>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">not started</span>
+                  )}
+                </td>
+                <td className="px-3 py-2.5 font-mono text-xs">{x.cases.join(" ") || "–"}</td>
+                <td className="px-3 py-2.5 tabular-nums">{x.conditions.length}</td>
+                <td className="px-3 py-2.5 tabular-nums">{x.judges.length || "–"}</td>
+                <td className="px-3 py-2.5 text-xs text-muted-foreground">{formatTime(x.heartbeat_at)}</td>
+              </tr>
+            );
+          })}
+          {!rows.length && (
+            <tr><td colSpan={7} className="px-3 py-6 text-center text-sm text-muted-foreground">No experiment matches the filter.</td></tr>
           )}
-        </>
-      )}
-    </section>
+        </tbody>
+      </table>
+    </div>
   );
 }

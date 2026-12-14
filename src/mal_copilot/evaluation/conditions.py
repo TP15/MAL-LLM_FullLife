@@ -28,8 +28,8 @@ def resolve_provider(level: str, settings: Settings) -> str:
 def generator_models(provider: str, settings: Settings) -> dict[str, str]:
     """Main and cheap model of ``provider`` as configured (the server's choice for its own provider)."""
     if provider != "fake" and provider == settings.eval_main_provider:
-        # the pinned main model of the evaluation (D-071), whatever provider ordinary runs use
-        return {"main": settings.eval_main_model, "cheap": DEFAULT_MODELS[provider][1]}
+        # the pinned models of the evaluation (D-071, D-076), whatever provider ordinary runs use
+        return {"main": settings.eval_main_model, "cheap": settings.eval_cheap_model}
     if provider == settings.llm_provider:
         return {"main": settings.main_model(), "cheap": settings.cheap_model()}
     main, cheap = DEFAULT_MODELS[provider]

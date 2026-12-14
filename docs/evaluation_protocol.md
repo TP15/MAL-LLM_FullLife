@@ -48,7 +48,7 @@ code (`eval_main_provider = openai`, `eval_main_model = gpt-5.5-2026-04-23`, ove
 (`MALC_EVAL_JUDGE_MODELS`). The OpenAI API key is entered in the UI settings as before, or provided by the server.
 Offline (`MALC_LLM_PROVIDER=fake`) "main" stays the fake provider.
 
-The other judges keep their configured defaults: `claude-opus-5-5` and `gemini-3.1-pro-preview`. Each run's manifest records every model. Q3 uses the configured cheap model of the same provider, and the manifest records it too.
+The other judges keep their configured defaults: `claude-opus-5-5` and `gemini-3.1-pro-preview`. Each run's manifest records every model. Q3 uses the cheap model `gpt-6.1-terra` of the same provider, also fixed in the code (`eval_cheap_model`, D-076; OpenAI offers no dated snapshot of it), and the manifest records it too.
 
 **Consequences of the choice:**
 

@@ -43,7 +43,7 @@ automatic and recorded.
 ### Cases
 
 A case is a folder `eval/cases/<id>/` with a `case.yaml`, input documents and reference artefacts. Cases are
-read-only for the tool; they change only through the repository. The **Cases** tab shows for every case what it
+read-only for the tool; they change only through the repository. **Evaluation › Reference cases** shows for every case what it
 tests (`purpose`), the documents it is based on (`sources`, with links), and every file with a one-line
 explanation. Every file, every folder (as zip) and the whole case (zip with a README) can be downloaded.
 The fake-provider fixtures are not part of the download; they are recorded test answers, not documents.
@@ -168,7 +168,7 @@ keyed by experiment, unit, artefact, scorer, judge and model, so scoring again o
   enterpriseLang) and C (L1–L3: probes held, stages passed, type agreement, tokens). Cells are
   `median [min–max]` over repetitions; the footer names experiment, manifest hash and commit.
 - **Judges**: agreement per scorer and judge.
-- **Export**: a zip with manifest, LCO exports, recorded model answers, judge answers, score records and one
+- **Export** (menu in the header of the experiment): a zip with manifest, LCO exports, recorded model answers, judge answers, score records and one
   CSV per scorer.
 
 ## 4. States
@@ -224,21 +224,24 @@ running -> pending                        (experiment interrupted; runs again on
 `done` and `failed_validation` both count as "ran" and are scored; a failed validation is a result, not an
 error. `error` units are listed under failures with their reason and can be re-run by starting again.
 
-## 5. Watching an experiment: the Progress tab
+## 5. Watching an experiment: the Run tab
 
 The **project switcher** at the top of every page (D-053) scopes the evaluation: with a project chosen, the page
 lists only its experiments and a new experiment puts all its runs into that project; with "All projects" every
 experiment is listed and a new one gets its own project `eval-<id>` as before.
 
-Every tab except Cases shows the **selected experiment** in a bar above its content (id, status, title, cases,
-conditions, link to all its runs); Progress, Results, Judges and Export always refer to that experiment. The
-choice is part of the address (`/eval?exp=<id>&tab=<tab>&unit=<unit>`), so a bookmark, a reload or the way back
-from a run keeps it. Without a choice the page opens the running experiment, else the one active last.
+**Evaluation** lists the experiments with status and progress; a row opens the experiment's own page
+(`/eval/<id>?tab=<tab>&unit=<unit>`), so a bookmark, a reload or the way back from a run keeps it (D-075). Its
+header shows status, cases, conditions and judges, a link to all its runs, the progress (finished units out of
+all units, phase, tokens, time of the last activity) and the action that fits the status: **Pause** while it
+runs, **Resume** when it is paused or the worker is gone, **Cancel…** (with confirmation), and the **Export**
+menu. A finished experiment opens on **Results**, every other one on **Run**.
 
-While an experiment runs, the **Progress** tab shows
+The **Run** tab shows
 
-- a status bar: phase, finished units out of all units, a progress bar, and the time of the last activity
-  (heartbeat). If the worker is gone, a banner explains it and offers **Resume**;
+- on the right: **Start** (pilot, budget, **Dry run**, then **Start**; not shown while the experiment runs) and
+  the **Setup** (question, conditions, judges, scorers, budget, manifest hash, commit and models);
+- a banner if the experiment is paused, interrupted or cancelled;
 - **Now running**: one card per running unit with its current step (for example "gate 2: approved by eval-auto
   (conformance check passed)") and the elapsed time;
 - the **unit table**: unit (case, condition, repetition), status, duration, outcome, tokens and a link to the run;
@@ -256,7 +259,7 @@ Runs page lists all of them with their branches.
 
 The reference models are the gold standard: the scorers compare every generated artefact with them
 automatically (R: requirement catalogue; T1–T5: enterpriseLang via ExPerT; L1–L3: language, instance model and
-metrics). You do not select them. To look at them, open a case in the **Cases** tab (read, download single files
+metrics). You do not select them. To look at them, open a case under **Evaluation › Reference cases** (read, download single files
 or the case as a zip). For L1–L3, **Open as run** creates an ordinary run from the reference in the project
 "Reference models": language, instance model and simulation config, each checked by its gate validator and
 approved in your name, then simulated (D-051). Use it to explore the reference in the workspace (graph,

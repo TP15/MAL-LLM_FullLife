@@ -3,7 +3,7 @@ import { USE_CASE_INPUT, useCaseRunName } from "./useCase";
 import { attributeArtifact } from "./attribution";
 import { cdf } from "./cdf";
 import { decisionsFor, matches, splitInstanceStep } from "./elements";
-import { defaultExperiment, evalLink } from "./evalContext";
+import { asTab, defaultTab, evalLink, legacyEvalRedirect, unitProgress } from "./evalContext";
 import { buildOverrides, factorApplies, fromTemplate, offline, plan, problems } from "./experimentForm";
 import { clearKeys, llmHeaders, llmReady, loadSettings, saveSettings } from "./settings";
 import type { DesignDecision, EvalExperiment, EvalTemplate, StageArtifact, TokenLedgerEntry, TraceResult } from "./types";
@@ -135,19 +135,36 @@ describe("experiment form", () => {
 });
 
 describe("evaluation context", () => {
-  const exp = (id: string, status: EvalExperiment["status"], heartbeat_at: string | null = null) =>
-    ({ id, status, heartbeat_at }) as EvalExperiment;
+  it("opens a finished experiment on its results, every other one on the run tab", () => {
+    expect(defaultTab("finished")).toBe("results");
+    expect(defaultTab("running")).toBe("run");
+    expect(defaultTab(undefined)).toBe("run");
+  });
 
-  it("opens the running experiment, else the one active last, else the newest", () => {
-    expect(defaultExperiment([])).toBe("");
-    expect(defaultExperiment([exp("A", "created"), exp("B", "running"), exp("C", "finished", "2026-12-12T10:00:00Z")])).toBe("B");
-    expect(defaultExperiment([exp("A", "finished", "2026-12-11T10:00:00Z"), exp("B", "created", "2026-12-12T10:00:00Z"), exp("C", "created")])).toBe("B");
-    expect(defaultExperiment([exp("A", "created"), exp("B", "created")])).toBe("B");
+  it("maps the tabs of the former single page", () => {
+    expect(asTab("progress")).toBe("run");
+    expect(asTab("export")).toBe("run");
+    expect(asTab("judges")).toBe("judges");
+    expect(asTab("cases")).toBeNull();
+    expect(asTab(null)).toBeNull();
   });
 
   it("links to a tab and unit of an experiment", () => {
-    expect(evalLink("Q1 a", "progress", "pilot|R|x|1")).toBe("/eval?exp=Q1+a&tab=progress&unit=pilot%7CR%7Cx%7C1");
-    expect(evalLink("Q1")).toBe("/eval?exp=Q1&tab=progress");
+    expect(evalLink("Q1 a", "run", "pilot|R|x|1")).toBe("/eval/Q1%20a?tab=run&unit=pilot%7CR%7Cx%7C1");
+    expect(evalLink("Q1")).toBe("/eval/Q1?tab=run");
+  });
+
+  it("redirects old links to the experiment page", () => {
+    expect(legacyEvalRedirect(new URLSearchParams("exp=Q1&tab=progress&unit=u1"))).toBe("/eval/Q1?tab=run&unit=u1");
+    expect(legacyEvalRedirect(new URLSearchParams("tab=experiments"))).toBeNull();
+  });
+
+  it("counts the units of the last start", () => {
+    const base = { units: { done: 3, running: 1, failed_validation: 1 }, pilot_units: { done: 2 } } as unknown as EvalExperiment;
+    expect(unitProgress({ ...base, last_start_pilot: false })).toEqual({ done: 4, total: 5 });
+    expect(unitProgress({ ...base, last_start_pilot: true })).toEqual({ done: 2, total: 2 });
+    const unit = (unit_id: string, status: string, pilot = false) => ({ unit_id, status, pilot }) as NonNullable<EvalExperiment["unit_list"]>[number];
+    expect(unitProgress({ ...base, last_start_pilot: false, unit_list: [unit("a", "done"), unit("fixed:x", "done"), unit("b", "running"), unit("c", "done", true)] })).toEqual({ done: 1, total: 2 });
   });
 });
 

@@ -170,6 +170,7 @@ FIELDS: tuple[Field, ...] = (
     ),
     Field("eval_main_provider", G_EVAL, "Main provider", 'Provider of the factor level "main" (D-071).'),
     Field("eval_main_model", G_EVAL, "Main model", 'Model of the factor level "main" (D-070, D-071).'),
+    Field("eval_cheap_model", G_EVAL, "Cheap model", 'Model of the factor level "cheap" (Q3, D-076).'),
     Field("eval_judge_temperature", G_EVAL, "Judge temperature", "Empty for models that reject one.", 0, 2),
     Field(
         "eval_judge_temperatures",

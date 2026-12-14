@@ -1,6 +1,6 @@
-import { AlertTriangle, Check, CircleDashed, CircleDot, Clock, Lock, RotateCcw, XCircle, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Check, CircleDashed, CircleDot, Clock, Lock, Pause, RotateCcw, XCircle, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { StageStatus, ValidationResult } from "@/lib/types";
+import type { EvalExperiment, StageStatus, ValidationResult } from "@/lib/types";
 
 // Status is never shown by colour alone: every chip has an icon and a word (UI spec §3).
 const STAGE: Record<StageStatus | "locked", { label: string; icon: LucideIcon; tone: string }> = {
@@ -75,4 +75,26 @@ export function ValidationChip({ result }: { result: ValidationResult | null | u
 
 export function Pill({ children, className }: { children: React.ReactNode; className?: string }) {
   return <span className={cn(chip, "border-border text-muted-foreground", className)}>{children}</span>;
+}
+
+const EXPERIMENT: Record<EvalExperiment["status"] | "pilot", { label: string; icon: LucideIcon; tone: string }> = {
+  created: { label: "Draft", icon: CircleDashed, tone: "text-muted-foreground bg-muted" },
+  pilot: { label: "Pilot done", icon: CircleDashed, tone: "text-link bg-primary/10" },
+  running: { label: "Running", icon: CircleDot, tone: "text-link bg-primary/15" },
+  paused: { label: "Paused", icon: Pause, tone: "text-warn border-warn/40 bg-warn/10" },
+  interrupted: { label: "Interrupted", icon: AlertTriangle, tone: "text-warn border-warn/40 bg-warn/10" },
+  cancelled: { label: "Cancelled", icon: XCircle, tone: "text-muted-foreground bg-muted" },
+  finished: { label: "Done", icon: Check, tone: "text-ok border-ok/40 bg-ok/10" },
+};
+
+/** Status of an evaluation experiment (D-075); a draft whose pilot has run says so. */
+export function ExperimentStatusChip({ exp, className }: { exp: Pick<EvalExperiment, "status" | "last_start_pilot" | "pilot_units">; className?: string }) {
+  const piloted = exp.status === "created" && !!exp.last_start_pilot && Object.keys(exp.pilot_units ?? {}).length > 0;
+  const s = EXPERIMENT[piloted ? "pilot" : exp.status] ?? EXPERIMENT.created;
+  return (
+    <span className={cn(chip, s.tone, className)}>
+      <s.icon className="h-3 w-3" aria-hidden />
+      {s.label}
+    </span>
+  );
 }

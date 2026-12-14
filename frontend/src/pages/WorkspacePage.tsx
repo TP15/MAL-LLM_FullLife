@@ -136,7 +136,7 @@ export default function WorkspacePage() {
             {lco.eval_tag && (
               <Banner tone="info" title={`Evaluation run (experiment ${lco.eval_tag.experiment_id}, unit ${lco.eval_tag.unit_id})`}>
                 This run was created by the evaluation module. Any gate it passed was approved by eval-auto only after a passing validator result. Treat it as read-only so the experiment stays reproducible.{" "}
-                <Link className="link" to={evalLink(lco.eval_tag.experiment_id, "progress", lco.eval_tag.unit_id)}>Back to the experiment</Link>
+                <Link className="link" to={evalLink(lco.eval_tag.experiment_id, "run", lco.eval_tag.unit_id)}>Back to the experiment</Link>
               </Banner>
             )}
             {switched && (

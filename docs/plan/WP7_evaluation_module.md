@@ -164,10 +164,14 @@ All scorers are pure functions over stored artefacts plus, where named, judge ca
 ### 4.7 UI: Evaluation section
 - **FR-32** New top-level route `/eval` reachable from the header (next to the run selector). It does not appear
   inside the stage stepper of a run.
-- **FR-33** Tabs: **Cases** (FR-6) · **Experiments** (list, create from template Q1–Q10, dry run FR-14, start,
-  pause, cancel) · **Progress** (units by status, current cost vs. budget, failures with reason) ·
-  **Results** (tables FR-30, charts FR-31, filter by provider / judge / mode) · **Judges** (agreement FR-24,
-  uncertain decisions with the three answers side by side, self vs. other) · **Export** (FR-28).
+- **FR-33** List and detail (D-075). `/eval` lists the experiments (status, progress, cases, conditions,
+  judges; filter by status and text) with **New experiment**; a switch shows the **Reference cases** (FR-6)
+  instead. `/eval/new` creates an experiment from template Q1–Q10 and opens it. `/eval/<id>` is one
+  experiment: header with status, progress and the action that fits the status (pause, resume, cancel with
+  confirmation) and the **Export** menu (FR-28); tabs **Run** (dry run FR-14 and start, units by status,
+  current cost vs. budget, failures with reason, activity log, setup and manifest) · **Results** (tables FR-30,
+  charts FR-31) · **Judges** (agreement FR-24, uncertain decisions with the three answers side by side, self
+  vs. other). A finished experiment opens on Results. Old addresses `/eval?exp=…&tab=…` redirect.
 - **FR-34** Every result cell links to its unit: the evaluation run opens in the normal workspace (read-only
   banner "evaluation run") so that artefacts, decisions and context can be inspected.
 - **FR-35** API keys for judges use the same mechanism as generators (UI_spec §10): per-request headers, one
@@ -358,6 +362,12 @@ frontend/src/routes/eval/…
   `test_retrieval_on_is_refused_when_retrieval_is_not_available`,
   `test_openai_judge_sends_no_temperature_by_default`, `test_openai_strict_schema_*`,
   `test_export_is_deterministic_and_complete`.
+- [x] **M30 Evaluation as list and experiment page (D-075); cheap model fixed (D-076).** `/eval` list with
+  reference cases behind a switch, `/eval/new` form page, `/eval/<id>` with header actions and the tabs Run,
+  Results, Judges (FR-33). The factor level "cheap" on the main provider is `eval_cheap_model`
+  (`gpt-6.1-terra`), independent of the cheap model of ordinary runs; editable on *Server settings*.
+  *Check:* `frontend/e2e/resets.spec.ts`, `lib.test.ts` (evaluation context),
+  `test_evaluation_main_is_pinned_without_any_deployment_setting`.
 
 ## 8. Definition of done
 M1–M9 ticked; Q1–Q10 runnable from UI and CLI with the fake provider; tables A–C reproduce the ER 2025
