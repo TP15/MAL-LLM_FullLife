@@ -664,3 +664,14 @@ reference and the judge status. (5) Found while checking the other templates: a 
 manifest's retrieval is "on". Consequence for the paper: runs made before this decision have no commit and
 OpenAI baseline failures caused by the harness; Q1 is re-created rather than patched.
 
+### D-068 Q3 on the MITRE cases with the cheap model; case R stays — ACCEPTED (owner, December 2026)
+In the first Q1 run every copilot run compiled case R on the first attempt with the main model of all three
+providers, so the repair loop never ran; Q3 on R with the main model would compare repair budgets that are
+never used. Decision: Q3 runs T1–T5 (harder, prose input) with the provider's cheap model, selected by a new
+factor `model` (`main` | `cheap`, default `main`). The first-attempt rate of the main model is reported from
+Q1/Q2 (compiler scorer, attempts), so the paper states both: how often a strong model needs repair, and what
+repair recovers when first attempts fail. Case R saturates the requirement measure (all conditions at 0-3
+missing requirements of 20, REQ-15 strict fails for every pipeline because none uses the name "AuthData"); it
+is kept unchanged because it is the only case with published ER 2025 syntax and semantic error counts. Q1
+answers the syntax question; the semantic quality claim rests on Q2 (ExPerT on T1–T5).
+

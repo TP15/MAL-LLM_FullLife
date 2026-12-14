@@ -239,3 +239,17 @@ def test_retrieval_on_is_refused_when_retrieval_is_not_available(engine, setting
     with pytest.raises(ExperimentError) as err:
         engine.create("Q4", {"judges": []}, "q4-no-rag")
     assert err.value.code == "RETRIEVAL_UNAVAILABLE"
+
+
+def test_model_factor_picks_the_cheap_model(settings):
+    """D-068: Q3 generates with the provider's cheap model."""
+    import yaml
+
+    from mal_copilot.evaluation.conditions import expand_conditions
+    from mal_copilot.evaluation.models import ExperimentSpec
+
+    q3 = ExperimentSpec.model_validate(yaml.safe_load((ROOT / "eval/experiments/Q3.yaml").read_text()))
+    conditions = expand_conditions(q3, settings)
+    assert q3.cases == ["T1", "T2", "T3", "T4", "T5"]
+    assert {c.model for c in conditions} == {settings.cheap_model()}
+    assert [c.id for c in conditions] == ["0", "3-patch", "3-full"]

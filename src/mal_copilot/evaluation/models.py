@@ -28,6 +28,7 @@ UnitStatus = Literal[
 Pipeline = Literal["copilot", "baseline"]
 Retrieval = Literal["default", "on", "off"]
 Mode = Literal["full", "artifact_only", "no_decisions"]
+Tier = Literal["main", "cheap"]
 #: ``interrupted``: the worker that ran the experiment is gone (server restart, instance shutdown);
 #: finished units are kept and Start resumes the rest (D-048).
 ExperimentStatus = Literal["created", "running", "paused", "interrupted", "cancelled", "finished"]
@@ -49,6 +50,8 @@ class Factors(_Model):
     """Factor levels; the conditions are their cartesian product (in this field order)."""
 
     provider: list[str] = Field(default_factory=lambda: ["main"])  # "main" = MALC_LLM_PROVIDER
+    #: the provider's main or cheap model as generator (D-068: Q3 needs first-attempt failures)
+    model: list[Tier] = Field(default_factory=lambda: list[Tier](["main"]))
     pipeline: list[Pipeline] = Field(default_factory=lambda: list[Pipeline](["copilot"]))
     #: "default" | "0" | "<n>-patch" | "<n>-full"
     repair: list[str] = Field(default_factory=lambda: ["default"])

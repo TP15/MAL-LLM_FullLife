@@ -2,7 +2,7 @@
 // override object the API always took, so templates and the backend stay unchanged.
 import type { EvalTemplate } from "@/lib/types";
 
-export type FactorKey = "provider" | "pipeline" | "repair" | "retrieval" | "context_mode";
+export type FactorKey = "provider" | "model" | "pipeline" | "repair" | "retrieval" | "context_mode";
 
 export interface ExperimentFormState {
   repetitions: number;
@@ -11,7 +11,7 @@ export interface ExperimentFormState {
   judges: string[];
 }
 
-export const FACTOR_KEYS: FactorKey[] = ["provider", "pipeline", "repair", "retrieval", "context_mode"];
+export const FACTOR_KEYS: FactorKey[] = ["provider", "model", "pipeline", "repair", "retrieval", "context_mode"];
 export const GENERATORS = ["main", "gemini", "anthropic", "openai", "fake"];
 export const JUDGES = ["gemini", "anthropic", "openai"];
 export const FAKE_JUDGES = ["fake-a", "fake-b", "fake-c"];
@@ -19,6 +19,7 @@ export const FAKE_JUDGES = ["fake-a", "fake-b", "fake-c"];
 /** Levels offered per factor; levels a template uses are always offered too. */
 export const FACTOR_OPTIONS: Record<FactorKey, string[]> = {
   provider: GENERATORS,
+  model: ["main", "cheap"],
   pipeline: ["copilot", "baseline"],
   repair: ["default", "0", "1", "3", "3-patch", "3-full", "5-patch"],
   retrieval: ["default", "on", "off"],

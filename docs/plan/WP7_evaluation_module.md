@@ -82,7 +82,7 @@ and the automatic gate approval differ. The evaluation never changes the behavio
 | Q1 | R | 3 providers × {new stage 1, historical baseline} | 5 | compiler, requirements (3 judges), time, size |
 | Q2 | T1–T5 | 3 providers × new stage 1 | 5 | compiler, ExPerT (3 judges), Jaccard vs ER 2025 output |
 | Q2b | ER 2025 outputs of R and T | no generation | – | requirements and ExPerT (3 judges) |
-| Q3 | R, T1–T5 | main provider × repair {0, 3 patch, 3 full} | 5 | compiler, attempts, tokens, latency |
+| Q3 | T1–T5 (D-068) | main provider, cheap model × repair {0, 3 patch, 3 full} | 5 | compiler, attempts, tokens, latency |
 | Q4 | R, T1–T5 | main provider × retrieval {on, off} | 5 | as Q1 / Q2 |
 | Q6 | L1–L3 | context mode {full, artifact_only, no_decisions}; stage 1 fixed | 5 | probes, validity |
 | Q7 | L1–L3 | full; override one probe decision, regenerate stages 2–3 | 5 | probes, context membership, report citations |
@@ -348,7 +348,9 @@ frontend/src/routes/eval/…
   shown (log, Judges and Results tabs, "Score again") and left out of the agreement's judge list; OpenAI
   structured output strict; manifest with commit build argument, explicit temperatures and retrieval; export
   with tables A-C, ER 2025 reference and judge status; retrieval "on" refused without an index.
-  *Check:* `test_a_failing_judge_is_reported_not_silently_dropped`,
+  Q3 on T1–T5 with the cheap model (new factor `model`: main | cheap); case R kept for the ER 2025
+  comparison (D-068).
+  *Check:* `test_a_failing_judge_is_reported_not_silently_dropped`, `test_model_factor_picks_the_cheap_model`,
   `test_retrieval_on_is_refused_when_retrieval_is_not_available`,
   `test_openai_judge_sends_no_temperature_by_default`, `test_openai_strict_schema_*`,
   `test_export_is_deterministic_and_complete`.

@@ -44,6 +44,7 @@ def expand_conditions(spec: ExperimentSpec, settings: Settings) -> list[Conditio
     f = spec.factors
     axes: list[tuple[str, list[Any]]] = [
         ("provider", [resolve_provider(p, settings) for p in f.provider]),
+        ("model", list(f.model)),
         ("pipeline", list(f.pipeline)),
         ("repair", list(f.repair)),
         ("retrieval", list(f.retrieval)),
@@ -59,7 +60,7 @@ def expand_conditions(spec: ExperimentSpec, settings: Settings) -> list[Conditio
             Condition(
                 id=label,
                 provider=values["provider"],
-                model=generator_models(values["provider"], settings)["main"],
+                model=generator_models(values["provider"], settings)[values["model"]],
                 pipeline=values["pipeline"],
                 repair_budget=budget,
                 repair_strategy=strategy,
