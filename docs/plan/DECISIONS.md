@@ -692,3 +692,13 @@ a calibration column only. (4) Q6b: small repetition of Q6 (L1, full vs. artifac
 family, because a reviewer will ask whether the context gain depends on one model. (5) Offline fixtures of
 the baseline for T1-T5 are converted from the ER 2025 outputs (`eval/tools/baseline_fixture_from_mal.py`).
 
+### D-070 Main model of the evaluation: GPT-5.5, snapshot gpt-5.5-2026-04-23 — ACCEPTED (owner, December 2026)
+Chosen by the criteria of D-069 before Q2 runs: a pinned non-preview version (Gemini 3.1 Pro is still a preview;
+GPT-5.5 has the dated snapshot `gpt-5.5-2026-04-23`), availability through the revision, cost. Consequences:
+the headline judges are Claude and Gemini, both at temperature 0; the OpenAI judge (no temperature, D-067) is
+the self-family judge and only measures self-preference; Gemini, a preview, serves only as a judge whose
+answers are cached. The evaluation server runs with `MALC_LLM_PROVIDER=openai`,
+`MALC_MODEL_MAIN=gpt-5.5-2026-04-23` (`deploy/deploy.sh`: `MODEL_MAIN`) and
+`MALC_EVAL_JUDGE_MODELS={"openai":"gpt-5.5-2026-04-23"}`; the snapshot is selectable in the UI. Q6b runs with
+Claude as the second family. The Q1 pilot checks the models in the manifest.
+

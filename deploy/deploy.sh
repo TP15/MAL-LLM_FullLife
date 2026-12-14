@@ -21,6 +21,7 @@ REGION="${REGION:-europe-west1}"
 SERVICE="${SERVICE:-mal-copilot-api}"
 BUCKET="${BUCKET:-${PROJECT_ID}-mal-copilot}"
 PROVIDER="${PROVIDER:-gemini}"                 # default provider: gemini | anthropic | openai
+MODEL_MAIN="${MODEL_MAIN:-}"                   # pinned main model, e.g. gpt-5.5-2026-04-23 (evaluation, D-070)
 VERTEX_LOCATION="${VERTEX_LOCATION:-global}"
 WITH_RAG="${WITH_RAG:-false}"                  # true: CAPEC retrieval as in MAL-LLM (larger image)
 ACCESS="${ACCESS:-token}"                      # token | iap | private | public
@@ -49,6 +50,7 @@ if [ "$DEMO" = "true" ]; then
   SECRETS=""
 else
   ENV_VARS="${ENV_VARS},MALC_LLM_PROVIDER=${PROVIDER}"
+  [ -n "$MODEL_MAIN" ] && ENV_VARS="${ENV_VARS},MALC_MODEL_MAIN=${MODEL_MAIN}"
 fi
 
 case "$ACCESS" in

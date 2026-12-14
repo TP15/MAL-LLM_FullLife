@@ -33,13 +33,27 @@ The Q1 results are known. The choice must not depend on them in either direction
 | Claude Opus 5.5 | `claude-opus-5-5` | Generally available |
 | GPT-5.5 | `gpt-5.5-2026-04-23` (dated snapshot) | Snapshot listed by OpenAI; $5 / $30 per million input / output tokens |
 
-**Decision:** _pending, to be filled in by the owner before Q2 runs._
+**Decision (owner, 14 December 2026, D-070):** GPT-5.5, pinned snapshot **`gpt-5.5-2026-04-23`**.
+
+Reasons:
+
+- It is the only candidate with a dated snapshot.
+- The headline judges (Claude and Gemini) both run at temperature 0. The OpenAI judge, which cannot run at temperature 0, only measures self-preference.
+- The preview model Gemini serves only as a judge. Its answers are cached, so scores can be recomputed offline even if the model is withdrawn.
+
+Configuration of the evaluation server:
+
+- `MALC_LLM_PROVIDER=openai`
+- `MALC_MODEL_MAIN=gpt-5.5-2026-04-23` (with `deploy/deploy.sh`: `PROVIDER=openai MODEL_MAIN=gpt-5.5-2026-04-23`)
+- The OpenAI judge pinned to the same snapshot: `MALC_EVAL_JUDGE_MODELS={"openai":"gpt-5.5-2026-04-23"}`
+
+The other judges keep their configured defaults: `claude-opus-5-5` and `gemini-3.1-pro-preview`. Each run's manifest records every model. Q3 uses the configured cheap model of the same provider, and the manifest records it too.
 
 **Consequences of the choice:**
 
 - **Headline judges:** the headline comes from the two other families (D-043). The judge of the main model's family is reported only as a measure of self-preference.
 - **OpenAI judge:** it runs without a temperature (D-067). As one of the headline judges it is the only non-deterministic one. If OpenAI is the main model, the OpenAI judge is reduced to the self-preference measure.
-- **Q6b:** uses a family other than the main model's. Change `eval/experiments/Q6b.yaml` to match.
+- **Q6b:** uses a family other than the main model's. With GPT-5.5 as main model, Q6b runs with Claude (`anthropic`), as configured.
 
 ## 3. Fixed settings
 
@@ -80,6 +94,7 @@ The Q1 results are known. The choice must not depend on them in either direction
 
 1. **Pilot of Q1** (one unit). In the export, check:
    - `commit` in `manifest.json`
+   - `generator_models.openai.main` and `judge_models.openai` in `manifest.json`, both `gpt-5.5-2026-04-23`
    - `judge_status.json` without failures
    - `tables/A.*` with the ER 2025 rows
 2. **Q1** in full.

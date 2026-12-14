@@ -47,7 +47,8 @@ EXTRA_MODELS: dict[str, tuple[str, ...]] = {
         "gemini-3.5-flash-lite",
     ),
     "anthropic": ("claude-fable-5-2", "claude-haiku-5-5"),
-    "openai": ("gpt-6.3-astra", "gpt-6.2-sol"),
+    # gpt-5.5-2026-04-23: pinned main model of the evaluation (D-070)
+    "openai": ("gpt-6.3-astra", "gpt-6.2-sol", "gpt-5.5-2026-04-23"),
     "fake": (),
 }
 
