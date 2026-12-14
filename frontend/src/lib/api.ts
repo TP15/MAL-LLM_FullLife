@@ -35,6 +35,7 @@ import type {
 
 /** Plain-language messages for the protocol's error codes (UI spec §9). */
 export const ERROR_MESSAGES: Record<string, string> = {
+  RUN_IN_EXPERIMENT: "This run belongs to an evaluation experiment and cannot be deleted on its own.",
   ANSWER_SOURCE_MIXED: "This run already has answers from another source (live model or replay set). Switch the replay mode back, or start a new run or a branch.",
   PROVIDER_NOT_CONFIGURED: "A provider of this experiment has no key: enter one in the settings (gear icon).",
   EXPERIMENT_EXISTS: "An experiment with this ID exists already.",
@@ -143,6 +144,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     throw error;
   }
   if (options.raw) return response as unknown as T;
+  if (response.status === 204) return undefined as T; // no body (DELETE), even if a JSON content type is sent
   const type = response.headers.get("content-type") ?? "";
   return (type.includes("application/json") ? response.json() : response.text()) as Promise<T>;
 }
@@ -211,7 +213,8 @@ export const api = {
   createProject: (name: string, description: string) => request<Project>("/v1/projects", { json: { name, description } }),
   updateProject: (id: string, name: string, description: string) =>
     request<Project>(`/v1/projects/${encodeURIComponent(id)}`, { method: "PATCH", json: { name, description } }),
-  deleteProject: (id: string) => request<string>(`/v1/projects/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  deleteProject: (id: string) => request<void>(`/v1/projects/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  deleteRun: (runId: string) => request<void>(run(runId), { method: "DELETE" }),
   moveRun: (runId: string, projectId: string | null) =>
     request<{ run_id: string; project_id: string | null }>(`${run(runId)}/project`, { method: "PUT", json: { project_id: projectId } }),
   createRun: (name: string, prompt: string, files: File[], baseLanguageUrl = "", projectId = "") => {

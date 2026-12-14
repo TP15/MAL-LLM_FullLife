@@ -89,7 +89,8 @@ reachable (its upstream stage is approved); otherwise it is shown locked with a 
 
 ### 4.3 Runs list (`/`)
 Table: run name · created · intent (first line) · stage chips · total tokens · last activity. Actions: open,
-export JSON. "New run" opens a dialog: name, intent text (becomes the immutable user intent), optional files.
+move to project, export JSON, delete (D-063: a confirmation dialog names the run and how many branches stay;
+disabled for runs of an evaluation experiment; a branch of a deleted run shows its parent as "(deleted)"). "New run" opens a dialog: name, intent text (becomes the immutable user intent), optional files.
 Make clear in the dialog that the intent text cannot be edited later.
 
 ---
@@ -280,6 +281,7 @@ All under `/v1`. LLM-calling endpoints accept the headers in §10. Existing `/ge
 | Next-context preview | `GET /runs/{id}/context?stage=…&task=…&focus=…` | WP2 M5 (expose CLI as endpoint) |
 | Token ledger | `GET /runs/{id}/ledger` (`?format=csv`) | WP2 |
 | Export / import | `GET /runs/{id}/export`, `POST /runs/import` | WP2 |
+| Delete run | `DELETE /runs/{id}` (204; 409 `RUN_IN_EXPERIMENT` for evaluation runs) | D-063 |
 | Handoff package | `GET /runs/{id}/handoff/{stage}` (zip) | WP3 M7 |
 | Models | `GET /llm/models` → providers with allowed main/light models | new |
 | Key check | `POST /llm/check` (cheap call, returns ok / error code) | new |

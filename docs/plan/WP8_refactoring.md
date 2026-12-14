@@ -32,3 +32,8 @@ No milestone changes a claim of the paper; behaviour changes are recorded as ADR
   cancelled (evaluation: cancel and new start; stage inputs; dialogs); large pages split. Check: `npm run
   typecheck`, `npm test`, Playwright `demo.spec.ts` and `resets.spec.ts`; rules in `UI_spec.md` §11.
 - [x] **M9 Dead code and stale documentation.** Check: docs reviewed, `ruff`, `mypy`.
+- [x] **M10 Delete runs (D-063, owner request 14 December 2026).** `DELETE /v1/runs/{id}`, CLI
+  `runs delete`, and a delete action with confirmation in the runs list remove the run document and its blobs.
+  Branches keep working (they own copies of their blobs, D-041); runs of an evaluation experiment are refused.
+  The UI client accepts empty 204 answers (this also fixes deleting a project). Check:
+  `tests/unit/test_delete_run.py`, `npm test`, Playwright `delete-run.spec.ts`.

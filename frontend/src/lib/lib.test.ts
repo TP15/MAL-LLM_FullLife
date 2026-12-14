@@ -157,3 +157,16 @@ describe("use case of a run", () => {
     expect(USE_CASE_INPUT.simulation?.file).toBe("analysis");
   });
 });
+
+describe("api request", () => {
+  it("returns nothing for 204 even with a JSON content type (DELETE, D-063)", async () => {
+    const { request } = await import("./api");
+    const original = globalThis.fetch;
+    globalThis.fetch = (async () => new Response(null, { status: 204, headers: { "content-type": "application/json" } })) as typeof fetch;
+    try {
+      await expect(request<void>("/v1/runs/x", { method: "DELETE" })).resolves.toBeUndefined();
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+});

@@ -405,6 +405,8 @@ class RunSummary(_Model):
     run_id: str
     name: str | None = None
     forked_from: ForkOrigin | None = None
+    #: The parent named in ``forked_from`` was deleted (D-063); the branch itself is complete.
+    parent_deleted: bool = False
     eval_tag: EvalTag | None = None
     project_id: str | None = None
     created_at: AwareDatetime

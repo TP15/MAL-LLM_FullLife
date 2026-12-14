@@ -321,6 +321,8 @@ export interface RunSummary {
   run_id: string;
   name: string | null;
   forked_from?: ForkOrigin | null;
+  /** The parent in `forked_from` was deleted (D-063); the branch itself is complete. */
+  parent_deleted?: boolean;
   eval_tag?: EvalTag | null;
   project_id?: string | null;
   created_at: string;

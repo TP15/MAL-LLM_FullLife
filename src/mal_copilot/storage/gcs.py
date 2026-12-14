@@ -11,6 +11,7 @@ Authentication uses Application Default Credentials: the attached service accoun
 
 from __future__ import annotations
 
+import contextlib
 from typing import Any
 
 from mal_copilot.errors import BlobIntegrityError, ConcurrentModification, DuplicateRun
@@ -53,6 +54,11 @@ class GCSBlobStore:
     def exists(self, uri: str) -> bool:
         return bool(self.bucket.blob(self._name(uri)).exists())
 
+    def delete_run(self, run_id: str) -> None:
+        # Blobs and the run document share the folder runs/<id>/; the document is deleted first.
+        for blob in self.bucket.list_blobs(prefix=f"{self.prefix}/runs/{run_id}/"):
+            blob.delete()
+
     def _name(self, uri: str) -> str:
         head = f"gs://{self.bucket_name}/"
         if not uri.startswith(head):
@@ -89,3 +95,9 @@ class GCSDocumentStore:
     def list_ids(self) -> list[str]:
         names = (b.name for b in self.bucket.list_blobs(prefix=f"{self.prefix}/runs/"))
         return [n.split("/")[-2] for n in names if n.endswith("/lco.json")]
+
+    def delete(self, run_id: str) -> None:
+        from google.api_core.exceptions import NotFound
+
+        with contextlib.suppress(NotFound):
+            self.bucket.blob(self._name(run_id)).delete()

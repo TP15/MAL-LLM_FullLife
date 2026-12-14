@@ -132,6 +132,19 @@ def runs_export(run_id: str, out: Path = typer.Option(...), with_blobs: bool = T
     typer.echo(f"exported to {out}")
 
 
+@runs_app.command("delete")
+def runs_delete(
+    run_id: str, yes: bool = typer.Option(False, "--yes", help="delete without asking (D-063)")
+) -> None:
+    c = _copilots()
+    lco = c.repo.get_run(run_id)
+    if not yes:
+        name = lco.name or run_id
+        typer.confirm(f"Delete run {name} and all its artifacts? Branches are kept.", abort=True)
+    c.repo.delete_run(run_id, c.blobs)
+    typer.echo(f"deleted {run_id}")
+
+
 @runs_app.command("import")
 def runs_import(path: Path) -> None:
     c = _copilots()

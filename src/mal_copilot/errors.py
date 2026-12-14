@@ -51,6 +51,12 @@ class RunNotFound(MalCopilotError):
     code = "RUN_NOT_FOUND"
 
 
+class RunDeleteRefused(MalCopilotError):
+    """A run of an evaluation experiment cannot be deleted on its own (D-063, HTTP 409)."""
+
+    code = "RUN_IN_EXPERIMENT"
+
+
 class DuplicateRun(MalCopilotError):
     code = "DUPLICATE_RUN"
 

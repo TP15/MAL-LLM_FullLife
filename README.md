@@ -209,6 +209,10 @@ reopened one and starts the later ones fresh; the original run stays exactly as 
 compare or reuse it. Branches show their origin in the runs list; tokens are counted only in the run
 that spent them (ADR D-041).
 
+A run you no longer need can be deleted from the runs list (trash icon, with confirmation) or with
+`mal-copilot runs delete <run>`. Its branches stay complete; runs of an evaluation experiment cannot be
+deleted on their own (ADR D-063). Export a run first if you may want it back.
+
 ```bash
 cd frontend && npm install && npm run build && cd ..
 MALC_LLM_PROVIDER=fake MALC_FAKE_FIXTURES_DIR=cases/demo/fixtures MALC_FRONTEND_DIST=frontend/dist \

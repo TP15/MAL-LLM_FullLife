@@ -80,6 +80,7 @@ from mal_copilot.errors import (
     LLMOutputError,
     LLMTransportError,
     MalCopilotError,
+    RunDeleteRefused,
     RunNotFound,
     StageFailed,
 )
@@ -136,6 +137,7 @@ _STATUS = {
     LLMTransportError: 502,
     ImageRejected: 422,
     AnswerSourceMixed: 409,
+    RunDeleteRefused: 409,
     BaseLanguageError: 422,
 }
 

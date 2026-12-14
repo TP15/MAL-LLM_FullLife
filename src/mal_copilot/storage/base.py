@@ -49,6 +49,10 @@ class BlobStore(Protocol):
 
     def exists(self, uri: str) -> bool: ...
 
+    def delete_run(self, run_id: str) -> None:
+        """Remove every blob of ``run_id`` (D-063). Blobs are per run, branches hold their own copies."""
+        ...
+
 
 class DocumentStore(Protocol):
     """Stores one JSON text per run with an opaque version token for optimistic concurrency."""
@@ -64,3 +68,7 @@ class DocumentStore(Protocol):
         ...
 
     def list_ids(self) -> list[str]: ...
+
+    def delete(self, run_id: str) -> None:
+        """Remove the run document (D-063); a missing document is not an error."""
+        ...

@@ -104,6 +104,11 @@ def install(app: FastAPI, C: Any, L: Any) -> None:  # noqa: N803 - the dependenc
             c.repo.set_project(run_id, project_id)  # the project of another installation is unknown here
         return {"run_id": run_id}
 
+    @app.delete("/v1/runs/{run_id}", status_code=204)
+    def delete_run(run_id: str, c: Copilots = C) -> None:
+        """Delete a run with its artifacts (D-063). Branches stay; evaluation runs are refused (409)."""
+        c.repo.delete_run(run_id, c.blobs)
+
     @app.get("/v1/runs/{run_id}")
     def get_run(run_id: str, c: Copilots = C) -> dict[str, Any]:
         return c.repo.get_run(run_id).model_dump(mode="json")
