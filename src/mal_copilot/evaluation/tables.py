@@ -14,7 +14,6 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
 
 from mal_copilot.evaluation.aggregate import Cell, summary
-from mal_copilot.evaluation.metrics import prf
 from mal_copilot.evaluation.models import Condition, ExperimentDoc, ScoreRecord
 from mal_copilot.evaluation.scoring import current_records
 
@@ -141,6 +140,7 @@ def table_a(
     assert doc is not None
     columns = [
         "Method",
+        "Compiles 1st attempt",
         "Syntax errors",
         "Semantic errors (strict)",
         "Semantic errors (lenient)",
@@ -156,6 +156,7 @@ def table_a(
         rows.append(
             [
                 f"{m['label']} (ER 2025)",
+                DASH,
                 str(m["published"]["syntax_errors"]),
                 str(m["published"]["semantic_errors"]),
                 DASH,
@@ -176,6 +177,7 @@ def table_a(
             rows.append(
                 [
                     f"{m['label']} (ER 2025, re-scored)",
+                    DASH,
                     fmt(comp, 0),
                     fmt(strict, 1, True),
                     fmt(lenient, 1, True),
@@ -202,6 +204,7 @@ def table_a(
         rows.append(
             [
                 _label(cond),
+                share(records, "R", cond.id),
                 fmt(cells["syntax"].get(key), 0),
                 fmt(cells["strict"].get(key), 1, True),
                 fmt(cells["lenient"].get(key), 1, True),
@@ -214,6 +217,8 @@ def table_a(
     notes = [
         "ER 2025 rows: published values (Table 1 of ER 2025); human participants are not part of the "
         "evaluation (D-046).",
+        "Compiles 1st attempt: runs whose first generated language passed the validator, of all runs "
+        "(main measure: the baseline has a single call, D-069).",
         "Syntax errors of new rows: error diagnostics of the independent stage-1 validator on the final "
         "language. Semantic errors: 20 minus present requirements, judge-matrix headline (range of the "
         "single judges in parentheses). Time: summed model latency.",
@@ -229,62 +234,82 @@ def table_a(
 def table_b(
     engine: ExperimentEngine, experiment_id: str, rescored_id: str | None = None, pilot: bool = False
 ) -> Table:
+    """ExPerT F1 as a decomposition (D-069): a = ER 2025 output, b = historical prompt with the new model,
+    c = copilot with the new model; all three scored by the same judges. a -> b is the model progress,
+    b -> c the method gain. The published ER 2025 F1 is calibration only (Q2b), never a comparison row."""
     doc, records = _records(engine, experiment_id, pilot)
     assert doc is not None
     columns = [
         "Technique",
-        "F1 ER 2025",
-        "F1 ER 2025 (counts)",
-        "F1 ER 2025 (re-scored)",
         "Generator",
-        "F1 new",
-        "Content",
-        "Style",
-        "n",
+        "a: ER 2025 output",
+        "b: historical prompt",
+        "c: copilot",
+        "b − a (model)",
+        "c − b (method)",
+        "Content c",
+        "Style c",
+        "n (b/c)",
+        "F1 ER 2025 published (calibration)",
     ]
     _, rescored = _records(engine, rescored_id)
     f1 = summary(records, "expert", "f1")
     content = summary(records, "expert", "content")
     style = summary(records, "expert", "style")
     re_f1 = summary(rescored, "expert", "f1") if rescored else {}
+    generators = sorted({(c.provider, c.model or "") for c in doc.manifest.conditions})
     rows = []
     for t in engine.cases.er2025()["table2"]["techniques"]:
-        counts = prf(t["matched"], t["reference_only"], t["generated_only"])
-        er_cells = [
-            f"{t['published']['f1']:.2f}",
-            f"{counts.f1:.2f}",
-            fmt(re_f1.get((t["case_id"], "er2025")), 2, True),
-        ]
-        label = f"{t['case_id']} {t['attack_id']} {t['name']}"
-        found: list[Condition | None] = [c for c in doc.manifest.conditions if (t["case_id"], c.id) in f1]
-        conds = found or [None]
-        for cond in conds:
-            key = (t["case_id"], cond.id if cond else "")
-            cell_f1 = f1.get(key)
+        case = t["case_id"]
+        label = f"{case} {t['attack_id']} {t['name']}"
+        a = re_f1.get((case, "er2025"))
+        for provider, model in generators or [("", "")]:
+            pick = {
+                c.pipeline: c.id
+                for c in doc.manifest.conditions
+                if (c.provider, c.model or "") == (provider, model)
+            }
+            b = f1.get((case, pick["baseline"])) if "baseline" in pick else None
+            c = f1.get((case, pick["copilot"])) if "copilot" in pick else None
+            key_c = (case, pick.get("copilot", ""))
             rows.append(
                 [
                     label,
-                    *er_cells,
-                    cond.provider if cond else DASH,
-                    fmt(cell_f1, 2, True),
-                    fmt(content.get(key)),
-                    fmt(style.get(key)),
-                    str(cell_f1.n if cell_f1 else 0),
+                    provider or DASH,
+                    fmt(a, 2, True),
+                    fmt(b, 2, True),
+                    fmt(c, 2, True),
+                    _delta(a, b),
+                    _delta(b, c),
+                    fmt(content.get(key_c)),
+                    fmt(style.get(key_c)),
+                    f"{b.n if b else 0}/{c.n if c else 0}",
+                    f"{t['published']['f1']:.2f}",
                 ]
             )
     notes = [
-        "F1 ER 2025: published (Table 2 of ER 2025); counts: recomputed from the stored ExPerT counts; "
-        "re-scored: the stored ER 2025 output scored again by the three judges (Q2b).",
-        "F1 new: judge-matrix headline (mean of the judges of the other families), median [range] over "
-        "repetitions, single-judge range in parentheses. Content and style: ordinal medians.",
+        "a: the stored ER 2025 output scored by the same judges (Q2b); b: the historical MAL-LLM prompt "
+        "(baseline) with the generator of this row; c: the stage-1 copilot with the same generator.",
+        "F1: judge-matrix headline (mean of the judges of the other families), median [range] over "
+        "repetitions, single-judge range in parentheses. b − a and c − b: differences of the medians.",
+        "F1 ER 2025 published: Table 2 of ER 2025, other judge procedure - for calibrating the judges "
+        "against a (Q2b) only, not a comparison row.",
     ]
     return Table(
         "B",
-        "MITRE techniques T1–T5: ExPerT vs. the enterpriseLang references",
+        "MITRE techniques T1–T5: ExPerT F1, model progress and method gain",
         columns,
         rows,
         footer(doc, *notes),
     )
+
+
+def _delta(before: Cell | None, after: Cell | None) -> str:
+    if before is None or after is None:
+        return DASH
+    if not isinstance(before.median, (int, float)) or not isinstance(after.median, (int, float)):
+        return DASH
+    return f"{after.median - before.median:+.2f}"
 
 
 # ---- table C: lifecycle cases ---------------------------------------------------------------------------
@@ -346,3 +371,16 @@ def build_table(
     if pilot:
         t.footer = [PILOT_NOTE, *t.footer]
     return t
+
+
+def share(records: list[ScoreRecord], case_id: str, condition_id: str) -> str:
+    """``k/n`` runs whose first language passed the validator (a run without a language counts as failed)."""
+    rows = [
+        r
+        for r in records
+        if r.scorer == "compiler" and r.case_id == case_id and r.condition_id == condition_id and not r.error
+    ]
+    if not rows:
+        return DASH
+    passed = sum(1 for r in rows if r.values.get("first_attempt_passed") is True)
+    return f"{passed}/{len(rows)}"

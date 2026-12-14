@@ -21,8 +21,9 @@ REGION="${REGION:-europe-west1}"
 SERVICE="${SERVICE:-mal-copilot-api}"
 BUCKET="${BUCKET:-${PROJECT_ID}-mal-copilot}"
 PROVIDER="${PROVIDER:-gemini}"                 # default provider: gemini | anthropic | openai
+MODEL_MAIN="${MODEL_MAIN:-}"                   # pinned main model, e.g. gpt-5.5-2026-04-23 (evaluation, D-070)
 VERTEX_LOCATION="${VERTEX_LOCATION:-global}"
-WITH_RAG="${WITH_RAG:-false}"                  # true: CAPEC retrieval as in MAL-LLM (larger image)
+WITH_RAG="${WITH_RAG:-true}"                   # CAPEC retrieval as in MAL-LLM (larger image); false: without (D-072)
 ACCESS="${ACCESS:-token}"                      # token | iap | private | public
 USERS="${USERS:-}"                             # IAP principals, e.g. user:ann@example.org,group:x@example.org
 DEMO="${DEMO:-false}"                          # true: offline fake LLM with the demo case's answers
@@ -31,7 +32,7 @@ IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/mal-copilot/api:${TAG}"
 SA="mal-copilot-api@${PROJECT_ID}.iam.gserviceaccount.com"
 
 gcloud builds submit --project "$PROJECT_ID" --config deploy/cloudbuild.yaml \
-  --substitutions "_IMAGE=${IMAGE},_WITH_RAG=${WITH_RAG}" .
+  --substitutions "_IMAGE=${IMAGE},_WITH_RAG=${WITH_RAG},_GIT_COMMIT=$(git rev-parse HEAD)" .
 
 SECRETS=""
 case "$PROVIDER" in
@@ -49,6 +50,7 @@ if [ "$DEMO" = "true" ]; then
   SECRETS=""
 else
   ENV_VARS="${ENV_VARS},MALC_LLM_PROVIDER=${PROVIDER}"
+  [ -n "$MODEL_MAIN" ] && ENV_VARS="${ENV_VARS},MALC_MODEL_MAIN=${MODEL_MAIN}"
 fi
 
 case "$ACCESS" in

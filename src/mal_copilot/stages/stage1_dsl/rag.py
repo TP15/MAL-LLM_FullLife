@@ -81,6 +81,19 @@ def _load(index_path: str) -> tuple[Any, list[str], Any]:
     return index, load_chunks(root), SentenceTransformer(EMBEDDING_MODEL)
 
 
+def status(index_path: str | None) -> str:
+    """Whether retrieval is in force, for the experiment manifest (FR-16, D-067)."""
+    import importlib.util
+
+    if not index_path:
+        return "off: no index configured"
+    if not (Path(index_path) / "index.faiss").exists():
+        return f"off: index {index_path} not found"
+    if importlib.util.find_spec("faiss") is None or importlib.util.find_spec("sentence_transformers") is None:
+        return f"off: index {index_path} configured, but the 'rag' extra is not installed"
+    return f"on: {index_path}"
+
+
 def retrieve(index_path: str | None, query: str, k: int = 3) -> list[str]:
     """Return the ``k`` chunks most similar to ``query`` (empty list if retrieval is not configured)."""
     if not index_path:

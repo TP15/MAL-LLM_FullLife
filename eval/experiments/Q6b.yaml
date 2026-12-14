@@ -1,0 +1,15 @@
+id: Q6b
+title: Context ablation with a second model family (robustness)
+question: Does the context gain of Q6 also hold for a model family other than the main model?
+# D-069: small repetition of Q6 - one case, full vs. artifact_only - with a second family. Choose a provider
+# that is NOT the main provider (MALC_LLM_PROVIDER); the default here assumes the main model is not Claude.
+generation: lifecycle
+cases: [L1]
+factors:
+  provider: [anthropic]
+  retrieval: ["off"]
+  context_mode: [full, artifact_only]
+fixed_stage: dsl
+repetitions: 5
+scorers: [probes, validity, cost]
+judges: []

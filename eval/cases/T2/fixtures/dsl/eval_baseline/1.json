@@ -1,0 +1,562 @@
+{
+ "meta": {
+  "language_version": "1.0.0",
+  "language_name": "org.mitre.attack.web_exploitation",
+  "description": null
+ },
+ "category_definitions": [
+  {
+   "category_name": "ApplicationLayer",
+   "description": null
+  },
+  {
+   "category_name": "NetworkLayer",
+   "description": null
+  }
+ ],
+ "asset_definitions": [
+  {
+   "asset_name": "WebServer",
+   "is_abstract": false,
+   "extends": null,
+   "category": "ApplicationLayer",
+   "attack_steps": [
+    {
+     "attackstep_name": "discoverVulnerabilities",
+     "attackstep_type": "AND",
+     "ttc_distribution": {
+      "type": "Exponential",
+      "p": null,
+      "n": null,
+      "λ": 0.1,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "exploitKnownVulnerability",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "exploitKnownVulnerability",
+     "attackstep_type": "OR",
+     "ttc_distribution": {
+      "type": "Exponential",
+      "p": null,
+      "n": null,
+      "λ": 0.5,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "gainUnauthorizedAccess",
+       "target_asset_role": null
+      },
+      {
+       "target_attack_step_name": "connect",
+       "target_asset_role": "dataStore"
+      },
+      {
+       "target_attack_step_name": "gainNetworkAccess",
+       "target_asset_role": "internalNetworkDevice"
+      },
+      {
+       "target_attack_step_name": "exploitBrowserVulnerability",
+       "target_asset_role": "webClient"
+      }
+     ]
+    },
+    {
+     "attackstep_name": "gainUnauthorizedAccess",
+     "attackstep_type": "AND",
+     "ttc_distribution": {
+      "type": "Exponential",
+      "p": null,
+      "n": null,
+      "λ": 1.0,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "uploadMaliciousFile",
+       "target_asset_role": null
+      },
+      {
+       "target_attack_step_name": "escalatePrivileges",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "uploadMaliciousFile",
+     "attackstep_type": "AND",
+     "ttc_distribution": {
+      "type": "Exponential",
+      "p": null,
+      "n": null,
+      "λ": 0.8,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "executeUploadedFile",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "executeUploadedFile",
+     "attackstep_type": "AND",
+     "ttc_distribution": {
+      "type": "Exponential",
+      "p": null,
+      "n": null,
+      "λ": 2.0,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": null
+    },
+    {
+     "attackstep_name": "escalatePrivileges",
+     "attackstep_type": "OR",
+     "ttc_distribution": {
+      "type": "Exponential",
+      "p": null,
+      "n": null,
+      "λ": 0.3,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": null
+    }
+   ],
+   "defenses": [
+    {
+     "defense_name": "softwarePatched",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "exploitKnownVulnerability",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "defense_name": "webApplicationFirewall",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "exploitKnownVulnerability",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "defense_name": "networkSegmentationDMZ",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "gainNetworkAccess",
+       "target_asset_role": "internalNetworkDevice"
+      }
+     ]
+    },
+    {
+     "defense_name": "leastPrivilegeServiceAccount",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "escalatePrivileges",
+       "target_asset_role": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "asset_name": "Database",
+   "is_abstract": false,
+   "extends": null,
+   "category": "ApplicationLayer",
+   "attack_steps": [
+    {
+     "attackstep_name": "connect",
+     "attackstep_type": "AND",
+     "ttc_distribution": {
+      "type": "Exponential",
+      "p": null,
+      "n": null,
+      "λ": 1.5,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "attemptSqlInjection",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "attemptSqlInjection",
+     "attackstep_type": "OR",
+     "ttc_distribution": {
+      "type": "Exponential",
+      "p": null,
+      "n": null,
+      "λ": 0.7,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "exfiltrateSensitiveData",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "exfiltrateSensitiveData",
+     "attackstep_type": "AND",
+     "ttc_distribution": {
+      "type": "Exponential",
+      "p": null,
+      "n": null,
+      "λ": 0.2,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": null
+    }
+   ],
+   "defenses": [
+    {
+     "defense_name": "inputValidationOnQueries",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "attemptSqlInjection",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "defense_name": "accessControlsEnforced",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "connect",
+       "target_asset_role": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "asset_name": "ClientBrowser",
+   "is_abstract": false,
+   "extends": null,
+   "category": "ApplicationLayer",
+   "attack_steps": [
+    {
+     "attackstep_name": "visitCompromisedWebsite",
+     "attackstep_type": "AND",
+     "ttc_distribution": {
+      "type": "Exponential",
+      "p": null,
+      "n": null,
+      "λ": 0.05,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "exploitBrowserVulnerability",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "exploitBrowserVulnerability",
+     "attackstep_type": "OR",
+     "ttc_distribution": {
+      "type": "Exponential",
+      "p": null,
+      "n": null,
+      "λ": 0.6,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "manipulateTrafficOrDOM",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "manipulateTrafficOrDOM",
+     "attackstep_type": "AND",
+     "ttc_distribution": {
+      "type": "Exponential",
+      "p": null,
+      "n": null,
+      "λ": 0.9,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": null
+    }
+   ],
+   "defenses": [
+    {
+     "defense_name": "browserSoftwarePatched",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "exploitBrowserVulnerability",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "defense_name": "securityExtensionsEnabled",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "exploitBrowserVulnerability",
+       "target_asset_role": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "asset_name": "NetworkInfrastructure",
+   "is_abstract": false,
+   "extends": null,
+   "category": "NetworkLayer",
+   "attack_steps": [
+    {
+     "attackstep_name": "scanForOpenPortsServices",
+     "attackstep_type": "AND",
+     "ttc_distribution": {
+      "type": "Exponential",
+      "p": null,
+      "n": null,
+      "λ": 0.1,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "exploitFirmwareVulnerability",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "exploitFirmwareVulnerability",
+     "attackstep_type": "OR",
+     "ttc_distribution": {
+      "type": "Exponential",
+      "p": null,
+      "n": null,
+      "λ": 0.4,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": [
+      {
+       "target_attack_step_name": "gainNetworkAccess",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "attackstep_name": "gainNetworkAccess",
+     "attackstep_type": "OR",
+     "ttc_distribution": {
+      "type": "Exponential",
+      "p": null,
+      "n": null,
+      "λ": 1.2,
+      "k": null,
+      "theta": null,
+      "μ": null,
+      "σ": null,
+      "x": null,
+      "alpha": null,
+      "σ²": null,
+      "a": null,
+      "b": null
+     },
+     "reaches": null
+    }
+   ],
+   "defenses": [
+    {
+     "defense_name": "firmwareUpdated",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "exploitFirmwareVulnerability",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "defense_name": "strongAdminCredentials",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "gainNetworkAccess",
+       "target_asset_role": null
+      }
+     ]
+    },
+    {
+     "defense_name": "disabledUnnecessaryServices",
+     "reaches_if_false": [
+      {
+       "target_attack_step_name": "exploitFirmwareVulnerability",
+       "target_asset_role": null
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "association_definitions": [
+  {
+   "association_name": "WebServerHostsOnNetwork",
+   "end1_asset_type": "WebServer",
+   "end1_role_name": "hostedApplication",
+   "end1_multiplicity": "*",
+   "end2_asset_type": "NetworkInfrastructure",
+   "end2_role_name": "hostingPlatform",
+   "end2_multiplicity": "1..*"
+  },
+  {
+   "association_name": "WebServerQueriesDatabase",
+   "end1_asset_type": "WebServer",
+   "end1_role_name": "databaseClient",
+   "end1_multiplicity": "*",
+   "end2_asset_type": "Database",
+   "end2_role_name": "dataStore",
+   "end2_multiplicity": "0..*"
+  },
+  {
+   "association_name": "ClientAccessesWebServer",
+   "end1_asset_type": "ClientBrowser",
+   "end1_role_name": "webClient",
+   "end1_multiplicity": "*",
+   "end2_asset_type": "WebServer",
+   "end2_role_name": "contentProvider",
+   "end2_multiplicity": "*"
+  },
+  {
+   "association_name": "WebServerInternalAccess",
+   "end1_asset_type": "WebServer",
+   "end1_role_name": "internalNetworkPivotSource",
+   "end1_multiplicity": "*",
+   "end2_asset_type": "NetworkInfrastructure",
+   "end2_role_name": "internalNetworkDevice",
+   "end2_multiplicity": "0..*"
+  }
+ ]
+}

@@ -6,7 +6,7 @@ import { JudgesExplain } from "@/components/eval/Explain";
 import { EmptyState } from "@/components/common/Feedback";
 import { Input } from "@/components/ui/input";
 import { evalApi } from "@/lib/api";
-import { SimpleTable } from "@/components/eval/shared";
+import { JudgeFailures, SimpleTable } from "@/components/eval/shared";
 
 // ---- judges (FR-24) -------------------------------------------------------------------------------------
 
@@ -26,6 +26,7 @@ export function JudgesTab({ id }: { id: string }) {
   return (
     <div className="space-y-4">
       <JudgesExplain />
+      <JudgeFailures id={id} status={j.judge_status} />
       {!Object.keys(j.agreement).length && <EmptyState>No judged scores. This experiment has no judged scorers or has not been scored yet.</EmptyState>}
       {!!Object.keys(j.agreement).length && (
         <>
@@ -54,8 +55,8 @@ export function JudgesTab({ id }: { id: string }) {
           <SimpleTable columns={["Scorer", "Self-judged", "Other families"]} rows={[...groups.entries()].map(([s, g]) => [s, mean(g.self), mean(g.other)])} />
           <h2 className="font-semibold">Uncertain decisions ({j.uncertain.length})</h2>
           <SimpleTable
-            columns={["Unit", "Type", "Key", ...(Object.values(j.agreement)[0]?.judges ?? [])]}
-            rows={j.uncertain.slice(0, 100).map((u) => [u.unit_id, u.type, u.key, ...(Object.values(j.agreement)[0]?.judges ?? []).map((name) => String(u.answers[name] ?? "–"))])}
+            columns={["Unit", "Type", "Key", ...j.judges]}
+            rows={j.uncertain.slice(0, 100).map((u) => [u.unit_id, u.type, u.key, ...j.judges.map((name) => (name in u.answers ? String(u.answers[name] ?? "–") : j.judge_status[name]?.failed ? "failed" : "–"))])}
           />
         </>
       )}

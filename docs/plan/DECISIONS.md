@@ -638,3 +638,87 @@ evidence, 5 judge calls per artefact and judge. This is how the ER 2025 results 
 and style levels stay comparable with the reference rows. Precision, recall and F1 are unchanged (they come from
 3a/3b and are computed by code). `per_pair` stays available for a finer analysis; every ExPerT record stores
 the mode it used (`alignment_mode`).
+
+### D-067 Evaluation fixes after the first Q1 run — ACCEPTED (owner, December 2026; refines D-043, D-044, FR-16, FR-28)
+A review of the first Q1 run (case R, three providers × copilot/baseline, five repetitions) found four defects.
+(1) The OpenAI judge failed on every unit: GPT-5 models accept only their default temperature and reject the
+judge temperature 0 with HTTP 400. The failed records were left out of the majority, the headline and the
+agreement without any notice, so "majority" silently became a two-judge vote. Decision: per-judge temperature
+`MALC_EVAL_JUDGE_TEMPERATURES` (default `{"openai": null}`: no temperature sent; the model's default applies,
+so the OpenAI judge is not deterministic at temperature 0 - reported as such); failed judge records are
+reported in the activity log, in a banner on the Judges and Results tabs with "Score again" (repeats only the
+failed records), and in `judge_status.json` of the export; the agreement lists only judges that answered.
+(2) OpenAI structured output ran with `strict: false`, so 3 of 5 OpenAI baseline answers omitted required
+fields (e.g. a TTC object with only `type` and `λ`) and failed as "answer does not match the legacy schema" -
+a harness failure, not a property of the baseline. Decision: strict mode with a strict variant of the
+portable schema (all properties required, optional ones nullable; the added nulls are removed before
+validation so defaults apply); only a schema strict mode cannot express, or one OpenAI rejects, falls back to
+`strict: false` with a warning. (3) The manifest had `commit: null` in the container image (no `.git`), and a
+temperature of `null` did not say what was sent. Decision: build argument `GIT_COMMIT` (set by
+`deploy/deploy.sh`), a logged warning for an experiment created without a commit, "provider default" for
+temperatures that are not sent, and an explicit `retrieval` entry. (4) The export lacked the paper tables and
+the ER 2025 reference. Decision: the zip holds tables A-C (as far as the experiment's cases contribute), the
+reference and the judge status. (5) Found while checking the other templates: a condition with retrieval
+"on" (Q4) ran without retrieval when the image was built without `WITH_RAG=true`, so Q4 would have compared
+"off" with "off". Decision: creating such an experiment is refused (`RETRIEVAL_UNAVAILABLE`) unless the
+manifest's retrieval is "on". Consequence for the paper: runs made before this decision have no commit and
+OpenAI baseline failures caused by the harness; Q1 is re-created rather than patched.
+
+### D-068 Q3 on the MITRE cases with the cheap model; case R stays — ACCEPTED (owner, December 2026)
+In the first Q1 run every copilot run compiled case R on the first attempt with the main model of all three
+providers, so the repair loop never ran; Q3 on R with the main model would compare repair budgets that are
+never used. Decision: Q3 runs T1–T5 (harder, prose input) with the provider's cheap model, selected by a new
+factor `model` (`main` | `cheap`, default `main`). The first-attempt rate of the main model is reported from
+Q1/Q2 (compiler scorer, attempts), so the paper states both: how often a strong model needs repair, and what
+repair recovers when first attempts fail. Case R saturates the requirement measure (all conditions at 0-3
+missing requirements of 20, REQ-15 strict fails for every pipeline because none uses the name "AuthData"); it
+is kept unchanged because it is the only case with published ER 2025 syntax and semantic error counts. Q1
+answers the syntax question; the semantic quality claim rests on Q2 (ExPerT on T1–T5).
+
+### D-069 Evaluation design from the paper's claims — ACCEPTED (owner, December 2026)
+The owner ranked the claims: core (RQ2/RQ3) = the LCO context handoff improves downstream stages over a
+file-only handoff (Q6, Q7, Q9); secondary = the new stage 1 is at least as good as MAL-LLM of ER 2025 (Q1, Q2);
+no claim about which model is best. Generators are varied only where they secure a claim. Decisions:
+(1) One fixed main model for Q2-Q9, chosen by criteria written down before Q2 runs (non-preview pinned
+version, availability through the revision, cost; `docs/evaluation_protocol.md`). (2) Q1 keeps three
+families as the robustness check of the stage-1 claim (the copilot compiled 15/15 with all three, the
+baseline 0/5-5/5 depending on the model), retrieval off for both pipelines, units run one at a time
+(`sequential: true`) because the time per method is reported; the first-attempt compile rate is the main
+measure (the baseline has a single call; column "Compiles 1st attempt" in table A). (3) Q2 = main model ×
+{copilot, baseline} with retrieval off; table B decomposes ExPerT F1 into a = ER 2025 output scored by the
+same judges (Q2b), b = historical prompt with the main model, c = copilot with the main model: a -> b is model
+progress, b -> c the method gain. Comparisons stay within one judge procedure; the published ER 2025 F1 is
+a calibration column only. (4) Q6b: small repetition of Q6 (L1, full vs. artifact_only) with a second model
+family, because a reviewer will ask whether the context gain depends on one model. (5) Offline fixtures of
+the baseline for T1-T5 are converted from the ER 2025 outputs (`eval/tools/baseline_fixture_from_mal.py`).
+
+### D-070 Main model of the evaluation: GPT-5.5, snapshot gpt-5.5-2026-04-23 — ACCEPTED (owner, December 2026)
+Chosen by the criteria of D-069 before Q2 runs: a pinned non-preview version (Gemini 3.1 Pro is still a preview;
+GPT-5.5 has the dated snapshot `gpt-5.5-2026-04-23`), availability through the revision, cost. Consequences:
+the headline judges are Claude and Gemini, both at temperature 0; the OpenAI judge (no temperature, D-067) is
+the self-family judge and only measures self-preference; Gemini, a preview, serves only as a judge whose
+answers are cached. The evaluation server runs with `MALC_LLM_PROVIDER=openai`,
+`MALC_MODEL_MAIN=gpt-5.5-2026-04-23` (`deploy/deploy.sh`: `MODEL_MAIN`) and
+`MALC_EVAL_JUDGE_MODELS={"openai":"gpt-5.5-2026-04-23"}`; the snapshot is selectable in the UI. Q6b runs with
+Claude as the second family. The Q1 pilot checks the models in the manifest.
+
+### D-071 The evaluation's "main" model is fixed in the code — ACCEPTED (owner, December 2026; refines D-070)
+The owner wants no setting in Google Cloud after the merge. The factor level "main" therefore no longer means
+the provider of ordinary runs: it is `eval_main_provider` / `eval_main_model` (defaults `openai` and
+`gpt-5.5-2026-04-23`), also for the fixed stage-1 run of Q6. Ordinary runs keep `MALC_LLM_PROVIDER`; offline
+(`fake`) "main" stays fake. The OpenAI judge defaults to the same snapshot. The OpenAI provider's models in
+Q1 use the same pinned snapshot. The Cloud Build file also takes the commit from a trigger's `COMMIT_SHA`.
+Q4 still needs an image with `WITH_RAG=true`, because retrieval is built into the image.
+
+### D-072 Retrieval is built into the image by default — ACCEPTED (owner, December 2026; refines D-071)
+`WITH_RAG` now defaults to `true` in the Dockerfile, `deploy/cloudbuild.yaml` and `deploy/deploy.sh`, so Q4
+runs after a normal deploy. The image is larger (faiss, embedding model); `WITH_RAG=false` builds it without.
+Ordinary runs on the image now use CAPEC retrieval as the original MAL-LLM did (the index path was already
+set; without the extra it was ignored). Q1 and Q2 stay at retrieval "off" for both pipelines.
+
+### D-073 Retrieval is explicit in every experiment template — ACCEPTED (owner, December 2026; refines D-069, D-072)
+With retrieval built into the image (D-072), the factor level "default" (= the server setting) would have turned
+retrieval on in Q3, Q6, Q6b, Q7 and Q9 and in the fixed stage-1 run of Q6. All templates now set retrieval
+"off" explicitly; only Q4 varies it ("on" and "off"). Results therefore do not depend on how the server is
+built or configured.
+

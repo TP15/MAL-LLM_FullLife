@@ -653,6 +653,16 @@ export interface EvalJudges {
   agreement: Record<string, { level: string; alpha: number | null; decisions: number; uncertain: number; judges: string[] }>;
   uncertain: { unit_id: string; artefact: string; type: string; key: string; answers: Record<string, unknown> }[];
   matrix: { unit_id: string; scorer: string; judge: string; judge_family: string | null; generator_family: string | null; self: boolean; f1: number | null; semantic_errors_lenient: number | null }[];
+  /** Configured judges plus any that scored (D-067). */
+  judges: string[];
+  /** Valid and failed records per judge; a failed judge drops out of the majority and the headline (D-067). */
+  judge_status: Record<string, JudgeStatus>;
+}
+
+export interface JudgeStatus {
+  valid: number;
+  failed: number;
+  first_error: string | null;
 }
 
 /** One document of the Documentation page (GET /v1/docs, D-065). */

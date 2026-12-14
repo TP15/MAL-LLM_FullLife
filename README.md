@@ -293,6 +293,7 @@ PROJECT_ID=<project> ./deploy/deploy.sh         # build + deploy UI and API, pro
 | [docs/llm_providers.md](docs/llm_providers.md) | provider abstraction, structured output, authentication, model choice |
 | [docs/deployment_gcp.md](docs/deployment_gcp.md) | Google Cloud deployment |
 | [docs/evaluation.md](docs/evaluation.md) | how to run the experiments for the paper |
+| [docs/evaluation_protocol.md](docs/evaluation_protocol.md) | evaluation protocol fixed before the final runs: claims, main model, counting rules (D-069) |
 | [docs/notes/legacy_comparison.md](docs/notes/legacy_comparison.md) | comparison with the original MAL-LLM implementation, MAL correctness checks |
 | [docs/notes/](docs/notes/) | technical notes (mal-toolbox format and API, MAL validator, attack-graph analysis, simulation engine, schema honesty) |
 | [docs/plan/DECISIONS.md](docs/plan/DECISIONS.md) | architecture decision records (ADR) |

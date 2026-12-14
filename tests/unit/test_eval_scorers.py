@@ -190,3 +190,110 @@ def test_er2025_compiler_rows(engine):
     assert out.values["passed"] is False and int(out.values["errors"] or 0) >= 1
     assert out.values["size_from_compiler"] is False and int(out.values["assets"] or 0) > 0
     json.dumps(out.values)  # plain values only
+
+
+def test_a_failing_judge_is_reported_not_silently_dropped(engine, monkeypatch):
+    """D-067: a judge whose calls fail (e.g. a rejected temperature) shows in the log and the judge status."""
+    from mal_copilot.evaluation.service import EvaluationService
+
+    real_ask = JudgeCaller.ask
+
+    def ask(self, *args, **kwargs):
+        if self.judge == "fake-c":
+            raise RuntimeError("Unsupported value: 'temperature' does not support 0 with this model")
+        return real_ask(self, *args, **kwargs)
+
+    monkeypatch.setattr(JudgeCaller, "ask", ask)
+    overrides = {"cases": ["R"], "artefacts": {"R": ["mal_llm"]}, "judges": JUDGES}
+    engine.create("Q2b", overrides, "q2b-fail")
+    engine.run("q2b-fail")
+    doc = engine.get("q2b-fail")
+    warnings = [e.message for e in doc.log if e.level == "warning"]
+    assert any(m.startswith("judge fake-c: 1 of 1 records failed") and "temperature" in m for m in warnings)
+    service = EvaluationService.__new__(EvaluationService)
+    service.engine = engine
+    judges = service.judges("q2b-fail")
+    assert judges["judges"] == JUDGES
+    assert judges["judge_status"]["fake-c"]["failed"] == 1 and judges["judge_status"]["fake-c"]["valid"] == 0
+    assert "temperature" in judges["judge_status"]["fake-c"]["first_error"]
+    assert judges["agreement"]["requirement_present"]["judges"] == ["fake-a", "fake-b"]
+
+
+def test_openai_judge_sends_no_temperature_by_default(engine, settings):
+    from mal_copilot.evaluation.judges import judge_temperature
+
+    assert judge_temperature(settings, "openai") is None  # GPT-5 models reject temperature 0 (D-067)
+    assert judge_temperature(settings, "anthropic") == settings.eval_judge_temperature
+    doc = engine.create("Q1", {"judges": ["anthropic", "openai"]}, "q1-temps")
+    temps = doc.manifest.temperatures
+    assert temps["judge:openai"] == "provider default" and temps["judge:anthropic"] == 0.0
+    assert temps["generator"] in ("provider default", settings.temperature)
+    assert doc.manifest.retrieval is not None and doc.manifest.retrieval.split(":")[0] in ("on", "off")
+
+
+def test_retrieval_on_is_refused_when_retrieval_is_not_available(engine, settings):
+    """D-067: Q4 must not compare "off" with an "on" that silently runs without an index."""
+    from mal_copilot.evaluation.experiments import ExperimentError
+
+    engine.settings = settings.model_copy(update={"rag_index_path": None})
+    with pytest.raises(ExperimentError) as err:
+        engine.create("Q4", {"judges": []}, "q4-no-rag")
+    assert err.value.code == "RETRIEVAL_UNAVAILABLE"
+
+
+def test_model_factor_picks_the_cheap_model(settings):
+    """D-068: Q3 generates with the provider's cheap model."""
+    import yaml
+
+    from mal_copilot.evaluation.conditions import expand_conditions
+    from mal_copilot.evaluation.models import ExperimentSpec
+
+    q3 = ExperimentSpec.model_validate(yaml.safe_load((ROOT / "eval/experiments/Q3.yaml").read_text()))
+    conditions = expand_conditions(q3, settings)
+    assert q3.cases == ["T1", "T2", "T3", "T4", "T5"]
+    assert {c.model for c in conditions} == {settings.cheap_model()}
+    assert [c.id for c in conditions] == ["0", "3-patch", "3-full"]
+
+
+def test_q1_q2_templates_follow_the_protocol():
+    """D-069: retrieval off in Q1/Q2, Q1 sequential, Q2 = main model x {copilot, baseline}."""
+    import yaml
+
+    from mal_copilot.evaluation.models import ExperimentSpec
+
+    def load(name: str) -> ExperimentSpec:
+        path = ROOT / "eval" / "experiments" / f"{name}.yaml"
+        return ExperimentSpec.model_validate(yaml.safe_load(path.read_text()))
+
+    q1, q2, q6b = load("Q1"), load("Q2"), load("Q6b")
+    assert q1.sequential and q1.factors.retrieval == ["off"] and len(q1.factors.provider) == 3
+    assert q2.factors.provider == ["main"] and q2.factors.pipeline == ["copilot", "baseline"]
+    assert q2.factors.retrieval == ["off"]
+    assert q6b.cases == ["L1"] and q6b.factors.context_mode == ["full", "artifact_only"]
+
+
+def test_evaluation_main_is_pinned_without_any_deployment_setting(settings):
+    """D-071: "main" is the pinned GPT-5.5 snapshot for any ordinary-run provider; offline stays fake."""
+    from mal_copilot.config import Settings
+    from mal_copilot.evaluation.conditions import generator_models, resolve_provider
+    from mal_copilot.evaluation.judges import judge_model
+
+    server = Settings(_env_file=None, llm_provider="gemini")  # type: ignore[call-arg]
+    assert resolve_provider("main", server) == "openai"
+    assert generator_models("openai", server)["main"] == "gpt-5.5-2026-04-23"
+    assert judge_model(server, "openai") == "gpt-5.5-2026-04-23"
+    assert resolve_provider("main", settings) == "fake"  # offline tests and demos
+
+
+def test_retrieval_is_explicit_in_every_template():
+    """D-073: retrieval is off in every template except Q4, which compares on and off."""
+    import yaml
+
+    from mal_copilot.evaluation.models import ExperimentSpec
+
+    for path in sorted((ROOT / "eval" / "experiments").glob("*.yaml")):
+        spec = ExperimentSpec.model_validate(yaml.safe_load(path.read_text()))
+        if spec.generation not in ("stage1", "lifecycle"):
+            continue
+        expected = ["on", "off"] if spec.id == "Q4" else ["off"]
+        assert spec.factors.retrieval == expected, spec.id

@@ -28,6 +28,7 @@ UnitStatus = Literal[
 Pipeline = Literal["copilot", "baseline"]
 Retrieval = Literal["default", "on", "off"]
 Mode = Literal["full", "artifact_only", "no_decisions"]
+Tier = Literal["main", "cheap"]
 #: ``interrupted``: the worker that ran the experiment is gone (server restart, instance shutdown);
 #: finished units are kept and Start resumes the rest (D-048).
 ExperimentStatus = Literal["created", "running", "paused", "interrupted", "cancelled", "finished"]
@@ -49,6 +50,8 @@ class Factors(_Model):
     """Factor levels; the conditions are their cartesian product (in this field order)."""
 
     provider: list[str] = Field(default_factory=lambda: ["main"])  # "main" = MALC_LLM_PROVIDER
+    #: the provider's main or cheap model as generator (D-068: Q3 needs first-attempt failures)
+    model: list[Tier] = Field(default_factory=lambda: list[Tier](["main"]))
     pipeline: list[Pipeline] = Field(default_factory=lambda: list[Pipeline](["copilot"]))
     #: "default" | "0" | "<n>-patch" | "<n>-full"
     repair: list[str] = Field(default_factory=lambda: ["default"])
@@ -68,6 +71,8 @@ class ExperimentSpec(_Model):
     repetitions: int = Field(default=5, ge=1)
     scorers: list[str] = Field(default_factory=list)
     judges: list[str] = Field(default_factory=list)
+    #: one unit at a time across all providers: the time per method is a result (Q1, ER 2025 Table 1; D-069)
+    sequential: bool = False
     #: lifecycle: ``dsl`` = stage 1 is generated once per case and shared by all units (Q6)
     fixed_stage: Literal["dsl"] | None = None
     #: lifecycle: ``override_probe_decision`` = override one probe decision, regenerate stages 2-3 (Q7)
@@ -124,11 +129,14 @@ class Manifest(_Model):
     commit: str | None
     generator_models: dict[str, dict[str, str]]  # provider -> {main, cheap}
     judge_models: dict[str, str]  # judge id -> model
-    temperatures: dict[str, float | None]  # generator / judge
+    #: generator / judge / judge:<id>; "provider default" where no temperature is sent (D-067)
+    temperatures: dict[str, float | str | None]
     retrieval_index: str | None
     repair: dict[str, Any]
     caps: dict[str, Any]
     prompt_hashes: dict[str, str]
+    #: "on: <index>" or "off: <reason>" - retrieval as available to the conditions with retrieval on (D-067)
+    retrieval: str | None = None
     hash: str  # sha256 over everything above except the commit (idempotency key, FR-17)
     started_at: datetime | None = None
     finished_at: datetime | None = None

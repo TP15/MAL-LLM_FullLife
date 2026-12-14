@@ -4,7 +4,7 @@ import { ResultsExplain } from "@/components/eval/Explain";
 import { Banner } from "@/components/common/Feedback";
 import { evalApi } from "@/lib/api";
 import type { EvalExperiment, EvalTable } from "@/lib/types";
-import { SELECT, SimpleTable } from "@/components/eval/shared";
+import { JudgeFailures, SELECT, SimpleTable } from "@/components/eval/shared";
 
 // ---- results (FR-30, FR-31) ----------------------------------------------------------------------------
 
@@ -22,6 +22,7 @@ export function ResultsTab({ id, all }: { id: string; all: EvalExperiment[] }) {
   const pilot = pilotChoice?.id === id ? pilotChoice.on : lastPilot;
   const result = useQuery({ queryKey: ["eval", "table", id, table, rescored, pilot], queryFn: () => evalApi.table(id, table, rescored || null, pilot) });
   const t = result.data;
+  const judges = useQuery({ queryKey: ["eval", "judges", id], queryFn: () => evalApi.judges(id) });
   const numeric = useMemo(() => (t ? t.columns.map((_, i) => i).filter((i) => i > 0 && t.rows.some((r) => leadingNumber(r[i]) !== null)) : []), [t]);
   const chartColumn = column >= 0 && numeric.includes(column) ? column : numeric[0] ?? -1;
   return (
@@ -43,6 +44,7 @@ export function ResultsTab({ id, all }: { id: string; all: EvalExperiment[] }) {
           <a key={f} className="text-sm link" href={evalApi.tableUrl(id, table, f, rescored || null, pilot)} download={`table_${table}_${id}.${f}`}>{f.toUpperCase()}</a>
         ))}
       </div>
+      <JudgeFailures id={id} status={judges.data?.judge_status} />
       {result.error && <Banner tone="error" title="The table could not be built">{String((result.error as Error).message)}</Banner>}
       {t && (
         <>

@@ -67,7 +67,7 @@ and the automatic gate approval differ. The evaluation never changes the behavio
 - **FR-11** **Historical MAL-LLM baseline** (D-044): one LLM call with the system prompt and JSON schema of the
   legacy notebook (`MAL_LLM.ipynb`), no retrieval, no compiler loop, no LCO context. Implemented as a separate
   baseline runner, not as a copilot. Gemini receives the schema via `response_schema`; Claude and OpenAI via
-  their structured output through `llm/schema_utils.portable_schema`. The prompt text is copied verbatim into
+  their structured output through `llm/schema_utils.portable_schema` (OpenAI in strict mode, D-067). The prompt text is copied verbatim into
   `eval/baselines/mal_llm_2025/` with the source commit noted.
 - **FR-12** Gate approval in evaluation runs is automatic when the validator passes and is recorded as
   `approved_by: "eval-auto"`. A stage that does not pass within its repair budget ends the run with outcome
@@ -79,12 +79,13 @@ and the automatic gate approval differ. The evaluation never changes the behavio
 
 | ID | Cases | Conditions | Repetitions | Scorers |
 |---|---|---|---|---|
-| Q1 | R | 3 providers × {new stage 1, historical baseline} | 5 | compiler, requirements (3 judges), time, size |
-| Q2 | T1–T5 | 3 providers × new stage 1 | 5 | compiler, ExPerT (3 judges), Jaccard vs ER 2025 output |
+| Q1 | R | 3 providers × {new stage 1, historical baseline}; retrieval off; sequential (D-069) | 5 | compiler (first-attempt rate), requirements (3 judges), time, size |
+| Q2 | T1–T5 | main model × {new stage 1, historical baseline}; retrieval off (D-069) | 5 | compiler, ExPerT (3 judges), Jaccard vs ER 2025 output; table B as a/b/c decomposition with Q2b |
 | Q2b | ER 2025 outputs of R and T | no generation | – | requirements and ExPerT (3 judges) |
-| Q3 | R, T1–T5 | main provider × repair {0, 3 patch, 3 full} | 5 | compiler, attempts, tokens, latency |
+| Q3 | T1–T5 (D-068) | main provider, cheap model × repair {0, 3 patch, 3 full} | 5 | compiler, attempts, tokens, latency |
 | Q4 | R, T1–T5 | main provider × retrieval {on, off} | 5 | as Q1 / Q2 |
 | Q6 | L1–L3 | context mode {full, artifact_only, no_decisions}; stage 1 fixed | 5 | probes, validity |
+| Q6b | L1 | second model family × context mode {full, artifact_only}; stage 1 fixed (D-069) | 5 | probes, validity |
 | Q7 | L1–L3 | full; override one probe decision, regenerate stages 2–3 | 5 | probes, context membership, report citations |
 | Q8 | all runs of Q6, Q9 | – | – | tokens per tier vs. number of records |
 | Q9 | L1–L3 | context mode {full, artifact_only}; all stages generated | 5 | stage pass rates, reference agreement, probes, tokens, latency, metric deviation |
@@ -96,7 +97,10 @@ and the automatic gate approval differ. The evaluation never changes the behavio
   experiment when reached and marks remaining units `not_run_budget`.
 - **FR-15** An experiment can run a **pilot** (one case, one repetition, all judges) before the full batch.
 - **FR-16** Every experiment writes a **manifest**: commit hash, model IDs per role (generator, judge),
-  temperatures, retrieval setting, repair settings, all caps, prompt hashes, start and end time.
+  temperatures, retrieval setting, repair settings, all caps, prompt hashes, start and end time. Since D-067
+  the temperatures name "provider default" where none is sent, per judge as `judge:<id>`, and `retrieval`
+  says whether retrieval is in force ("on: <index>" / "off: <reason>"); the image gets the commit as build
+  argument `GIT_COMMIT`, and an experiment created without a commit logs a warning.
 - **FR-17** Units run in a queue with a configurable concurrency per provider. A unit is idempotent: re-running
   an experiment skips units that already have a stored result for the same manifest.
 - **FR-18** All model answers of evaluation runs are recorded (`RecordingLLMClient`) so that every unit can be
@@ -142,7 +146,9 @@ All scorers are pure functions over stored artefacts plus, where named, judge ca
   one per scoring record; artefacts and raw judge answers as content-addressed blobs (D-015). Evaluation runs
   are ordinary LCO runs with a tag `{experiment_id, case_id, condition_id, repetition}`.
 - **FR-28** Export of an experiment as a zip: manifest, all LCO exports, recorded answers, score records, CSV
-  per scorer. The zip is the archive for the paper.
+  per scorer. The zip is the archive for the paper. Since D-067 it also holds the paper tables the experiment
+  contributes to (`tables/A|B|C.csv|md|tex`, with the ER 2025 rows), `er2025_reference.json` and
+  `judge_status.json` (valid and failed records per judge).
 
 ### 4.6 Results and tables
 - **FR-29** Aggregation is deterministic code: per case and condition median and range over repetitions;
@@ -339,6 +345,19 @@ frontend/src/routes/eval/…
 - [x] **M28 ExPerT alignment combined by default (D-066).** 3c/3d once over all matched evidence instead of per
   pair; the dry run counts 5 judge calls per artefact and judge instead of 3 + 2 × pairs.
   *Check:* `test_dry_run_counts_expert_calls`.
+- [x] **M29 Evaluation fixes after the first Q1 run (D-067).** OpenAI judge without temperature; failed judges
+  shown (log, Judges and Results tabs, "Score again") and left out of the agreement's judge list; OpenAI
+  structured output strict; manifest with commit build argument, explicit temperatures and retrieval; export
+  with tables A-C, ER 2025 reference and judge status; retrieval "on" refused without an index.
+  Q3 on T1–T5 with the cheap model (new factor `model`: main | cheap); case R kept for the ER 2025
+  comparison (D-068). Q1 retrieval off and sequential, Q2 main model × {copilot, baseline}, table B as
+  decomposition a (Q2b) / b (baseline) / c (copilot), first-attempt compile rate in table A, Q6b, offline
+  baseline fixtures for T1–T5 (`eval/tools/baseline_fixture_from_mal.py`), protocol
+  `docs/evaluation_protocol.md` (D-069).
+  *Check:* `test_a_failing_judge_is_reported_not_silently_dropped`, `test_model_factor_picks_the_cheap_model`,
+  `test_retrieval_on_is_refused_when_retrieval_is_not_available`,
+  `test_openai_judge_sends_no_temperature_by_default`, `test_openai_strict_schema_*`,
+  `test_export_is_deterministic_and_complete`.
 
 ## 8. Definition of done
 M1–M9 ticked; Q1–Q10 runnable from UI and CLI with the fake provider; tables A–C reproduce the ER 2025

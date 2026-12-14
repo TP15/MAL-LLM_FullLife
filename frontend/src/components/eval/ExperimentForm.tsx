@@ -22,6 +22,7 @@ import type { EvalTemplate } from "@/lib/types";
 
 const FACTOR_LABEL: Record<FactorKey, { title: string; help: string }> = {
   provider: { title: "Generator models", help: "Which model generates. Several = each one is compared." },
+  model: { title: "Generator model size", help: "main = the provider's main model; cheap = its cheaper model (repair loop: first attempts fail more often)." },
   pipeline: { title: "Pipeline", help: "copilot = new stage-1 copilot; baseline = historical MAL-LLM process (ER 2025)." },
   repair: { title: "Repair loop", help: "Number of repair rounds after a failed validation, and how: patch (JSON-Patch) or full (regenerate). default = server setting." },
   retrieval: { title: "Retrieval (CAPEC knowledge)", help: "on / off / default (server setting)." },
@@ -68,7 +69,7 @@ function CheckGroup({ label, help, options, value, onChange, ready }: {
 }
 
 // factors most experiments keep as in the template; shown behind a disclosure (D-064)
-const ADVANCED: FactorKey[] = ["repair", "retrieval", "context_mode"];
+const ADVANCED: FactorKey[] = ["model", "repair", "retrieval", "context_mode"];
 
 /** Settings of a new experiment as a form; the result is the override object of the API (owner feedback). */
 export function ExperimentForm({ tpl, providers, onCreate }: {
@@ -149,7 +150,7 @@ export function ExperimentForm({ tpl, providers, onCreate }: {
 
       {generates && factorKeys.some((key) => ADVANCED.includes(key)) && (
         <details className="rounded-lg border border-border px-3 py-2" open={factorKeys.some((key) => ADVANCED.includes(key) && (form.factors[key] ?? []).length > 1)}>
-          <summary className="cursor-pointer text-sm font-medium">Advanced: repair loop, retrieval and context</summary>
+          <summary className="cursor-pointer text-sm font-medium">Advanced: model size, repair loop, retrieval and context</summary>
           <div className="mt-3 space-y-4">
             {factorKeys
               .filter((key) => ADVANCED.includes(key))

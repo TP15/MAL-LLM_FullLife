@@ -190,8 +190,9 @@ stays in `europe-west1` (ADR D-006). Record any deviation for the paper.
   requests per hour per IP; the import then still works for the usual layout but records the branch
   instead of the commit. For private repositories or a higher limit, put a token in Secret Manager
   and expose it as `MALC_GITHUB_TOKEN`.
-* **RAG index.** Build an index with `mal_copilot.stages.stage1_dsl.rag.build_index`, install the
-  `rag` extra and mount/download it; set `MALC_RAG_INDEX_PATH`.
+* **RAG index.** The image contains the CAPEC index of the original MAL-LLM and the `rag` extra by default
+  (D-072; `WITH_RAG=false` builds without). Own index: `mal_copilot.stages.stage1_dsl.rag.build_index`, then set
+  `MALC_RAG_INDEX_PATH`.
 * **Separate frontend.** The original MAL-LLM frontend (`MAL-LLM Frontend/`) calls `POST /generate-mal`
   from another origin; set `MALC_CORS_ORIGINS='["https://<frontend>"]'` if you keep using it.
 

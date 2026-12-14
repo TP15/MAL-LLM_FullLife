@@ -1,11 +1,15 @@
 id: Q1
 title: New stage 1 vs. historical MAL-LLM on case R
 question: Does the new stage-1 copilot produce fewer syntax and semantic errors than the historical MAL-LLM process?
+# D-069: three generator families as the robustness check of the stage-1 claim; retrieval off for both
+# pipelines (the baseline has none); units run one at a time because the time per method is reported.
 generation: stage1
 cases: [R]
 factors:
   provider: [gemini, anthropic, openai]
   pipeline: [copilot, baseline]
+  retrieval: ["off"]
 repetitions: 5
+sequential: true
 scorers: [compiler, requirements, cost]
 judges: [gemini, anthropic, openai]

@@ -19,11 +19,17 @@ _REPAIR = re.compile(r"^(?P<n>\d+)(-(?P<strategy>patch|full))?$")
 
 
 def resolve_provider(level: str, settings: Settings) -> str:
-    return settings.llm_provider if level == "main" else level
+    """Provider of a factor level; "main" is the evaluation's main provider (D-071), or fake when offline."""
+    if level != "main":
+        return level
+    return "fake" if settings.llm_provider == "fake" else settings.eval_main_provider
 
 
 def generator_models(provider: str, settings: Settings) -> dict[str, str]:
     """Main and cheap model of ``provider`` as configured (the server's choice for its own provider)."""
+    if provider != "fake" and provider == settings.eval_main_provider:
+        # the pinned main model of the evaluation (D-071), whatever provider ordinary runs use
+        return {"main": settings.eval_main_model, "cheap": DEFAULT_MODELS[provider][1]}
     if provider == settings.llm_provider:
         return {"main": settings.main_model(), "cheap": settings.cheap_model()}
     main, cheap = DEFAULT_MODELS[provider]
@@ -44,6 +50,7 @@ def expand_conditions(spec: ExperimentSpec, settings: Settings) -> list[Conditio
     f = spec.factors
     axes: list[tuple[str, list[Any]]] = [
         ("provider", [resolve_provider(p, settings) for p in f.provider]),
+        ("model", list(f.model)),
         ("pipeline", list(f.pipeline)),
         ("repair", list(f.repair)),
         ("retrieval", list(f.retrieval)),
@@ -59,7 +66,7 @@ def expand_conditions(spec: ExperimentSpec, settings: Settings) -> list[Conditio
             Condition(
                 id=label,
                 provider=values["provider"],
-                model=generator_models(values["provider"], settings)["main"],
+                model=generator_models(values["provider"], settings)[values["model"]],
                 pipeline=values["pipeline"],
                 repair_budget=budget,
                 repair_strategy=strategy,

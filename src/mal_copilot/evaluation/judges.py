@@ -58,6 +58,13 @@ def judge_model(settings: Settings, judge: str) -> str:
     return settings.eval_judge_models.get(judge) or DEFAULT_MODELS[judge][0]
 
 
+def judge_temperature(settings: Settings, judge: str) -> float | None:
+    """Temperature of one judge: its override if configured (D-067), else the common judge temperature."""
+    if judge in settings.eval_judge_temperatures:
+        return settings.eval_judge_temperatures[judge]
+    return settings.eval_judge_temperature
+
+
 # ---- structured answers ------------------------------------------------------------------------------
 
 
@@ -135,7 +142,7 @@ class JudgeCaller:
     ) -> None:
         self.judge = judge
         self.model = judge_model(settings, judge)
-        self.temperature = settings.eval_judge_temperature
+        self.temperature = judge_temperature(settings, judge)
         self.store = store
         self.blobs = blobs
         self.experiment_id = experiment_id
@@ -441,9 +448,9 @@ def agreement(records: Sequence[Any]) -> dict[str, dict[str, Any]]:
     for r in records:
         if r.judge in (None, "majority") or r.error:
             continue
-        judges.add(r.judge)
         for d in r.decisions:
             if d.type in DECISION_LEVELS:
+                judges.add(r.judge)  # only judges that gave at least one answer (D-067)
                 table.setdefault(d.type, {}).setdefault((r.unit_id, r.artefact, d.key), {})[r.judge] = d.value
     ordered = sorted(judges)
     result: dict[str, dict[str, Any]] = {}

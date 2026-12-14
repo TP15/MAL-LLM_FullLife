@@ -245,7 +245,10 @@ class EvaluationService:
 
     def judges(self, experiment_id: str) -> dict[str, Any]:
         """Agreement per decision type, uncertain decisions with the answers side by side, self vs. other."""
+        from mal_copilot.evaluation.scoring import judge_status
+
         records = current_records(self.engine, experiment_id)
+        spec_judges = self.engine.get(experiment_id).manifest.spec.judges
         alpha = agreement(records)
         side: dict[str, dict[str, Any]] = {}
         for r in records:
@@ -282,7 +285,14 @@ class EvaluationService:
             for r in records
             if r.judge not in (None, "majority")
         ]
-        return {"agreement": alpha, "uncertain": uncertain[:500], "matrix": matrix}
+        status = judge_status(records, spec_judges)
+        return {
+            "agreement": alpha,
+            "uncertain": uncertain[:500],
+            "matrix": matrix,
+            "judges": sorted(status),
+            "judge_status": status,
+        }
 
     def export(self, experiment_id: str) -> bytes:
         from mal_copilot.evaluation.export import export_experiment
