@@ -14,10 +14,7 @@ cases
 !cases/demo/fixtures
 !cases/demo/README.md
 MAL-LLM Frontend
-!MAL-LLM Frontend/README.md
 MAL-LLM Backend/deployment_folder/main.py
-eval/regression
-!eval/regression/README.md
 eval/tools
 frontend/node_modules
 frontend/dist

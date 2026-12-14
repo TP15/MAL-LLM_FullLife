@@ -21,7 +21,7 @@ RUN npm run build
 FROM ${PYTHON_IMAGE} AS docs
 WORKDIR /src
 COPY . .
-RUN mkdir -p /out && find . \( -name node_modules -o -name .venv -o -name .git \) -prune -o -type f \
+RUN mkdir -p /out && find . \( -name node_modules -o -name .venv -o -name .git -o -path './MAL-LLM *' \) -prune -o -type f \
       \( -name README.md -o -path './docs/*.md' \) -exec cp --parents {} /out \;
 
 # ---- stage 3: API ---------------------------------------------------------------------------------

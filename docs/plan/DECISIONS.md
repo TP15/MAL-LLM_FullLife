@@ -626,3 +626,6 @@ Markdown renderer as the reports (no raw HTML, no remote images); links between 
 app. The API serves them read-only (`GET /v1/docs`, `GET /v1/docs/content?path=`), only paths from that list,
 from `MALC_DOCS_DIR` (default: the repository; the container image copies the files to `/app/repo-docs`).
 The documents sit behind the access code of a public deployment like every other endpoint (D-033).
+The READMEs of the reference copies `MAL-LLM Backend/` and `MAL-LLM Frontend/` are left out: one is a
+placeholder, the other a generator template, and neither documents this project. A README review with the
+owner also removed the superseded `eval/regression/` folder (its inputs are the cases `eval/cases/R`, `T1`–`T5`).

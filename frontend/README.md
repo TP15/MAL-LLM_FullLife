@@ -2,32 +2,37 @@
 
 Web UI of the MAL Copilot (spec: [`docs/plan/UI_spec.md`](../docs/plan/UI_spec.md)). A supervisor walks a run
 through the three stages, decides at each gate, and inspects results and the Lifecycle Context Object (LCO).
-It keeps the look and feel of the original MAL-LLM frontend (`MAL-LLM Frontend/`, unchanged): React + Vite +
-TypeScript, Tailwind, shadcn/ui, sonner, dark theme with the green accent.
+React + Vite + TypeScript, Tailwind, shadcn/ui, sonner. The design system (ADR D-064): one accent colour for
+actions and links, green/amber/red only for validator results and attack state, IBM Plex Sans/Mono (self-hosted),
+dark by default with a light and a system theme (Settings → Appearance).
 
 ## Structure
 
 ```
 src/
-  lib/          API client (api.ts), backend types (types.ts), settings/keys (settings.ts), qualified
-                element names, artifact attribution from the token ledger, CDF, MAL highlighting
-  hooks/        settings context (models, keys, supervisor), run queries, long-running actions
+  lib/          API client (api.ts), backend types (types.ts), settings/keys, theme, qualified element
+                names, language helpers (steps, inheritance, attack flow), attacker replay state, CDF,
+                documentation links, experiment form, MAL highlighting
+  hooks/        settings context (models, keys, supervisor), projects, run queries, long-running actions
   components/
-    layout/     header with run selector and model indicator, settings dialog, stage stepper
+    layout/     sidebar shell (project, sections, recent runs, model), page header, stepper, settings
     stage/      shared stage screen: Copilot · Artifact · Validation · Decisions · Gate
-    gate/       gate panel: crossing conditions, approve / override / reopen (in place or as branch run),
-                send gaps to gate 1, digest
-    instance/   stage 2: assets, links, graph (Cytoscape), gap report, coverage
-    simulation/ stage 3: config form, results (metrics, CDF chart, attack paths), report
-    lco/        LCO viewer: overview, decisions, questions, glossary, artifacts, digests, gate log,
-                tokens, next context
+    gate/       gate review: independent checks, decision panel (approve / override / reopen, in place or as
+                branch run), send gaps to gate 1, digest
+    language/   stage 1: language graph (associations, inheritance, attack flow), attack steps of an asset type
+    instance/   stage 2: assets with their attack steps, links, graph (Cytoscape), coverage and gaps
+    simulation/ stage 3: config form, results (metrics, CDF chart, attack paths), attacker view, report
+    lco/        context summary and the LCO viewer: overview, decisions, questions, glossary, artifacts,
+                digests, gate log, tokens, next context
+    runs/       runs list (tree with branches), new run dialog, projects
+    eval/       evaluation module: cases, experiments, progress, results, judges, export
     common/     status chips, code/diff view (CodeMirror), safe Markdown, element/decision chips, …
-  pages/        runs list, workspace, full-screen LCO, classic mode (/generate-mal)
-e2e/            Playwright click-through of cases/demo (UI spec §13 acceptance)
+  pages/        runs, workspace, full-screen LCO, evaluation, prompts, documentation, classic mode (/generate-mal)
+e2e/            Playwright click-through of cases/demo (UI spec §13 acceptance) and further flows
 ```
 
 Routes: `/` runs · `/runs/:id/{dsl|instance|simulation|report}` workspace · `/runs/:id/lco` LCO explorer ·
-`/classic` the original single-page flow.
+`/eval` evaluation · `/prompts` prompt catalogue · `/docs` documentation · `/classic` the original single-page flow.
 
 ## Development
 

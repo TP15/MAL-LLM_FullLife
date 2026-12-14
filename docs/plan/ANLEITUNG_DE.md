@@ -1,7 +1,8 @@
 > **Stand Oktober 2026:** Das Paket ist in dieses Repository integriert (`CLAUDE.md`, `.claude/`, `docs/plan/`
 > liegen im Wurzelverzeichnis). WP2–WP5 sind implementiert; der Status je Meilenstein steht am Ende jeder
 > Spezifikation, neue Entscheidungen (D-015 bis D-023) in `DECISIONS.md`. Offene Punkte für dich: D-010
-> bestätigen, die ER2025-Eingaben nach `eval/regression/` legen, eigene Fallstudie unter `cases/` ergänzen.
+> bestätigen, eigene Fallstudie unter `cases/` ergänzen. (Die ER2025-Eingaben liegen inzwischen als Fälle
+> `eval/cases/R` und `eval/cases/T1`–`T5` im Evaluationsmodul; `eval/regression/` ist entfernt.)
 
 # Anleitung: Paket in Claude Code verwenden
 

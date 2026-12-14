@@ -20,6 +20,10 @@ from mal_copilot.config import get_settings
 #: Folders that never hold project documentation (dependencies, caches, run data).
 _SKIP = {".git", ".venv", "node_modules", "out", ".data", "logs", "dist", "test-results", "__pycache__"}
 
+#: Top-level folders left out of the catalog: the original MAL-LLM system is reference only, and its
+#: READMEs are a placeholder and a generator template, not documentation of this project (D-065).
+_LEGACY = {"MAL-LLM Backend", "MAL-LLM Frontend"}
+
 
 class DocEntry(BaseModel):
     path: str  # relative to the documentation root, with "/" separators
@@ -31,7 +35,10 @@ def _markdown_files(folder: Path, readme_only: bool) -> list[Path]:
     """Markdown files below ``folder``; skipped folders are pruned, never walked (node_modules)."""
     found: list[Path] = []
     for current, dirs, files in os.walk(folder):
-        dirs[:] = sorted(d for d in dirs if d not in _SKIP and not d.startswith("."))
+        top = Path(current) == folder
+        dirs[:] = sorted(
+            d for d in dirs if d not in _SKIP and not d.startswith(".") and not (top and d in _LEGACY)
+        )
         for name in sorted(files):
             if name == "README.md" or (not readme_only and name.endswith(".md")):
                 found.append(Path(current) / name)

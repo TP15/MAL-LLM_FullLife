@@ -27,9 +27,11 @@ def _tree(root: Path) -> None:
     (root / "docs" / "notes" / "engine.md").write_text("# Engine\n")
     (root / "docs" / "picture.png").write_bytes(b"\x89PNG")
     (root / "secret.md").write_text("# not documentation\n")
+    (root / "MAL-LLM Frontend").mkdir()
+    (root / "MAL-LLM Frontend" / "README.md").write_text("# Welcome to your project\n")
 
 
-def test_catalog_lists_readmes_first_and_skips_dependencies(tmp_path: Path) -> None:
+def test_catalog_lists_readmes_first_and_skips_dependencies_and_legacy(tmp_path: Path) -> None:
     _tree(tmp_path)
     entries = doc_catalog(tmp_path)
     assert [(e.group, e.path, e.title) for e in entries] == [
