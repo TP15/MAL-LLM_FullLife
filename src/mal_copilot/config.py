@@ -168,9 +168,9 @@ class Settings(BaseSettings):
     #: Prices in currency units per million tokens: ``{"<model>": [input, output]}``. Needed for currency
     #: budgets and cost estimates; without a price the cost of that model is unknown (never guessed).
     eval_prices: dict[str, list[float]] = Field(default_factory=dict)
-    #: ExPerT 3c/3d: ``per_pair`` (one call per matched pair, spec FR-22) or ``combined`` (one call over all
-    #: matched evidence, as the ER 2025 results were produced; far fewer judge calls).
-    eval_expert_alignment: Literal["per_pair", "combined"] = "per_pair"
+    #: ExPerT 3c/3d: ``combined`` (default, D-066: one call each over all matched evidence, as the ER 2025
+    #: results were produced) or ``per_pair`` (one call each per matched pair, FR-22; about 2 x pairs calls).
+    eval_expert_alignment: Literal["per_pair", "combined"] = "combined"
     #: API: run experiments in the request instead of a worker thread (tests; small offline experiments).
     eval_synchronous: bool = False
     #: An experiment run by another process counts as interrupted when its last heartbeat is older.

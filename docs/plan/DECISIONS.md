@@ -629,3 +629,12 @@ The documents sit behind the access code of a public deployment like every other
 The READMEs of the reference copies `MAL-LLM Backend/` and `MAL-LLM Frontend/` are left out: one is a
 placeholder, the other a generator template, and neither documents this project. A README review with the
 owner also removed the superseded `eval/regression/` folder (its inputs are the cases `eval/cases/R`, `T1`–`T5`).
+
+### D-066 ExPerT alignment once over all matched evidence by default — ACCEPTED (owner, December 2026; refines D-043)
+The dry run of a stage-1 experiment estimated about 2000 judge calls per judge for 20 units, nearly all from
+ExPerT 3c/3d run per matched pair (FR-22: 3 + 2 × pairs calls per artefact and judge, 43–171 for T1–T5).
+Decision: `MALC_EVAL_EXPERT_ALIGNMENT` defaults to `combined`: 3c and 3d run once each over all matched
+evidence, 5 judge calls per artefact and judge. This is how the ER 2025 results were produced, so the content
+and style levels stay comparable with the reference rows. Precision, recall and F1 are unchanged (they come from
+3a/3b and are computed by code). `per_pair` stays available for a finer analysis; every ExPerT record stores
+the mode it used (`alignment_mode`).

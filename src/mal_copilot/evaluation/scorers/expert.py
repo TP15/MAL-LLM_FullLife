@@ -2,8 +2,9 @@
 
 Prompts 3a - 3d are used verbatim (``eval/prompts/expert``); the scorer only fills the placeholders and asks
 for a structured answer. 3a extracts aspects of the reference and of the generated language, 3b matches
-them, 3c / 3d rate content and style alignment of the matched evidence - per matched pair (``per_pair``,
-FR-22) or once over all matched evidence (``combined``, as in ER 2025), see ``MALC_EVAL_EXPERT_ALIGNMENT``.
+them, 3c / 3d rate content and style alignment of the matched evidence - once over all matched evidence
+(``combined``, default, as in ER 2025, D-066) or per matched pair (``per_pair``, FR-22), see
+``MALC_EVAL_EXPERT_ALIGNMENT``.
 
 Counting (D-043): ``matched`` = number of matched pairs whose IDs exist (pairs as reported, a generated
 aspect may match several reference aspects, as in ER 2025); ``reference_only`` / ``generated_only`` =
