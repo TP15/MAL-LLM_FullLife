@@ -3,7 +3,7 @@
 The repository is the *only* way to mutate a run. Its API is append-only by construction: there is
 no method to edit an artifact, the content of a design decision, a gate event or a ledger entry.
 The only mutable fields are the ``status``/``invalidated_*``/``superseded_by`` fields of decisions
-and the ``status``/``resolution``/``superseded_by``/``proposed_*`` fields of open questions.
+and the ``status``/``resolution``/``superseded_by``/``proposed_*``/``dismiss*`` fields of open questions.
 
 Persistence
 -----------
@@ -369,10 +369,55 @@ class LCORepository:
                 raise InvalidTransition("QUESTION_RESOLVED", f"{question_id} is already answered")
             if question.status == "superseded":
                 raise InvalidTransition("QUESTION_SUPERSEDED", f"{question_id} was superseded")
+            if question.status == "dismissed":
+                raise InvalidTransition("QUESTION_DISMISSED", f"{question_id} was marked as not relevant")
             question.status = "resolved"
             question.resolution = resolution
             question.resolved_by = actor
             question.resolved_at = utcnow()
+            return question
+
+        return self._mutate(run_id, change)
+
+    def dismiss_open_question(
+        self, run_id: str, question_id: str, actor: str, reason: str | None = None
+    ) -> OpenQuestion:
+        """``open -> dismissed`` (D-078): the supervisor marks the question as not relevant.
+
+        No copilot sees a dismissed question any more; it stays in the document for the audit trail
+        and can be restored. A gap behind a gap question stays in the gap report.
+        """
+        reason = (reason or "").strip() or None
+        if reason:
+            diagnostics = check_resolution(reason, self.caps)
+            if diagnostics:
+                raise CapExceeded(diagnostics)
+
+        def change(lco: LifecycleContext) -> OpenQuestion:
+            question = lco.question(question_id)
+            if question is None:
+                raise InvalidTransition("UNKNOWN_QUESTION", f"unknown question {question_id}")
+            if question.status != "open":
+                raise InvalidTransition("QUESTION_NOT_OPEN", f"{question_id} is {question.status}")
+            question.status = "dismissed"
+            question.dismissed_by = actor
+            question.dismissed_at = utcnow()
+            question.dismissal_reason = reason
+            return question
+
+        return self._mutate(run_id, change)
+
+    def restore_open_question(self, run_id: str, question_id: str) -> OpenQuestion:
+        """``dismissed -> open`` (D-078): undo a dismissal; the question reaches the copilots again."""
+
+        def change(lco: LifecycleContext) -> OpenQuestion:
+            question = lco.question(question_id)
+            if question is None:
+                raise InvalidTransition("UNKNOWN_QUESTION", f"unknown question {question_id}")
+            if question.status != "dismissed":
+                raise InvalidTransition("QUESTION_NOT_DISMISSED", f"{question_id} is {question.status}")
+            question.status = "open"
+            question.dismissed_by = question.dismissed_at = question.dismissal_reason = None
             return question
 
         return self._mutate(run_id, change)

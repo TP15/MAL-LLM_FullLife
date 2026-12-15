@@ -764,3 +764,17 @@ experiment runs (`EXPERIMENT_STILL_RUNNING`) and while another experiment analys
 `source_experiments`, replay Q10 via `source_run_id`; `EXPERIMENT_IN_USE`), so no result loses its source.
 The shared judge-answer cache (keyed by content hash) is kept. Deleted experiments can only be restored from
 an earlier export archive; results already reported in the paper must be exported before deletion.
+
+### D-078 The supervisor can discard open questions as not relevant — ACCEPTED (owner, December 2026; refines D-034, D-039)
+The owner asked to mark questions as not relevant and so discard them. Until now an open question could only
+be answered (D-034) or retired by the protocol (D-039), so irrelevant questions stayed as gate warnings and in
+the Tier 1 context of the target stage. Decision: a new question status `dismissed`. The supervisor (name
+required, optional reason within the resolution cap) moves `open → dismissed`
+(`POST /v1/runs/{id}/questions/{qid}/dismiss`); `restore` moves it back to `open` and clears the dismissal.
+A dismissed question appears in no assembled context, no digest material and no gate warning; a digest that
+cites it fails validation (`DIGEST_QUESTION_DISMISSED`); it cannot be answered (`QUESTION_DISMISSED`) until
+restored. It stays in the LCO with who, when and why, for the audit trail and the hand-over package. Only
+the question is discarded: the gap behind a gap question stays in the gap report and in the results, so a
+dismissal never hides a modelling gap (design rule "flag, never invent"). A dismissed gap question is not
+raised again while the gap exists and is superseded when the gap closes (D-039). Answered and superseded
+questions cannot be dismissed. This is a human action in the LCO like an answer, not an LLM claim.

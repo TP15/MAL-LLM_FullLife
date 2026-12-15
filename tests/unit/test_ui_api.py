@@ -363,6 +363,34 @@ def test_supervisor_answers_an_open_question(client: TestClient) -> None:
     assert stored["resolution"] == "Use placeholder TTCs."
 
 
+def test_supervisor_dismisses_and_restores_a_question(client: TestClient) -> None:
+    """D-078: a question marked as not relevant reaches no copilot; it can be restored."""
+    run_id = new_run(client)
+    client.post(f"/v1/runs/{run_id}/dsl/generate", headers=FAKE)
+    question = client.get(f"/v1/runs/{run_id}").json()["open_questions"][0]
+    qid, target = question["question_id"], question["target_stage"]
+    base = f"/v1/runs/{run_id}/questions/{qid}"
+
+    def in_context() -> bool:
+        return question["text"] in client.get(f"/v1/runs/{run_id}/context/{target}").text
+
+    assert in_context()
+    assert client.post(f"{base}/dismiss", json={"actor": " "}).json()["code"] == "ACTOR_REQUIRED"
+    body = client.post(f"{base}/dismiss", json={"actor": "ann", "reason": "Out of scope."}).json()
+    assert body["status"] == "dismissed" and body["dismissed_by"] == "ann" and body["dismissed_at"]
+    assert body["dismissal_reason"] == "Out of scope."
+    assert not in_context()
+    answer = client.post(f"{base}/answer", json={"actor": "ann", "resolution": "x"})
+    assert answer.status_code == 409 and answer.json()["code"] == "QUESTION_DISMISSED"
+    again = client.post(f"{base}/dismiss", json={"actor": "ann"})
+    assert again.status_code == 409 and again.json()["code"] == "QUESTION_NOT_OPEN"
+
+    restored = client.post(f"{base}/restore").json()
+    assert restored["status"] == "open" and restored["dismissed_by"] is None
+    assert in_context()
+    assert client.post(f"{base}/restore").json()["code"] == "QUESTION_NOT_DISMISSED"
+
+
 def test_stage_failures_are_logged_without_the_key(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:

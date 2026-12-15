@@ -77,7 +77,7 @@ export interface OpenQuestion {
   raised_in_stage: StageId;
   target_stage: StageId;
   text: string;
-  status: "open" | "resolved" | "superseded";
+  status: "open" | "resolved" | "superseded" | "dismissed";
   resolution: string | null;
   resolved_by?: string | null;
   resolved_at?: string | null;
@@ -85,6 +85,10 @@ export interface OpenQuestion {
   source_artifact_id?: string | null;
   /** gate event or artifact that retired the question (D-039) */
   superseded_by?: string | null;
+  /** marked as not relevant by the supervisor (D-078) */
+  dismissed_by?: string | null;
+  dismissed_at?: string | null;
+  dismissal_reason?: string | null;
   /** answer proposed by a copilot after a change; the supervisor accepts or ignores it (D-040) */
   proposed_resolution?: string | null;
   proposed_by?: string | null;
