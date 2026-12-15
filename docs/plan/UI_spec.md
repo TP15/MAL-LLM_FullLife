@@ -382,6 +382,10 @@ action is done or abandoned:
 - [x] **UI-M13 Evaluation as list and experiment page (D-075).** Experiments as a table, reference cases behind
   a switch, the form on its own page, one page per experiment with the status action and export in the header
   and the tabs Run, Results and Judges. The MAL-LLM helmet is the favicon.
+- [x] **UI-M14 Discard open questions (D-078).** Every open question has "Not relevant…" next to Answer (optional
+  reason, supervisor name required); a dismissed question is struck through with who/when/why and a Restore
+  button; the LCO panel filters by "dismissed". `POST /v1/runs/{id}/questions/{qid}/dismiss|restore`.
+  *Check:* `test_supervisor_dismisses_and_restores_a_question`, `frontend/e2e/dismiss-question.spec.ts`.
 
 Acceptance for the MVP: a supervisor can complete `cases/demo` from intent to report without leaving the UI,
 override one decision at gate 2 and see it disappear from "Next context", and export the LCO and token ledger.

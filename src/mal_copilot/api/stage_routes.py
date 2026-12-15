@@ -21,6 +21,7 @@ from mal_copilot.api.bodies import (
     BranchBody,
     ChangeRequestBody,
     CorrectionBody,
+    DismissBody,
     EditBody,
     InstructionBody,
     OverrideBody,
@@ -150,7 +151,7 @@ def install(app: FastAPI, C: Any, L: Any) -> None:  # noqa: N803 - the dependenc
         language: UploadFile = File(...), model: UploadFile = File(...)
     ) -> dict[str, Any]:
         """Validate any mal-toolbox model file (JSON/YAML) against a language (.mal/.mar/.json/.yml)."""
-        # compiling and analysing is CPU-bound: off the event loop (D-077)
+        # compiling and analysing is CPU-bound: off the event loop (D-079)
         _, report = await run_in_threadpool(
             analyse_files, await language.read(), language.filename or "language.mal", await model.read()
         )
@@ -169,7 +170,7 @@ def install(app: FastAPI, C: Any, L: Any) -> None:  # noqa: N803 - the dependenc
             request = AnalysisOptions.model_validate(json.loads(options)).to_request(
                 c.settings.analysis_max_cut_size
             )
-            _, report = await run_in_threadpool(  # CPU-bound: off the event loop (D-077)
+            _, report = await run_in_threadpool(  # CPU-bound: off the event loop (D-079)
                 analyse_files, language_bytes, language.filename or "language.mal", model_bytes, request
             )
         except (json.JSONDecodeError, ValidationError, ValueError, LookupError) as exc:
@@ -283,7 +284,7 @@ def install(app: FastAPI, C: Any, L: Any) -> None:  # noqa: N803 - the dependenc
         """Describe an uploaded image (or an image attachment of the user intent) as text."""
         upload = (file.filename or "image", await file.read()) if file is not None else None
 
-        def describe() -> dict[str, Any]:  # bucket reads and a vision LLM call: off the event loop (D-077)
+        def describe() -> dict[str, Any]:  # bucket reads and a vision LLM call: off the event loop (D-079)
             if upload is not None:
                 filename, data = upload
             elif attachment_sha256:
@@ -335,3 +336,16 @@ def install(app: FastAPI, C: Any, L: Any) -> None:  # noqa: N803 - the dependenc
             raise InvalidTransition("ACTOR_REQUIRED", "a supervisor name is required")
         question = c.repo.resolve_open_question(run_id, question_id, body.resolution, body.actor.strip())
         return question.model_dump(mode="json")
+
+    @app.post("/v1/runs/{run_id}/questions/{question_id}/dismiss")
+    def dismiss_question(run_id: str, question_id: str, body: DismissBody, c: Copilots = C) -> dict[str, Any]:
+        """The supervisor marks an open question as not relevant (D-078); no copilot sees it any more."""
+        if not body.actor.strip():
+            raise InvalidTransition("ACTOR_REQUIRED", "a supervisor name is required")
+        question = c.repo.dismiss_open_question(run_id, question_id, body.actor.strip(), body.reason)
+        return question.model_dump(mode="json")
+
+    @app.post("/v1/runs/{run_id}/questions/{question_id}/restore")
+    def restore_question(run_id: str, question_id: str, c: Copilots = C) -> dict[str, Any]:
+        """Undo a dismissal (D-078): the question is open again."""
+        return c.repo.restore_open_question(run_id, question_id).model_dump(mode="json")

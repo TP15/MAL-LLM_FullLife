@@ -21,6 +21,8 @@ import { evalApi, evalKeyHeaders } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
 import type { EvalDryRun, EvalExperiment } from "@/lib/types";
 import { SimpleTable } from "@/components/eval/shared";
+import { DeleteExperimentButton } from "@/components/eval/DeleteExperiment";
+import { useNavigate } from "react-router-dom";
 
 // Actions of one experiment (FR-14, FR-15, FR-28; D-075): the header carries the action that fits the
 // status (pause, resume, cancel) and the export menu; the start panel on the run tab carries dry run and start.
@@ -48,6 +50,7 @@ function useAct() {
 export function HeaderActions({ exp }: { exp: EvalExperiment }) {
   const { settings } = useSettings();
   const { busy, act } = useAct();
+  const navigate = useNavigate();
   const [confirm, setConfirm] = useState(false);
   const running = exp.status === "running";
   const resumable = exp.status === "paused" || exp.status === "interrupted";
@@ -83,6 +86,7 @@ export function HeaderActions({ exp }: { exp: EvalExperiment }) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <DeleteExperimentButton experimentId={exp.id} running={running} label="Delete…" onDeleted={() => navigate("/eval")} />
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>

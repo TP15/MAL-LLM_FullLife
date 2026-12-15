@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -434,6 +435,60 @@ class ExperimentEngine:
 
         return self.store.update(experiment_id, change)
 
+    # ---- deletion (D-077) ---------------------------------------------------------------------------
+
+    def dependents(self, experiment_id: str, run_ids: set[str]) -> list[str]:
+        """Other experiments that analyse or replay runs of this one (derived Q8, replay Q10)."""
+        users = []
+        for other in self.store.list():
+            if other.id == experiment_id:
+                continue
+            if experiment_id in other.manifest.spec.source_experiments or any(
+                u.source_run_id in run_ids for u in other.units if u.source_run_id
+            ):
+                users.append(other.id)
+        return sorted(users)
+
+    def delete(self, experiment_id: str) -> dict[str, Any]:
+        """Delete an experiment with its runs, recordings, judge answers and score records (D-077).
+
+        Refused while the experiment runs and while another experiment analyses its runs. The cache of
+        judge answers is shared by content hash and stays. Runs are deleted first and the experiment
+        document last, so a deletion that stops half-way can simply be repeated.
+        """
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", experiment_id) or ".." in experiment_id:
+            raise ExperimentError(f"experiment id {experiment_id!r} cannot be deleted here", "UNSAFE_ID")
+        with self.store.lock:
+            doc = self.get(experiment_id)
+            if doc.status == "running" or self.is_active(experiment_id):
+                raise ExperimentConflict(
+                    f"experiment {experiment_id} is running; pause or cancel it first",
+                    "EXPERIMENT_STILL_RUNNING",
+                )
+            run_ids = {
+                r.run_id
+                for r in self.repo.list_runs(limit=None)
+                if r.eval_tag is not None and r.eval_tag.experiment_id == experiment_id
+            }
+            users = self.dependents(experiment_id, run_ids)
+            if users:
+                raise ExperimentConflict(
+                    f"experiments {', '.join(users)} analyse runs of {experiment_id}; delete them first",
+                    "EXPERIMENT_IN_USE",
+                )
+            for run_id in sorted(run_ids):
+                self.repo.delete_run(run_id, self.blobs, experiment_id=experiment_id)
+            self.blobs.delete_run(f"eval-{experiment_id}")  # recordings, raw judge answers, records
+            self.store.delete(experiment_id)
+            project = None
+            if doc.project_id is None:  # own project eval-<id> (D-049): removed once it is empty
+                own = evaluation_project_id(experiment_id)
+                if self.projects.exists(own) and not self.repo.list_runs(limit=1, project_id=own):
+                    self.projects.delete(own)
+                    project = own
+        log.info("experiment %s deleted with %d runs", experiment_id, len(run_ids))
+        return {"experiment_id": experiment_id, "deleted_runs": len(run_ids), "deleted_project": project}
+
     # ---- dry run (FR-14) -------------------------------------------------------------------------
 
     def dry_run(self, experiment_id: str, pilot: bool = False) -> dict[str, Any]:
@@ -595,7 +650,7 @@ class ExperimentEngine:
         keys: dict[str, SecretStr] | None = None,
         score: bool = True,
     ) -> ExperimentDoc:
-        preload_sdks()  # units may run in parallel threads (D-077)
+        preload_sdks()  # units may run in parallel threads (D-079)
         with self._active_lock:
             self._active.add(experiment_id)
         try:

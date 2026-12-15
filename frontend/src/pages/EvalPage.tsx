@@ -8,6 +8,7 @@ import { ExperimentStatusChip } from "@/components/common/StatusChip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CasesTab } from "@/components/eval/CasesTab";
+import { DeleteExperimentButton } from "@/components/eval/DeleteExperiment";
 import { api, evalApi } from "@/lib/api";
 import { useCurrentProject } from "@/hooks/useProject";
 import { STATUS_FILTERS, evalLink, legacyEvalRedirect, unitProgress } from "@/lib/evalContext";
@@ -124,6 +125,7 @@ function ExperimentTable({ rows, onOpen }: { rows: EvalExperiment[]; onOpen: (id
             <th className="px-3 py-2 font-medium">Conditions</th>
             <th className="px-3 py-2 font-medium">Judges</th>
             <th className="px-3 py-2 font-medium">Last activity</th>
+            <th className="px-3 py-2"><span className="sr-only">Actions</span></th>
           </tr>
         </thead>
         <tbody>
@@ -152,11 +154,15 @@ function ExperimentTable({ rows, onOpen }: { rows: EvalExperiment[]; onOpen: (id
                 <td className="px-3 py-2.5 tabular-nums">{x.conditions.length}</td>
                 <td className="px-3 py-2.5 tabular-nums">{x.judges.length || "–"}</td>
                 <td className="px-3 py-2.5 text-xs text-muted-foreground">{formatTime(x.heartbeat_at)}</td>
+                {/* clicks in the dialog bubble through the portal to the row: stop them here */}
+                <td className="px-2 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
+                  <DeleteExperimentButton experimentId={x.id} running={x.status === "running"} />
+                </td>
               </tr>
             );
           })}
           {!rows.length && (
-            <tr><td colSpan={7} className="px-3 py-6 text-center text-sm text-muted-foreground">No experiment matches the filter.</td></tr>
+            <tr><td colSpan={8} className="px-3 py-6 text-center text-sm text-muted-foreground">No experiment matches the filter.</td></tr>
           )}
         </tbody>
       </table>

@@ -40,7 +40,7 @@ classDiagram
         affected_elements (computed in code); origin
         status : active | invalidated | superseded; invalidated_by_event; superseded_by
     }
-    class OpenQuestion { question_id (Q-001); raised_in_stage; target_stage; text; about; status : open | resolved | superseded; proposed_resolution }
+    class OpenQuestion { question_id (Q-001); raised_in_stage; target_stage; text; about; status : open | resolved | superseded | dismissed; proposed_resolution }
     class GlossaryEntry { stage; element; kind; definition }
     class StageDigest { stage; seq; intent_summary; key_decision_ids; open_question_ids; based_on_artifact_sha256 }
     class GateEvent { event_id (G-001); stage; action; actor; invalidated_decision_ids; stale_stages; superseded_decision_ids; superseded_question_ids; source_stage }
@@ -63,7 +63,8 @@ Key properties:
 * **Append-only.** The repository offers no operation to modify artifacts, decision content, gate
   events or ledger entries. Only the status of decisions (`active → invalidated | superseded`) and of
   open questions (`open → resolved`, once, with the supervisor's answer, D-034; `open | resolved →
-  superseded`, D-039) and a copilot's proposed answer (D-040) can change.
+  superseded`, D-039; `open ⇄ dismissed`, the supervisor marks a question as not relevant or restores it,
+  D-078) and a copilot's proposed answer (D-040) can change.
 * **Qualified element names** link decisions to model elements: `Host`, `Host.compromise`,
   `Host.#patched`, `assoc:NetworkAccess`, `inst:web01`, `inst:web01.compromise`. Two names match if
   they are equal or one is a prefix of the other at a `.` boundary.
