@@ -61,6 +61,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import SecretStr
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from mal_copilot import __version__
@@ -297,7 +298,8 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
         if api_key:
             log.warning("/generate-mal: the api_key form field is deprecated; use server-side credentials")
             service = _with_request_key(c, api_key).dsl
-        result = service.generate(prompt, uploads)
+        # LLM calls and malc block for minutes: off the event loop, or every other request waits (D-077)
+        result = await run_in_threadpool(service.generate, prompt, uploads)
         response = service.legacy_response(result)
         if response["status"] != "success":  # no language at all - as in the original backend
             return JSONResponse(status_code=500, content={**response, "error": response["compiler_status"]})
