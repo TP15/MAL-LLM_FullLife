@@ -99,6 +99,7 @@ from mal_copilot.evaluation.experiments import ExperimentConflict, ExperimentErr
 from mal_copilot.lco.origin import ApiOriginMiddleware
 from mal_copilot.llm.base import CallContext
 from mal_copilot.llm.factory import LLMNotConfigured
+from mal_copilot.llm.providers import preload_sdks
 from mal_copilot.pipeline import (
     Copilots,
     build_copilots,
@@ -164,6 +165,7 @@ def _selection(request: Request) -> LLMSelection | None:
 
 
 def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
+    preload_sdks()  # requests run in a thread pool: no concurrent first import of the SDKs (D-077)
     app = FastAPI(
         title="MAL Copilot",
         version=__version__,

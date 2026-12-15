@@ -764,4 +764,9 @@ even with instance-based billing; an experiment in the background worker (D-048)
 when nobody keeps the experiment page open. Decision: `deploy/deploy.sh` takes `MIN_INSTANCES` (default 0,
 no idle cost) and `MEMORY` (default 2Gi); set `MIN_INSTANCES=1` for evaluation campaigns. A durable job queue
 remains out of scope (D-048).
-
+(3) The owner's logs also showed `scorer requirements failed ...: partially initialized module 'httpx' has no
+attribute 'TimeoutException' (most likely due to a circular import)`: the judges run in parallel threads and
+each provider client imports its SDK lazily, so the first calls imported `httpx` concurrently and Python's
+import-deadlock detection handed one thread a half-initialised module. Decision: `preload_sdks()` imports the
+installed SDKs once in the calling thread; the API calls it at start, the experiment run and the scoring
+before they start threads.

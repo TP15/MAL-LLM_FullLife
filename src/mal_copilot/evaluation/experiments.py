@@ -62,6 +62,7 @@ from mal_copilot.lco.models import EvalTag, LifecycleContext, StageId, utcnow
 from mal_copilot.lco.origin import EVAL_ACTOR, gate_origin
 from mal_copilot.llm.base import LLMClient
 from mal_copilot.llm.factory import build_provider
+from mal_copilot.llm.providers import preload_sdks
 from mal_copilot.pipeline import Copilots
 from mal_copilot.projects import ProjectStore, evaluation_project_id
 from mal_copilot.stages.stage1_dsl import rag
@@ -594,6 +595,7 @@ class ExperimentEngine:
         keys: dict[str, SecretStr] | None = None,
         score: bool = True,
     ) -> ExperimentDoc:
+        preload_sdks()  # units may run in parallel threads (D-077)
         with self._active_lock:
             self._active.add(experiment_id)
         try:
