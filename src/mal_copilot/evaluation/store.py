@@ -45,6 +45,13 @@ class EvalStore:
             self.put(doc)
             return doc
 
+    def delete(self, experiment_id: str) -> None:
+        """Remove the score records, then the experiment document (D-077)."""
+        with self.lock:
+            for key in self.kv.list(f"eval_scores/{experiment_id}/"):
+                self.kv.delete(key)
+            self.kv.delete(f"eval_experiments/{experiment_id}.json")
+
     # ---- score records -------------------------------------------------------------------------
 
     def put_score(self, record: ScoreRecord) -> None:

@@ -144,6 +144,9 @@ class EvaluationService:
     def cancel(self, experiment_id: str) -> dict[str, Any]:
         return self.status_of(self.engine.cancel(experiment_id))
 
+    def delete(self, experiment_id: str) -> dict[str, Any]:
+        return self.engine.delete(experiment_id)
+
     def score(
         self,
         experiment_id: str,

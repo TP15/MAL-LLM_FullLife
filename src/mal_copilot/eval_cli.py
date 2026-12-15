@@ -160,3 +160,13 @@ def eval_export(experiment: str, out: Path | None = typer.Option(None, "--out"))
     path = out or Path(f"{experiment}.zip")
     path.write_bytes(_service().export(experiment))
     typer.echo(f"wrote {path}")
+
+
+@eval_app.command("delete")
+def eval_delete(
+    experiment: str, yes: bool = typer.Option(False, "--yes", help="delete without asking")
+) -> None:
+    """Delete an experiment with all its runs, recordings and scores (D-077). Cannot be undone."""
+    if not yes:
+        typer.confirm(f"Delete experiment {experiment} with all its runs and scores?", abort=True)
+    _echo(_service().delete(experiment))

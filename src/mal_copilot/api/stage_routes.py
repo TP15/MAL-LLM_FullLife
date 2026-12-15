@@ -20,6 +20,7 @@ from mal_copilot.api.bodies import (
     BranchBody,
     ChangeRequestBody,
     CorrectionBody,
+    DismissBody,
     EditBody,
     InstructionBody,
     OverrideBody,
@@ -327,3 +328,16 @@ def install(app: FastAPI, C: Any, L: Any) -> None:  # noqa: N803 - the dependenc
             raise InvalidTransition("ACTOR_REQUIRED", "a supervisor name is required")
         question = c.repo.resolve_open_question(run_id, question_id, body.resolution, body.actor.strip())
         return question.model_dump(mode="json")
+
+    @app.post("/v1/runs/{run_id}/questions/{question_id}/dismiss")
+    def dismiss_question(run_id: str, question_id: str, body: DismissBody, c: Copilots = C) -> dict[str, Any]:
+        """The supervisor marks an open question as not relevant (D-078); no copilot sees it any more."""
+        if not body.actor.strip():
+            raise InvalidTransition("ACTOR_REQUIRED", "a supervisor name is required")
+        question = c.repo.dismiss_open_question(run_id, question_id, body.actor.strip(), body.reason)
+        return question.model_dump(mode="json")
+
+    @app.post("/v1/runs/{run_id}/questions/{question_id}/restore")
+    def restore_question(run_id: str, question_id: str, c: Copilots = C) -> dict[str, Any]:
+        """Undo a dismissal (D-078): the question is open again."""
+        return c.repo.restore_open_question(run_id, question_id).model_dump(mode="json")

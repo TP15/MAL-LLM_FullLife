@@ -751,3 +751,30 @@ ordinary runs: it is `eval_cheap_model`, default `gpt-6.1-terra`, editable on *S
 OpenAI publishes no dated snapshot of GPT-6.1 Terra (only `gpt-6.1-terra`, checked December 2026), so this ID
 is the most precise pin available; every run's manifest records it, and a later snapshot means a new ADR.
 
+### D-077 Evaluation experiments can be deleted, with all their runs — ACCEPTED (owner, December 2026; refines D-063)
+The owner asked to delete evaluation runs too. D-063 refuses a single run of an experiment because units,
+recordings and scores refer to it and said the runs "go with their experiment", but there was no way to delete
+an experiment. Decision: `DELETE /v1/eval/experiments/{id}` (CLI `eval delete`; UI: experiment list, experiment
+header, and the delete action of an evaluation run in the runs list, which offers to delete its experiment)
+removes every run tagged with the experiment, the blobs of the pseudo run `eval-<id>` (recordings, raw judge
+answers, score blobs), the score records and the experiment document, in that order, so an interrupted
+deletion can be repeated. The own project `eval-<id>` (D-049) is removed when it is empty; a chosen project
+(D-053) stays. A single evaluation run still cannot be deleted on its own. Refused with HTTP 409 while the
+experiment runs (`EXPERIMENT_STILL_RUNNING`) and while another experiment analyses its runs (derived Q8 via
+`source_experiments`, replay Q10 via `source_run_id`; `EXPERIMENT_IN_USE`), so no result loses its source.
+The shared judge-answer cache (keyed by content hash) is kept. Deleted experiments can only be restored from
+an earlier export archive; results already reported in the paper must be exported before deletion.
+
+### D-078 The supervisor can discard open questions as not relevant — ACCEPTED (owner, December 2026; refines D-034, D-039)
+The owner asked to mark questions as not relevant and so discard them. Until now an open question could only
+be answered (D-034) or retired by the protocol (D-039), so irrelevant questions stayed as gate warnings and in
+the Tier 1 context of the target stage. Decision: a new question status `dismissed`. The supervisor (name
+required, optional reason within the resolution cap) moves `open → dismissed`
+(`POST /v1/runs/{id}/questions/{qid}/dismiss`); `restore` moves it back to `open` and clears the dismissal.
+A dismissed question appears in no assembled context, no digest material and no gate warning; a digest that
+cites it fails validation (`DIGEST_QUESTION_DISMISSED`); it cannot be answered (`QUESTION_DISMISSED`) until
+restored. It stays in the LCO with who, when and why, for the audit trail and the hand-over package. Only
+the question is discarded: the gap behind a gap question stays in the gap report and in the results, so a
+dismissal never hides a modelling gap (design rule "flag, never invent"). A dismissed gap question is not
+raised again while the gap exists and is superseded when the gap closes (D-039). Answered and superseded
+questions cannot be dismissed. This is a human action in the LCO like an answer, not an LLM claim.

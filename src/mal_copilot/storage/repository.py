@@ -3,7 +3,7 @@
 The repository is the *only* way to mutate a run. Its API is append-only by construction: there is
 no method to edit an artifact, the content of a design decision, a gate event or a ledger entry.
 The only mutable fields are the ``status``/``invalidated_*``/``superseded_by`` fields of decisions
-and the ``status``/``resolution``/``superseded_by``/``proposed_*`` fields of open questions.
+and the ``status``/``resolution``/``superseded_by``/``proposed_*``/``dismiss*`` fields of open questions.
 
 Persistence
 -----------
@@ -156,18 +156,19 @@ class LCORepository:
         summaries.sort(key=lambda s: s.created_at, reverse=True)
         return summaries if limit is None else summaries[:limit]
 
-    def delete_run(self, run_id: str, blobs: BlobStore) -> None:
+    def delete_run(self, run_id: str, blobs: BlobStore, experiment_id: str | None = None) -> None:
         """Delete a run document and its blobs (D-063).
 
         Branches are not touched: they hold their own copies of every blob (D-041), so they stay
         complete; their ``forked_from`` keeps naming the deleted parent. Runs of an evaluation
-        experiment are refused, the experiment's units and scores refer to them.
+        experiment are refused, the experiment's units and scores refer to them; only the deletion
+        of that experiment passes its ``experiment_id`` and removes them with it (D-077).
         """
         with self.lock_run(run_id):
             lco = self.get_run(run_id)
             if lco.run_id != run_id:  # never let a crafted id reach the blob folders of another path
                 raise RunNotFound(f"run {run_id} not found")
-            if lco.eval_tag is not None:
+            if lco.eval_tag is not None and lco.eval_tag.experiment_id != experiment_id:
                 raise RunDeleteRefused(
                     f"run {run_id} belongs to evaluation experiment {lco.eval_tag.experiment_id}"
                 )
@@ -368,10 +369,55 @@ class LCORepository:
                 raise InvalidTransition("QUESTION_RESOLVED", f"{question_id} is already answered")
             if question.status == "superseded":
                 raise InvalidTransition("QUESTION_SUPERSEDED", f"{question_id} was superseded")
+            if question.status == "dismissed":
+                raise InvalidTransition("QUESTION_DISMISSED", f"{question_id} was marked as not relevant")
             question.status = "resolved"
             question.resolution = resolution
             question.resolved_by = actor
             question.resolved_at = utcnow()
+            return question
+
+        return self._mutate(run_id, change)
+
+    def dismiss_open_question(
+        self, run_id: str, question_id: str, actor: str, reason: str | None = None
+    ) -> OpenQuestion:
+        """``open -> dismissed`` (D-078): the supervisor marks the question as not relevant.
+
+        No copilot sees a dismissed question any more; it stays in the document for the audit trail
+        and can be restored. A gap behind a gap question stays in the gap report.
+        """
+        reason = (reason or "").strip() or None
+        if reason:
+            diagnostics = check_resolution(reason, self.caps)
+            if diagnostics:
+                raise CapExceeded(diagnostics)
+
+        def change(lco: LifecycleContext) -> OpenQuestion:
+            question = lco.question(question_id)
+            if question is None:
+                raise InvalidTransition("UNKNOWN_QUESTION", f"unknown question {question_id}")
+            if question.status != "open":
+                raise InvalidTransition("QUESTION_NOT_OPEN", f"{question_id} is {question.status}")
+            question.status = "dismissed"
+            question.dismissed_by = actor
+            question.dismissed_at = utcnow()
+            question.dismissal_reason = reason
+            return question
+
+        return self._mutate(run_id, change)
+
+    def restore_open_question(self, run_id: str, question_id: str) -> OpenQuestion:
+        """``dismissed -> open`` (D-078): undo a dismissal; the question reaches the copilots again."""
+
+        def change(lco: LifecycleContext) -> OpenQuestion:
+            question = lco.question(question_id)
+            if question is None:
+                raise InvalidTransition("UNKNOWN_QUESTION", f"unknown question {question_id}")
+            if question.status != "dismissed":
+                raise InvalidTransition("QUESTION_NOT_DISMISSED", f"{question_id} is {question.status}")
+            question.status = "open"
+            question.dismissed_by = question.dismissed_at = question.dismissal_reason = None
             return question
 
         return self._mutate(run_id, change)

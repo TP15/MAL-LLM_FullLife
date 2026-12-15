@@ -188,7 +188,7 @@ function Questions({ lco }: { lco: LCO }) {
   if (!lco.open_questions.length) return <EmptyState>Open questions appear when a copilot cannot decide something on its own.</EmptyState>;
   return (
     <div className="space-y-2">
-      <FilterSelect label="status" value={status} onChange={setStatus} options={["all", "open", "resolved", "superseded"]} />
+      <FilterSelect label="status" value={status} onChange={setStatus} options={["all", "open", "resolved", "dismissed", "superseded"]} />
       <ul className="space-y-2 text-sm">
         {shown.map((q) => (
           <QuestionItem key={q.question_id} runId={lco.run_id} question={q} />

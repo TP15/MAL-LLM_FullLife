@@ -180,11 +180,12 @@ All scorers are pure functions over stored artefacts plus, where named, judge ca
 ### 4.8 API and CLI
 - **FR-36** Endpoints under `/v1/eval`: `GET /cases`, `GET /cases/{id}`, `GET /experiments`,
   `POST /experiments` (from template + overrides), `POST /experiments/{id}/dry-run`,
-  `POST /experiments/{id}/start|pause|cancel`, `GET /experiments/{id}/status`,
+  `POST /experiments/{id}/start|pause|cancel`, `DELETE /experiments/{id}` (D-077), `GET /experiments/{id}/status`,
   `GET /experiments/{id}/results?table=A|B|C&format=json|csv|md|tex`, `GET /experiments/{id}/judges`,
   `GET /experiments/{id}/export`. Errors as `{code, message, details}`.
 - **FR-37** CLI: `mal-copilot eval list`, `eval dry-run <exp>`, `eval run <exp> [--pilot] [--budget …]`,
-  `eval score <exp> [--judges …]`, `eval table <exp> --table A --format tex`, `eval export <exp>`.
+  `eval score <exp> [--judges …]`, `eval table <exp> --table A --format tex`, `eval export <exp>`,
+  `eval delete <exp> [--yes]` (D-077).
   `eval/run_stage1_eval.py` is replaced by `eval run Q3`.
 
 ## 5. Non-functional requirements
@@ -368,6 +369,12 @@ frontend/src/routes/eval/…
   (`gpt-6.1-terra`), independent of the cheap model of ordinary runs; editable on *Server settings*.
   *Check:* `frontend/e2e/resets.spec.ts`, `lib.test.ts` (evaluation context),
   `test_evaluation_main_is_pinned_without_any_deployment_setting`.
+- [x] **M31 Delete evaluation experiments with their runs (D-077).** `DELETE /v1/eval/experiments/{id}`, CLI
+  `eval delete`, a delete action with confirmation in the experiment list, in the experiment header and on an
+  evaluation run in the runs list. Removes the runs, recordings, raw judge answers, score records, the
+  experiment document and an empty own project `eval-<id>`; refused while running (`EXPERIMENT_STILL_RUNNING`)
+  and while another experiment analyses its runs (`EXPERIMENT_IN_USE`).
+  *Check:* `tests/unit/test_eval_delete.py`, `frontend/e2e/delete-experiment.spec.ts`.
 
 ## 8. Definition of done
 M1–M9 ticked; Q1–Q10 runnable from UI and CLI with the fake provider; tables A–C reproduce the ER 2025

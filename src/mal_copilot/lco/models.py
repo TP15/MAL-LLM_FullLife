@@ -295,17 +295,21 @@ class QuestionDraft(_Model):
         return self
 
 
-QuestionStatus = Literal["open", "resolved", "superseded"]
+QuestionStatus = Literal["open", "resolved", "superseded", "dismissed"]
 
 
 class OpenQuestion(QuestionDraft):
     question_id: str  # "Q-001"
     #: ``superseded`` - the work that raised the question was redone or replaced (D-039).
+    #: ``dismissed`` - the supervisor marked it as not relevant; no copilot sees it (D-078).
     status: QuestionStatus = "open"
     resolution: str | None = Field(default=None, max_length=_HARD_TEXT)
     resolved_by: str | None = None  # the supervisor who answered (D-034)
     resolved_at: AwareDatetime | None = None
     superseded_by: str | None = None  # gate event id or artifact id (D-039)
+    dismissed_by: str | None = None  # the supervisor who marked it as not relevant (D-078)
+    dismissed_at: AwareDatetime | None = None
+    dismissal_reason: str | None = Field(default=None, max_length=_HARD_TEXT)
     #: An answer the copilot proposes after a change (D-040). Never an answer by itself: only the
     #: supervisor resolves a question, possibly by accepting this text.
     proposed_resolution: str | None = Field(default=None, max_length=_HARD_TEXT)

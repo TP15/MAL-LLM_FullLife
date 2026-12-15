@@ -100,3 +100,8 @@ class CorrectionBody(BaseModel):
 class AnswerBody(BaseModel):
     actor: Actor
     resolution: str
+
+
+class DismissBody(BaseModel):
+    actor: Actor
+    reason: str | None = None
