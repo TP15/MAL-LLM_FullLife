@@ -156,18 +156,19 @@ class LCORepository:
         summaries.sort(key=lambda s: s.created_at, reverse=True)
         return summaries if limit is None else summaries[:limit]
 
-    def delete_run(self, run_id: str, blobs: BlobStore) -> None:
+    def delete_run(self, run_id: str, blobs: BlobStore, experiment_id: str | None = None) -> None:
         """Delete a run document and its blobs (D-063).
 
         Branches are not touched: they hold their own copies of every blob (D-041), so they stay
         complete; their ``forked_from`` keeps naming the deleted parent. Runs of an evaluation
-        experiment are refused, the experiment's units and scores refer to them.
+        experiment are refused, the experiment's units and scores refer to them; only the deletion
+        of that experiment passes its ``experiment_id`` and removes them with it (D-077).
         """
         with self.lock_run(run_id):
             lco = self.get_run(run_id)
             if lco.run_id != run_id:  # never let a crafted id reach the blob folders of another path
                 raise RunNotFound(f"run {run_id} not found")
-            if lco.eval_tag is not None:
+            if lco.eval_tag is not None and lco.eval_tag.experiment_id != experiment_id:
                 raise RunDeleteRefused(
                     f"run {run_id} belongs to evaluation experiment {lco.eval_tag.experiment_id}"
                 )

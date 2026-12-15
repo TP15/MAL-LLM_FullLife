@@ -35,7 +35,9 @@ import type {
 
 /** Plain-language messages for the protocol's error codes (UI spec §9). */
 export const ERROR_MESSAGES: Record<string, string> = {
-  RUN_IN_EXPERIMENT: "This run belongs to an evaluation experiment and cannot be deleted on its own.",
+  RUN_IN_EXPERIMENT: "This run belongs to an evaluation experiment and cannot be deleted on its own. Delete the experiment instead.",
+  EXPERIMENT_STILL_RUNNING: "The experiment is running. Pause or cancel it before you delete it.",
+  EXPERIMENT_IN_USE: "Another experiment analyses the runs of this one. Delete that experiment first.",
   ANSWER_SOURCE_MIXED: "This run already has answers from another source (live model or replay set). Switch the replay mode back, or start a new run or a branch.",
   PROVIDER_NOT_CONFIGURED: "A provider of this experiment has no key: enter one in the settings (gear icon).",
   EXPERIMENT_EXISTS: "An experiment with this ID exists already.",
@@ -188,6 +190,9 @@ export const evalApi = {
     request<EvalExperiment>(`${exp(id)}/start`, { json: { pilot, budget }, headers }),
   pause: (id: string) => request<EvalExperiment>(`${exp(id)}/pause`, { method: "POST" }),
   cancel: (id: string) => request<EvalExperiment>(`${exp(id)}/cancel`, { method: "POST" }),
+  /** Delete an experiment with all its runs, recordings and scores (D-077). */
+  remove: (id: string) =>
+    request<{ experiment_id: string; deleted_runs: number; deleted_project: string | null }>(exp(id), { method: "DELETE" }),
   status: (id: string) => request<EvalExperiment>(`${exp(id)}/status`),
   score: (id: string, headers: Record<string, string>, offline = false) =>
     request<{ records: number; errors: number; first_errors: string[] }>(`${exp(id)}/score`, { json: { offline, force: offline }, headers }),

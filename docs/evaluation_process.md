@@ -203,6 +203,11 @@ keyed by experiment, unit, artefact, scorer, judge and model, so scoring again o
 | `cancelled` | stopped for good; remaining units `cancelled` | export what exists |
 | `finished` | all units run and scored | results, judges, export |
 
+Every experiment that is not `running` can be deleted (header **Delete…**, the trash icon in the list, or
+`mal-copilot eval delete <id>`): its runs, recordings, judge answers and scores go with it (D-077). Export it
+first if you may need the results again. An experiment whose runs another experiment analyses (Q8, Q10) is
+deleted only after that one.
+
 Why `interrupted` exists (D-048): the experiment runs in a worker thread of the API server, after the Start
 request has returned. If that thread dies (a new deployment, the instance is shut down, CPU throttled away on
 Cloud Run), nothing can update the status any more. Before the fix the status stayed `running` forever and the

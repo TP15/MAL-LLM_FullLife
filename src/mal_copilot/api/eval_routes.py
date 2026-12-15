@@ -147,6 +147,11 @@ def install(app: FastAPI, copilots_dependency: Any) -> None:
     def eval_cancel(experiment_id: str, s: EvaluationService = S) -> dict[str, Any]:
         return s.cancel(experiment_id)
 
+    @app.delete("/v1/eval/experiments/{experiment_id}")
+    def eval_delete(experiment_id: str, s: EvaluationService = S) -> dict[str, Any]:
+        """Delete an experiment with all its runs and scores (D-077); 409 while running or still used."""
+        return s.delete(experiment_id)
+
     @app.get("/v1/eval/experiments/{experiment_id}/status")
     def eval_status(experiment_id: str, s: EvaluationService = S) -> dict[str, Any]:
         return s.status(experiment_id)

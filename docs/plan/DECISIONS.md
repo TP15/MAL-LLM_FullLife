@@ -751,3 +751,16 @@ ordinary runs: it is `eval_cheap_model`, default `gpt-6.1-terra`, editable on *S
 OpenAI publishes no dated snapshot of GPT-6.1 Terra (only `gpt-6.1-terra`, checked December 2026), so this ID
 is the most precise pin available; every run's manifest records it, and a later snapshot means a new ADR.
 
+### D-077 Evaluation experiments can be deleted, with all their runs — ACCEPTED (owner, December 2026; refines D-063)
+The owner asked to delete evaluation runs too. D-063 refuses a single run of an experiment because units,
+recordings and scores refer to it and said the runs "go with their experiment", but there was no way to delete
+an experiment. Decision: `DELETE /v1/eval/experiments/{id}` (CLI `eval delete`; UI: experiment list, experiment
+header, and the delete action of an evaluation run in the runs list, which offers to delete its experiment)
+removes every run tagged with the experiment, the blobs of the pseudo run `eval-<id>` (recordings, raw judge
+answers, score blobs), the score records and the experiment document, in that order, so an interrupted
+deletion can be repeated. The own project `eval-<id>` (D-049) is removed when it is empty; a chosen project
+(D-053) stays. A single evaluation run still cannot be deleted on its own. Refused with HTTP 409 while the
+experiment runs (`EXPERIMENT_STILL_RUNNING`) and while another experiment analyses its runs (derived Q8 via
+`source_experiments`, replay Q10 via `source_run_id`; `EXPERIMENT_IN_USE`), so no result loses its source.
+The shared judge-answer cache (keyed by content hash) is kept. Deleted experiments can only be restored from
+an earlier export archive; results already reported in the paper must be exported before deletion.
