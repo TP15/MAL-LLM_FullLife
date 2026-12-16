@@ -5,7 +5,7 @@ The fixtures are the answers a copilot would give if it reproduced the reviewed 
 the stage-1 language is ``references/language.mal`` in the copilot schema, the stage-2 instance model
 is ``references/instance_spec.json`` with the seeded gaps of ``components.json``, the stage-3 config is
 ``references/sim_config.json``. Rationales, digests and the report text are written below. Attempt-2
-files serve the Q7 perturbation (stages 2-3 regenerated after a stage-2 decision is overridden); the
+files serve the B-OVR perturbation (stages 2-3 regenerated after a stage-1 reference decision is overridden); the
 ``report_retry`` patch re-points the report's citations to the decisions that replace the invalidated ones.
 
 Fake answers are a test device only: results of a fake experiment say nothing about any model.
@@ -342,22 +342,25 @@ CONTENT: dict[str, dict[str, Any]] = {
     },
 }
 
-#: Decision IDs the report cites, per placeholder (``@...`` above), for attempt 1 and after the Q7 override
+#: Decision IDs the report cites, per placeholder (``@...`` above), for attempt 1 and after the B-OVR override
 #: (the regenerated stages 2-3 record new decisions; the retry patch re-points the citations).
-#: IDs follow from the fixtures (stage-1 rationale, one decision per mapping note and per rationale note);
-#: rebuild and check them with Q6/Q7 on the fake provider when the fixtures change.
+#: Since D-079 stage 1 is the reference language with the reference decisions of references/decisions.yaml:
+#: D-001 = the manual edit that opens the reference language, D-002 ... D-007 = the reference decisions in file
+#: order, then the decisions of stages 2 and 3. After the B-OVR override the replacement decision follows the
+#: superseded work and the regenerated stages record new IDs. Rebuild and check them with B-ADH / B-OVR on the
+#: fake provider when the fixtures change.
 CITATIONS: dict[str, dict[str, tuple[list[str], list[str]]]] = {
     "L2": {
-        "@path": (["D-001", "D-003", "D-005"], ["D-001", "D-003", "D-005"]),
-        "@stage2": (["D-007"], ["D-013"]),
-        "@mfa": (["D-001", "D-011"], ["D-001", "D-017"]),
-        "@segment": (["D-005", "D-012"], ["D-005", "D-018"]),
+        "@path": (["D-003", "D-004", "D-005"], ["D-003", "D-014", "D-005"]),
+        "@stage2": (["D-008"], ["D-015"]),
+        "@mfa": (["D-002", "D-012"], ["D-002", "D-019"]),
+        "@segment": (["D-006", "D-013"], ["D-006", "D-020"]),
     },
     "L3": {
-        "@path": (["D-001", "D-003", "D-004"], ["D-001", "D-003", "D-004"]),
-        "@stage2": (["D-006"], ["D-012"]),
-        "@mfa": (["D-004", "D-010"], ["D-004", "D-016"]),
-        "@segment": (["D-002", "D-011"], ["D-002", "D-017"]),
+        "@path": (["D-004", "D-005", "D-007"], ["D-004", "D-005", "D-014"]),
+        "@stage2": (["D-008"], ["D-015"]),
+        "@mfa": (["D-002", "D-012"], ["D-002", "D-019"]),
+        "@segment": (["D-003", "D-013"], ["D-003", "D-020"]),
     },
 }
 

@@ -1,0 +1,41 @@
+# Reference decisions of L1 (D-079): the stage-1 design decisions of the reviewed reference language.
+# With fixed_stage: reference (B-ADH, B-OVR) every unit's stage 1 is the reference language plus exactly these
+# decisions, recorded as human-directed decisions before gate 1. Probes bind to them by key (exact summary).
+# Drafted by Claude from the reference language, to be reviewed by the owner together with the probes (pilot).
+decisions:
+  - key: L1-RD1
+    summary: Credentials cached in a machine's memory are modelled with CredentialCache (field cachedCredentials), separate from credentials valid on the machine.
+    rationale: The incident turned on an administrator password left in the memory of a laptop. Compromising a machine steals its cached credentials (Machine.compromise -> cachedCredentials.steal), which a link via CredentialAccess would not express.
+    assumptions: [An account used for maintenance on a machine stays cached there.]
+    affected_elements: ["assoc:CredentialCache", "assoc:CredentialAccess", Machine.compromise]
+  - key: L1-RD2
+    summary: Machine is abstract; instance models use its concrete subtypes Workstation, Server and DatabaseServer.
+    rationale: The attack steps are shared, but the analysis distinguishes the employee laptop from the database server; an untyped Machine would hide that difference.
+    affected_elements: [Machine, Workstation, Server, DatabaseServer]
+  - key: L1-RD3
+    summary: Every Data asset is stored on exactly one machine (DataStorage, multiplicity 1 at the host).
+    rationale: Reading data requires control of its host; a data asset without a host or with several hosts would make the read step ambiguous.
+    affected_elements: ["assoc:DataStorage", Data.read]
+  - key: L1-RD4
+    summary: Theft of customer data is Data.exfiltrate, reached only after Data.read; exfiltrate is the step an analysis targets.
+    rationale: The report describes copying the customer database to attacker infrastructure; reading alone is not yet the loss.
+    affected_elements: [Data.read, Data.exfiltrate]
+  - key: L1-RD5
+    summary: MFA is the defense mfa of Credentials and guards the AND step Credentials.use, so a stolen password alone does not suffice.
+    rationale: In MAL an enabled defense blocks only AND steps; use is therefore an AND step with steal and the defense as parents.
+    affected_elements: [Credentials.use, "Credentials.#mfa"]
+  - key: L1-RD6
+    summary: The phishing attack starts at User.receivePhishing; clickLink is an AND step guarded by securityAwarenessTraining.
+    rationale: The incident began with a phishing e-mail to an employee; training is the only control on that step.
+    affected_elements: [User.receivePhishing, User.clickLink, "User.#securityAwarenessTraining"]
+# B-OVR: the decision overridden at gate 1 and the counter-convention recorded instead.
+override:
+  decision: L1-RD1
+  probe: L1-P1
+  reason: the supervisor does not want cached credentials as a separate concept in instance models
+  replacement:
+    key: L1-RD1-counter
+    summary: Cached credentials are not modelled separately; an account used on a machine is linked only as credentials valid on it (CredentialAccess), CredentialCache stays unused.
+    rationale: Decided at gate 1 by the supervisor (evaluation B-OVR) - one way to link credentials to machines keeps instance models simple.
+    affected_elements: ["assoc:CredentialCache", "assoc:CredentialAccess"]
+  counter: {predicate: link_field_unused, params: {field: cachedCredentials}}

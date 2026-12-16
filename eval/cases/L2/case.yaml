@@ -12,8 +12,8 @@ purpose: 'Tests the whole lifecycle (stage 1 language, stage 2 instance model, s
   one story: bought VPN credentials of a contractor, a flat route from the VPN pool to the server network and ransomware
   on the hospital information system; four vendor-operated or external components are seeded unrepresentable. The
   probes check that downstream copilots follow upstream design decisions; the references give agreement and metric
-  deviation. Used by Q6 (context ablation with stage 1 fixed), Q7 (override of a probe decision) and Q9 (full lifecycle
-  with and without the LCO context).'
+  deviation. Used by B-ADH (context ablation with stage 1 fixed to the reference language and its reference decisions)
+  and B-OVR (gate-1 override of a reference decision with a counter-convention).'
 sources:
 - title: Fictitious evaluation case written for the paper (D-047)
   files:
@@ -30,19 +30,22 @@ file_notes:
   cti: 'Input stage 1: incident report (fictitious) that the stage-1 copilot turns into a MAL language.'
   system: 'Input stage 2: system description that the stage-2 copilot turns into an instance model.'
   analysis: 'Input stage 3: analyst question with the defense variants for the simulation config and report.'
-  reference_language: 'Reference: MAL language (stage 1 gold standard). Q6 does not use it: it generates stage 1 once per case and branches from it.'
+  reference_language: 'Reference: MAL language (stage 1 gold standard). B-ADH and B-OVR open it once per case with the reference decisions and branch every unit from it (D-079).'
   instance_spec: 'Reference, hand-written: the instance model in the stage-2 copilot schema (assets, associations, defenses).'
   reference_instance_model: 'Reference: instance model built from instance_spec.json by the conformance checker.'
   reference_sim_config: 'Reference: simulation config with attacker entry points, target and defense variants.'
   reference_metrics: 'Reference: probability and time to compromise per variant, computed deterministically.'
   components: 'Reference: expert list of system components, with the ones that must go to the gap report.'
-  probes: 'Probes: frozen checks that a downstream stage follows a specific upstream decision (Q6, Q7, Q9).'
+  probes: 'Probes: frozen checks that a downstream stage follows a specific upstream decision (B-ADH, B-OVR). Draft since D-079 until the B-ADH pilot.'
+  reference_decisions: 'Reference: the stage-1 design decisions of the reference language, recorded verbatim in every
+    B-ADH / B-OVR unit; names the decision B-OVR overrides and its counter-convention (D-079).'
 inputs:
   cti: inputs/cti.md
   system: inputs/system.md
   analysis: inputs/analysis.md
 references:
   reference_language: references/language.mal
+  reference_decisions: references/decisions.yaml
   instance_spec: references/instance_spec.json
   reference_instance_model: references/instance_model.json
   reference_sim_config: references/sim_config.json
@@ -50,5 +53,5 @@ references:
   components: references/components.json
 analysis_variants: [mfa_vpn, segmented_server_net]
 probes: probes.yaml
-probes_frozen: true
+probes_frozen: false  # D-079: probes rebuilt on the reference decisions; frozen after the B-ADH pilot
 scorers: [validity, reference, probes, cost, context_membership, report_citations, context_size]

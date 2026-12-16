@@ -62,11 +62,13 @@ def expand_conditions(spec: ExperimentSpec, settings: Settings) -> list[Conditio
         values = dict(zip((name for name, _ in axes), combo, strict=True))
         budget, strategy = parse_repair(values["repair"])
         label = "/".join(str(values[name]) for name in varying) or "default"
+        provider = values["provider"]
+        pinned = spec.models.get(provider) if values["model"] == "main" else None
         conditions.append(
             Condition(
                 id=label,
-                provider=values["provider"],
-                model=generator_models(values["provider"], settings)[values["model"]],
+                provider=provider,
+                model=pinned or generator_models(provider, settings)[values["model"]],
                 pipeline=values["pipeline"],
                 repair_budget=budget,
                 repair_strategy=strategy,

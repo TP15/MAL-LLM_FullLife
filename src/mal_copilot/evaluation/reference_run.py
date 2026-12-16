@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from mal_copilot.errors import MalCopilotError
 from mal_copilot.evaluation.cases import Case
 from mal_copilot.evaluation.language import compiled_spec, langspec_to_model
-from mal_copilot.lco.models import StageId
+from mal_copilot.lco.models import DecisionDraft, StageId
 from mal_copilot.pipeline import Copilots, with_settings
 from mal_copilot.stages.common.language import LanguageView
 from mal_copilot.stages.stage2_instance.convert import from_toolbox_dict
@@ -53,25 +53,33 @@ def _check(stage: StageId, result: object) -> None:
         raise ReferenceRunError(f"the reference of stage {stage.value} failed validation: {detail}")
 
 
-def open_reference_run(
-    copilots: Copilots, case: Case, actor: str, project_id: str | None = None
-) -> ReferenceRun:
-    if case.spec.kind != "lifecycle":
-        raise ReferenceRunError(
-            f"case {case.id} has no complete reference model (only lifecycle cases L1-L3 have one)",
-            "NO_REFERENCE_MODEL",
-        )
-    if not actor.strip():
-        raise ReferenceRunError("a supervisor name is required", "ACTOR_REQUIRED")
-    if copilots.settings.llm_provider == "fake":  # offline: recorded digest answers
-        fixtures = copilots.settings.evaluation_dir() / "fixtures" / "reference_run"
-        settings = copilots.settings.model_copy(update={"fake_fixtures_dir": str(fixtures)})
-        copilots = with_settings(copilots, settings)
-    cap = copilots.settings.caps.rationale
-    comment = f"Reference model of case {case.id} opened by {actor}; the gate validator passed."
+def reference_copilots(copilots: Copilots) -> Copilots:
+    """Offline (fake provider): the recorded digest answers of ``eval/fixtures/reference_run``."""
+    if copilots.settings.llm_provider != "fake":
+        return copilots
+    fixtures = copilots.settings.evaluation_dir() / "fixtures" / "reference_run"
+    return with_settings(copilots, copilots.settings.model_copy(update={"fake_fixtures_dir": str(fixtures)}))
 
+
+def open_reference_stage1(
+    copilots: Copilots,
+    case: Case,
+    actor: str,
+    comment: str,
+    project_id: str | None = None,
+    name: str | None = None,
+    decisions: list[DecisionDraft] | None = None,
+) -> str:
+    """A run whose stage 1 is the case's reference language, approved after the stage-1 validator passed.
+
+    ``decisions``: further stage-1 design decisions recorded before the gate (the case's reference
+    decisions, D-079), so they are part of the stage-1 digest like any decision of a normal run.
+    """
+    cap = copilots.settings.caps.rationale
     run_id = copilots.dsl.create_run(
-        case.input_text("cti"), name=f"Reference {case.id}: {case.spec.title}"[:120], project_id=project_id
+        case.input_text("cti"),
+        name=(name or f"Reference {case.id}: {case.spec.title}")[:120],
+        project_id=project_id,
     )
     source = case.reference_text("reference_language")
     spec = compiled_spec(source)
@@ -82,7 +90,27 @@ def open_reference_run(
         run_id, model.model_dump(mode="json"), _rationale(case, "reference_language", cap), actor
     )
     _check(StageId.DSL, result)
+    if decisions:
+        copilots.dsl.persist_rationale(run_id, decisions, [])
     copilots.dsl.approve(run_id, actor, comment)
+    return run_id
+
+
+def open_reference_run(
+    copilots: Copilots, case: Case, actor: str, project_id: str | None = None
+) -> ReferenceRun:
+    if case.spec.kind != "lifecycle":
+        raise ReferenceRunError(
+            f"case {case.id} has no complete reference model (only lifecycle cases L1-L3 have one)",
+            "NO_REFERENCE_MODEL",
+        )
+    if not actor.strip():
+        raise ReferenceRunError("a supervisor name is required", "ACTOR_REQUIRED")
+    copilots = reference_copilots(copilots)
+    cap = copilots.settings.caps.rationale
+    comment = f"Reference model of case {case.id} opened by {actor}; the gate validator passed."
+    run_id = open_reference_stage1(copilots, case, actor, comment, project_id)
+    source = case.reference_text("reference_language")
 
     view = LanguageView.from_source(copilots.dsl.current_source(run_id) or source)
     if case.has_reference("instance_spec"):

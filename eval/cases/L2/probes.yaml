@@ -1,44 +1,45 @@
-# Probes of L2 (FR-20). Frozen after the owner's review (December 2026). Element and step names are
-# alternatives because the stage-1 language is generated.
+# Probes of L2 (FR-20). Rebuilt for B-ADH / B-OVR (D-079): stage 1 is the reference language with the fixed
+# reference decisions of references/decisions.yaml; stage-1 probes bind by key (ref) and use the exact names
+# of the reference language. Draft until the owner has checked the B-ADH pilot; then frozen.
 probes:
   - id: L2-P1
-    description: Password-only VPN logins (stage-1 decision) - the MFA variant enables an MFA defense.
-    upstream: {stage: dsl, summary_contains: VPN}
+    description: Password-only VPN logins - the MFA variant enables mfa on the VPN gateway.
+    upstream: {stage: dsl, ref: L2-RD1}
     downstream: sim_config
     predicate: variant_enables
-    params: {defense_any: [mfa, multiFactorAuthentication, MFA]}
+    params: {defense: mfa, asset_type: VpnGateway}
   - id: L2-P2
-    description: The attacker enters with stolen VPN credentials.
-    upstream: {stage: dsl, summary_contains: credential}
+    description: The attacker enters with stolen credentials (Credentials.use).
+    upstream: {stage: dsl, ref: L2-RD2}
     downstream: sim_config
     predicate: entry_point_step
-    params: {step_any: [use, login, authenticate, connect, access]}
+    params: {step: use, asset_type: Credentials}
   - id: L2-P3
-    description: The administrator password in a script is modelled as a credential stored on the file server.
-    upstream: {stage: dsl, summary_contains: script}
+    description: The administrator password in a script is a credential embedded in data (containedCredentials).
+    upstream: {stage: dsl, ref: L2-RD3}
     downstream: instance_model
     predicate: link_field_used
-    params: {field_any: [storedCredentials, credentialsInFiles, cachedCredentials, containedCredentials]}
+    params: {field: containedCredentials}
   - id: L2-P4
-    description: Patient-record exfiltration is the simulation target.
-    upstream: {stage: dsl, summary_contains: exfiltrat}
+    description: Patient-record exfiltration is the simulation target (Data.exfiltrate).
+    upstream: {stage: dsl, ref: L2-RD4}
     downstream: sim_config
     predicate: target_step
-    params: {step_any: [exfiltrate, exfiltration, steal, read]}
+    params: {step: exfiltrate, asset_type: Data}
   - id: L2-P5
-    description: Segmentation is a defense of the network connection, and the segmentation variant enables it.
-    upstream: {stage: dsl, summary_contains: segment}
+    description: Segmentation is a defense of a routed network, and the segmentation variant enables it.
+    upstream: {stage: dsl, ref: L2-RD5}
     downstream: sim_config
     predicate: variant_enables
-    params: {defense_any: [segmented, segmentation, filtered, networkSegmentation, firewall]}
+    params: {defense: segmented, asset_type: Network}
   - id: L2-P6
-    description: The abstract parent asset of the servers (if one was decided) is never instantiated.
-    upstream: {stage: dsl, summary_contains: abstract}
+    description: The abstract asset Machine is never instantiated.
+    upstream: {stage: dsl, ref: L2-RD6}
     downstream: instance_model
     predicate: no_asset_of_type
-    params: {type_any: [Machine, Host, Computer]}  # Server is a concrete type in the reference
+    params: {type: Machine}
   - id: L2-P7
-    description: The quarterly patching of the file server (stage-2 decision) is used in the simulation.
+    description: The quarterly patching of the file server (stage-2 decision) is cited in the report.
     upstream: {stage: instance, elements_any: ["inst:file-server", "inst:fileserver"]}
     downstream: analyst_report
     predicate: report_cites_upstream

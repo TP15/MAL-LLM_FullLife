@@ -15,11 +15,13 @@ Claude and OpenAI through their structured output).
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 from mal_copilot.errors import LLMOutputError
 from mal_copilot.evaluation import baseline_legacy
@@ -57,15 +59,37 @@ class BaselineResult:
     message: str = ""
 
 
-def transpile(answer_json: str) -> tuple[str, str]:
-    """``(model JSON as stored, .mal source)`` of a raw answer - exactly as the legacy pipeline."""
+def transpile(answer_json: str, rolefix: bool = False) -> tuple[str, str]:
+    """``(model JSON as stored, .mal source)`` of a raw answer - exactly as the legacy pipeline.
+
+    ``rolefix`` (A-ROLE, D-079): the association line of the ER 2025 notebook instead of the deployed
+    backend's, i.e. each role name on the side the legacy prompt describes it (``end1_role_name`` = "role used
+    from end1 to access end2" ends up next to end2). Everything else is unchanged.
+    """
     # answers use the aliases (λ, μ, σ, σ²); the ER 2025 file stores the field names
     model = baseline_legacy.MALModel.model_validate_json(answer_json, by_alias=True, by_name=True)
-    return model.model_dump_json(indent=2, by_alias=True), baseline_legacy.json_to_mal(model.model_dump())
+    data = model.model_dump()
+    if rolefix:
+        data = rolefix_associations(data)
+    return model.model_dump_json(indent=2, by_alias=True), baseline_legacy.json_to_mal(data)
 
 
-def run_baseline(service: Stage1Service, run_id: str, prompt: str, actor: str) -> BaselineResult:
-    """Generate once with the legacy prompt and schema; store and validate the result."""
+def rolefix_associations(data: dict[str, Any]) -> dict[str, Any]:
+    """The notebook's association line (``End1 [end2_role] ... [end1_role] End2``, notebook cell 12) applied
+    through the unchanged legacy transpiler by swapping the two role names (D-044, D-079)."""
+    fixed = copy.deepcopy(data)
+    for assoc in fixed.get("association_definitions") or []:
+        assoc["end1_role_name"], assoc["end2_role_name"] = assoc["end2_role_name"], assoc["end1_role_name"]
+    return fixed
+
+
+def run_baseline(
+    service: Stage1Service, run_id: str, prompt: str, actor: str, rolefix: bool = False
+) -> BaselineResult:
+    """Generate once with the legacy prompt and schema; store and validate the result.
+
+    ``rolefix``: pipeline ``baseline_rolefix`` (A-ROLE) - same call, notebook association line.
+    """
     service.ensure_started(run_id, actor)
     settings = service.settings
     try:
@@ -78,7 +102,7 @@ def run_baseline(service: Stage1Service, run_id: str, prompt: str, actor: str) -
         )
     except LLMOutputError as exc:
         return BaselineResult(False, None, f"answer does not match the legacy schema: {str(exc)[:300]}")
-    _, source = transpile(answer.raw_text)  # the raw JSON answer is kept in the unit's recording
+    _, source = transpile(answer.raw_text, rolefix)  # the raw JSON answer is kept in the unit's recording
     repo, blobs = service.repo, service.blobs
     artifact = protocol.register_artifact(
         repo,

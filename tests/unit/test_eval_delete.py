@@ -32,7 +32,7 @@ def setup(tmp_path: Path):
     copilots = build_copilots(settings)
     client = TestClient(create_app(lambda: copilots))
     r = client.post(
-        "/v1/eval/experiments", json={"template": "Q1", "experiment_id": "del-q1", "overrides": FAKE}
+        "/v1/eval/experiments", json={"template": "A-SYN", "experiment_id": "del-q1", "overrides": FAKE}
     )
     assert r.status_code == 201
     assert client.post("/v1/eval/experiments/del-q1/start").json()["status"] == "finished"
@@ -73,7 +73,12 @@ def test_delete_is_refused_while_another_experiment_analyses_the_runs(setup):
     client, _, _ = setup
     r = client.post(
         "/v1/eval/experiments",
-        json={"template": "Q8", "experiment_id": "del-q8", "overrides": {"source_experiments": ["del-q1"]}},
+        json={
+            "template": "A-CAL",
+            "experiment_id": "del-q8",
+            # a derived analysis of the runs (no template of its own since D-079)
+            "overrides": {"generation": "derived", "cases": ["R"], "source_experiments": ["del-q1"]},
+        },
     )
     assert r.status_code == 201, r.text
     refused = client.delete("/v1/eval/experiments/del-q1")

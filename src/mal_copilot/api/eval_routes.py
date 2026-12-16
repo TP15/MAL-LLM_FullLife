@@ -41,6 +41,8 @@ class DryRunBody(BaseModel):
 
 class ScoreBody(BaseModel):
     judges: list[str] | None = None
+    #: only these scorers (default: the experiment's); e.g. legacy_defects on an older run (D-079)
+    scorers: list[str] | None = None
     force: bool = False
     offline: bool = False
 
@@ -162,22 +164,28 @@ def install(app: FastAPI, copilots_dependency: Any) -> None:
     ) -> dict[str, Any]:
         body = body or ScoreBody()
         keys = keys_from_headers(request.headers)
-        return s.score(experiment_id, body.judges, keys, body.force, body.offline)
+        return s.score(experiment_id, body.judges, keys, body.force, body.offline, body.scorers)
 
     @app.get("/v1/eval/experiments/{experiment_id}/results", response_model=None)
     def eval_results(
         experiment_id: str,
-        table: Literal["A", "B", "C"] | None = None,
+        table: Literal["A", "B", "C", "P", "D"] | None = None,
         format: Literal["json", "csv", "md", "tex"] = "json",
-        rescored: str | None = Query(None, description="experiment with the re-scored ER 2025 outputs (Q2b)"),
+        rescored: str | None = Query(
+            None, description="experiment with the re-scored ER 2025 outputs (A-CAL)"
+        ),
+        also: str | None = Query(
+            None, description="comma-separated companion experiments (A-ROLE for table A, B-ADH for table D)"
+        ),
         pilot: bool = Query(False, description="show the pilot units instead of the main units"),
         s: EvaluationService = S,
     ) -> Any:
         if table is None:
             return {"records": s.records(experiment_id)}
+        companions = [x.strip() for x in (also or "").split(",") if x.strip()]
         if format == "json":
-            return s.table(experiment_id, table, None, rescored, pilot)
-        text = s.table(experiment_id, table, format, rescored, pilot)
+            return s.table(experiment_id, table, None, rescored, pilot, companions)
+        text = s.table(experiment_id, table, format, rescored, pilot, companions)
         return Response(text, media_type=f"{MEDIA[format]}; charset=utf-8")
 
     @app.get("/v1/eval/experiments/{experiment_id}/judges")

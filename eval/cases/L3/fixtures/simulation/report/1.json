@@ -18,16 +18,16 @@
      "text": "Every successful iteration follows the incident: the extension steals the token, the attacker changes the build script on a feature branch, the shared runner executes it, the signing key is read from the environment and the signed backdoored release is published.",
      "about_target": "inst:customer-agents.installUpdate",
      "cited_decisions": [
-      "D-001",
-      "D-003",
-      "D-004"
+      "D-004",
+      "D-005",
+      "D-007"
      ]
     },
     {
      "text": "Because the runner builds every branch with the same service account and holds the signing key, a change on an unprotected branch is enough to reach the release.",
      "about_target": "inst:customer-agents.installUpdate",
      "cited_decisions": [
-      "D-006"
+      "D-008"
      ]
     }
    ]
@@ -39,16 +39,16 @@
      "text": "With the signing key in a hardware security module the probability drops to {{metric:hsm_signing_key.inst:customer-agents.installUpdate.p_success}}: without the key the agents reject the release.",
      "about_target": "inst:customer-agents.installUpdate",
      "cited_decisions": [
-      "D-004",
-      "D-010"
+      "D-002",
+      "D-012"
      ]
     },
     {
      "text": "With branch protection on all branches the probability drops to {{metric:branch_protection_all.inst:customer-agents.installUpdate.p_success}}: the modified build script never reaches a branch that the runner builds.",
      "about_target": "inst:customer-agents.installUpdate",
      "cited_decisions": [
-      "D-002",
-      "D-011"
+      "D-003",
+      "D-013"
      ]
     }
    ]

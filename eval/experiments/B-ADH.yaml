@@ -1,0 +1,27 @@
+id: B-ADH
+title: "B-ADH: do stages 2 and 3 follow the decisions better with the full LCO context?"
+question: Do stages 2 and 3 follow the decisions better when the full LCO context is passed on?
+# D-079 (formerly Q6). Goal Z2. Stage 1 is the reviewed reference language with the case's fixed reference
+# decisions (references/decisions.yaml), opened once per case; every unit branches from it. The pilots of the old
+# Q6/Q9 generated stage 1, so the probes bound by names and keywords and the values were noise (L1 8/8
+# not_applicable). Because stage 1 is the reference language, the reference comparison of stages 2 and 3 (type
+# agreement, links, defense states, config) is meaningful. Pilot: L1-L3 x {full, artifact_only} x 1 -> check the
+# probes, freeze them (case.yaml probes_frozen), then the full run.
+generation: lifecycle
+cases: [L1, L2, L3]
+factors:
+  provider: [main]
+  retrieval: ["off"]
+  context_mode: [full, artifact_only, no_decisions]
+fixed_stage: reference
+repetitions: 5
+pilot:
+  cases: [L1, L2, L3]
+  conditions: [full, artifact_only]
+hypotheses:
+  - "H1: in every case L1-L3 the median probe adherence (held share) with full exceeds that with artifact_only by more than the range of the repetitions of both conditions."
+  - "H2: no_decisions lies between artifact_only and full; the difference full - no_decisions is the contribution of the recorded design decisions."
+  - "H3: full does not lower validity (stages passed) or reference agreement (type agreement, links, defense states, config) compared with artifact_only."
+  - "Reporting rule: probes that hold in about 100 % of the artifact_only units are reported (marked as non-discriminating), not removed."
+scorers: [probes, validity, reference, cost]
+judges: []
