@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CasesTab } from "@/components/eval/CasesTab";
 import { DeleteExperimentButton } from "@/components/eval/DeleteExperiment";
+import { RunPaperEvaluationButton, SuiteBanner } from "@/components/eval/PaperSuite";
 import { api, evalApi } from "@/lib/api";
 import { useCurrentProject } from "@/hooks/useProject";
 import { STATUS_FILTERS, evalLink, legacyEvalRedirect, unitProgress } from "@/lib/evalContext";
@@ -50,9 +51,12 @@ export default function EvalPage() {
         title="Evaluation"
         description="Six use cases: A-SYN, A-ROLE, A-SEM, A-CAL (stage 1 against the historical MAL-LLM) and B-ADH, B-OVR (decisions across stages 2 and 3)."
         actions={
-          <Button asChild>
-            <Link to="/eval/new"><Plus className="mr-1 h-4 w-4" /> New experiment</Link>
-          </Button>
+          <>
+            <RunPaperEvaluationButton experiments={list} projectId={project?.project_id ?? null} />
+            <Button asChild>
+              <Link to="/eval/new"><Plus className="mr-1 h-4 w-4" /> New experiment</Link>
+            </Button>
+          </>
         }
       />
       <div className="mx-auto max-w-workspace space-y-4 px-6 py-6 lg:px-8">
@@ -79,6 +83,7 @@ export default function EvalPage() {
             </>
           )}
         </div>
+        {view === "experiments" && <SuiteBanner />}
         {view === "cases" ? (
           <CasesTab />
         ) : !list.length && !experiments.isLoading ? (

@@ -35,6 +35,15 @@ class StartBody(BaseModel):
     budget: Budget | None = None
 
 
+class SuiteBody(BaseModel):
+    #: templates to run (default: all six use cases); always run in the order of the protocol (D-080)
+    templates: list[str] | None = None
+    pilot: bool = False
+    #: offline: experiments created by the suite use fake generators and fake judges
+    fake: bool = False
+    project_id: str | None = None
+
+
 class DryRunBody(BaseModel):
     pilot: bool = False
 
@@ -108,6 +117,26 @@ def install(app: FastAPI, copilots_dependency: Any) -> None:
     @app.get("/v1/eval/providers")
     def eval_providers(request: Request, s: EvaluationService = S) -> dict[str, bool]:
         return s.providers(keys_from_headers(request.headers))
+
+    @app.get("/v1/eval/suite")
+    def eval_suite(s: EvaluationService = S) -> dict[str, Any]:
+        """State of the paper's evaluation run (D-080)."""
+        return s.suite_status()
+
+    @app.post("/v1/eval/suite/start", status_code=202)
+    def eval_suite_start(
+        request: Request, body: SuiteBody | None = None, s: EvaluationService = S
+    ) -> dict[str, Any]:
+        """Run every use case of the paper in protocol order; finished experiments are skipped (D-080)."""
+        body = body or SuiteBody()
+        keys = keys_from_headers(request.headers)
+        background = not s.settings.eval_synchronous
+        return s.suite_start(body.templates, body.pilot, body.fake, body.project_id, keys, background)
+
+    @app.post("/v1/eval/suite/stop")
+    def eval_suite_stop(s: EvaluationService = S) -> dict[str, Any]:
+        """Pause the current experiment and stop the suite; finished units and scores stay."""
+        return s.suite_stop()
 
     @app.get("/v1/eval/experiments")
     def eval_experiments(

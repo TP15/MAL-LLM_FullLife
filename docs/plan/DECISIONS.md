@@ -815,3 +815,18 @@ templates.
 - **Tables:** A (case R), B (per judge), C (B-ADH with H1/H2 rows), P (probes per context mode, artifact_only
   ≥ 95 % marked non-discriminating, reported not removed), D (B-OVR criteria i–iii with the artifact_only level
   from a B-ADH companion). The lifecycle fixtures of L1–L3 are renumbered for the reference decisions.
+
+### D-080 The paper's evaluation starts with one button — ACCEPTED (owner, December 2026; refines D-075, D-079)
+- **Context:** the six use cases (D-079) had to be created and started one by one, each waiting for the
+  previous one. The owner asked for one button that runs the whole evaluation of the paper.
+- **Decision:** **Run paper evaluation** on the experiment list (`POST /v1/eval/suite/start`, CLI
+  `eval suite`) runs the selected use cases (default all six) one after the other in the order of the protocol
+  §5: A-CAL, A-SYN, A-ROLE, A-SEM, B-ADH, B-OVR. Each uses the experiment with the template's ID: it is created
+  from the unchanged template if missing, skipped if `finished`, otherwise run (or resumed) exactly like
+  Start, scorers and judges included. Options: pilots only; offline (fake generators and judges for
+  experiments the suite creates). Credentials of all selected use cases are checked before anything starts.
+  The suite stops at the first experiment that does not finish (paused, cancelled, error); **Stop** pauses the
+  current experiment. Starting again continues, because finished units are not run again. The state is one
+  document `eval_suite.json`; a suite whose worker is gone shows `interrupted`. No template, probe or counting
+  rule changes; the protocol's human checks after each pilot stay with the owner, the suite only saves the
+  clicks between them.
