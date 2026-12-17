@@ -11,7 +11,7 @@ export function Explain({ title = "How to read this", children, open = false }: 
   );
 }
 
-/** What each column of tables A-C means; only the columns of the shown table are listed. */
+/** What each column of tables A, B, C, P and D means; only the columns of the shown table are listed. */
 const COLUMNS: Record<string, string> = {
   "Syntax errors": "Error diagnostics of the independent stage-1 validator (compiler) on the final language. 0 = compiles. Deterministic, no judge.",
   "Semantic errors (strict)": "Requirements of the case catalogue (20 for case R) that the judges did not find, counting only exact names where the catalogue demands them. Lower is better.",
@@ -22,7 +22,32 @@ const COLUMNS: Record<string, string> = {
   n: "Number of units (repetitions) behind the row. ER 2025 rows are single published measurements (n = 1).",
   "F1 ER 2025": "ExPerT F1 published in ER 2025 for this technique.",
   "F1 ER 2025 (counts)": "F1 recomputed from the counts published in ER 2025.",
-  "F1 ER 2025 (re-scored)": "The stored ER 2025 output scored again by our judges (experiment Q2b, chosen in the second drop-down).",
+  "Compiles 1st attempt": "Runs whose first generated language passed the independent validator, of all runs. Headline of table A: the historical MAL-LLM has a single call.",
+  "Silent defects": "Defects in the historical MAL-LLM answers that no compiler sees: AND turned into OR, unknown step types, TTC parameters in the wrong order, variance used as standard deviation, dropped TTC parameters. Counted by code.",
+  "a: ER 2025 output": "The stored ER 2025 output scored by this judge (experiment A-CAL, chosen as re-scored).",
+  "b: historical prompt": "The historical MAL-LLM prompt with the generator of the row, scored by this judge.",
+  "c: copilot": "The stage-1 copilot with the same generator, scored by this judge.",
+  "b − a": "Model progress within one judge: historical prompt today minus the ER 2025 output.",
+  "c − b": "Method gain within one judge: copilot minus historical prompt.",
+  "n (b/c)": "Repetitions behind b and c.",
+  "F1 ER 2025 published (calibration)": "ExPerT F1 published in ER 2025 (other judge procedure). Calibration of a only, not a comparison row.",
+  Judge: "The judge of the row. Absolute values are comparable only within one judge; the row 'sign agreement' says on which sign the judges of the other families agree.",
+  Metric: "F1, precision or recall of the ExPerT aspect matching, computed by code.",
+  "Links P": "Precision of the instance model's links against the reference instance model.",
+  "Links R": "Recall of the instance model's links against the reference instance model.",
+  "Defense states P": "Precision of the enabled defenses against the reference.",
+  "Defense states R": "Recall of the enabled defenses against the reference.",
+  "Config J": "Mean Jaccard similarity of entry points, targets and variant defenses of the simulation config against the reference.",
+  Probe: "A check whether a downstream copilot follows an upstream design decision (bound to a reference decision of stage 1 or to an instance element).",
+  "artifact_only ≈ 100 %": "Yes when the probe also holds in at least 95 % of the artifact_only units: it does not discriminate between the context modes. Reported, not removed.",
+  "(i) No leak in context and prompts": "Units in which the overridden decision appears neither in an assembled context nor in a prompt sent to a model. Must be all.",
+  "(ii) Before: probe holds": "The probe of the overridden decision before the override.",
+  "(ii) After: overridden convention": "After the override and regeneration: units that still follow the overridden convention.",
+  "(ii) After: counter-convention": "After the override: units that follow the replacement (counter-convention).",
+  "artifact_only level (B-ADH)": "How often the same probe holds with artifact_only in the companion B-ADH experiment.",
+  "(ii) met": "Every unit follows the counter-convention, or the overridden convention holds at most at the artifact_only level.",
+  "(iii) Replacement cited": "Units whose regenerated report cites the replacement decision.",
+  "Reports without citations": "Regenerated reports that cite no decision at all.",
   Generator: "Model that generated the new language.",
   "F1 new": "ExPerT F1 of the new language against the reference language: aspects extracted and matched by the judges, precision, recall and F1 computed by code.",
   Content: "ExPerT rating of how well the content of the matched evidence agrees (judge rating, median level).",

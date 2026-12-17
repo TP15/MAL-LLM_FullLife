@@ -60,22 +60,22 @@ probes of L1–L3 are frozen since December 2026; changing them would change the
 
 ### Experiment templates
 
-A template `eval/experiments/Q*.yaml` names the question, the cases, the conditions (factor levels such as
-provider, pipeline, repair budget, retrieval, context mode), the repetitions (default 5), the scorers and the
-judges. The predefined set:
+A template `eval/experiments/<id>.yaml` names the question, the cases, the conditions (factor levels such as
+provider, pipeline, repair budget, retrieval, context mode), the repetitions, the scorers, the judges and, where
+fixed beforehand, the hypotheses and the pilot. Since D-079 the predefined set is the six use cases of the paper
+(protocol: `docs/evaluation_protocol.md`):
 
 | ID | Question | Cases |
 |---|---|---|
-| Q1 | New stage 1 vs. historical MAL-LLM: fewer syntax and semantic errors? | R |
-| Q2 | How well do new languages match enterpriseLang, per provider? | T1–T5 |
-| Q2b | Do the judges reproduce the ER 2025 scores of the stored outputs? (no generation) | R, T1–T5 |
-| Q3 | Effect of repair budget and strategy | R, T1–T5 |
-| Q4 | Effect of retrieval (CAPEC RAG) | R, T1–T5 |
-| Q6 | Context ablation with stage 1 fixed | L1–L3 |
-| Q7 | Override of a probe decision: do stages 2–3 drop it and cite the replacement? | L1–L3 |
-| Q8 | Context size vs. number of LCO records (derived from Q6/Q9 runs) | – |
-| Q9 | Full lifecycle with and without the LCO context | L1–L3 |
-| Q10 | Offline replay: byte equality and seed spread | recorded runs |
+| A-SYN | New stage 1 vs. historical MAL-LLM: fewer syntax and semantic errors? | R |
+| A-ROLE | How much of the syntax advantage does the role error of the old representation explain alone? | R |
+| A-SEM | Is stage-1 semantics at least as good as that of the historical prompt (pinned Gemini, per judge)? | T1–T5 |
+| A-CAL | How do the current judges score the original ER 2025 outputs? (no generation) | R, T1–T5 |
+| B-ADH | Do stages 2 and 3 follow the decisions better with the full LCO context? (reference stage 1) | L1–L3 |
+| B-OVR | Does a decision overridden at gate 1 still act after stages 2–3 are regenerated? | L1–L3 |
+
+The engine still runs the former kinds (repair and retrieval ablation, derived analyses, replay) through
+overrides; they have no template of their own.
 
 ## 3. Step by step
 
@@ -90,8 +90,8 @@ template (visible as JSON under "Changes to the template"). Then create. The too
 1. writes a **manifest**: commit, model per role, temperatures, retrieval and repair settings, caps, prompt
    hashes. The manifest hash identifies "the same experiment"; a unit counts as done only for the manifest hash
    it was run with;
-2. plans the **units**: one unit per case × condition × repetition (Q2b and Q8 plan one unit per stored
-   output or source run);
+2. plans the **units**: one unit per case × condition × repetition (A-CAL and derived analyses plan one unit
+   per stored output or source run);
 3. creates the project `eval-<experiment id>` (kind *evaluation*). All runs of the experiment and their branches
    land there, apart from your own projects (D-049).
 
@@ -128,7 +128,8 @@ create run (eval tag, evaluation project)
 One **lifecycle unit** (L1–L3) runs all three stages, each behind its gate:
 
 ```
-stage 1: copilot generates the language          (Q6: fixed language of the case, generated once, then branched)
+stage 1: copilot generates the language          (B-ADH, B-OVR: the case's reference language with its reference
+                                                  decisions, opened once, then branched)
   -> validator passed?  yes -> gate 1 approved by eval-auto   no -> unit stops (failed_validation)
 stage 2: copilot builds the instance model
   -> conformance check passed?  yes -> gate 2 approved by eval-auto   no -> unit stops
@@ -136,13 +137,14 @@ stage 3: copilot writes the simulation config
   -> sim-config validator passed?  yes -> gate 3 approved by eval-auto   no -> unit stops
   -> Monte Carlo simulation (deterministic code, seeded)
   -> copilot writes the analyst report; report check (citations, numbers from code)
-Q7 only: override one probe decision (it becomes invalidated), regenerate stages 2-3
+B-OVR only: override the designated reference decision at gate 1 (it becomes invalidated), record the
+  counter-convention as a human-directed decision, regenerate stages 2-3
 ```
 
 The automatic approval follows the design rule of the project: an artefact crosses a gate only with a passing
 `ValidationResult` from an independent validator. The copilot's own claim of correctness never counts.
 
-Every model answer of a unit is recorded as a blob, so the unit can be replayed offline (Q10) and the scores
+Every model answer of a unit is recorded as a blob, so the unit can be replayed offline and the scores
 recomputed without new model calls.
 
 ### Step 5: scoring (phase "scoring")
@@ -205,7 +207,7 @@ keyed by experiment, unit, artefact, scorer, judge and model, so scoring again o
 
 Every experiment that is not `running` can be deleted (header **Delete…**, the trash icon in the list, or
 `mal-copilot eval delete <id>`): its runs, recordings, judge answers and scores go with it (D-077). Export it
-first if you may need the results again. An experiment whose runs another experiment analyses (Q8, Q10) is
+first if you may need the results again. An experiment whose runs another experiment analyses (derived analysis, replay) is
 deleted only after that one.
 
 Why `interrupted` exists (D-048): the experiment runs in a worker thread of the API server, after the Start
@@ -282,12 +284,12 @@ UI: **Evaluation** in the header. CLI (same engine):
 
 ```bash
 uv run mal-copilot eval list                                   # templates, cases, experiments
-uv run mal-copilot eval dry-run Q1                             # estimate
-uv run mal-copilot eval run Q1 --pilot                         # pilot
-uv run mal-copilot eval run Q1 --budget-tokens 2000000         # full batch with a cap
-uv run mal-copilot eval table Q1 --table A --format tex        # table
-uv run mal-copilot eval export Q1                              # zip
-uv run mal-copilot eval run Q9 --fake                          # offline with the recorded fixtures
+uv run mal-copilot eval dry-run A-ROLE                         # estimate
+uv run mal-copilot eval run A-ROLE --pilot                     # pilot
+uv run mal-copilot eval run A-ROLE --budget-tokens 2000000     # full batch with a cap
+uv run mal-copilot eval table A-SYN --table A --also A-ROLE --rescored A-CAL --format tex   # table
+uv run mal-copilot eval export A-SYN                           # zip
+uv run mal-copilot eval run B-ADH --fake                       # offline with the recorded fixtures
 ```
 
 Deployment note: on Cloud Run the service must run with `--no-cpu-throttling` (set in `deploy/deploy.sh`),

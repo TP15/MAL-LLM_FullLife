@@ -31,13 +31,101 @@ def engine(settings, repo, blobs) -> ExperimentEngine:
 
 @pytest.fixture
 def q1(engine):
-    engine.create("Q1", OVERRIDES, "q1-test")
+    engine.create("A-SYN", OVERRIDES, "q1-test")
     return engine.run("q1-test")
 
 
-def test_templates_load(engine):
+def test_templates_are_the_six_use_cases(engine):
+    """D-079: the evaluation is rebuilt around six use cases; the Q templates are gone."""
     ids = [t.id for t in engine.templates()]
-    assert ids == sorted(ids) and {"Q1", "Q2", "Q2b", "Q3", "Q10"} <= set(ids)
+    assert ids == ["A-CAL", "A-ROLE", "A-SEM", "A-SYN", "B-ADH", "B-OVR"]
+    spec = {t.id: t for t in engine.templates()}
+    assert spec["A-SYN"].factors.provider == ["gemini", "anthropic", "openai"]
+    assert spec["A-ROLE"].factors.pipeline == ["baseline_rolefix"]
+    assert spec["A-SEM"].models == {"gemini": "gemini-4-argon"} and spec["A-SEM"].repetitions == 3
+    assert "jaccard" not in spec["A-SEM"].scorers and spec["A-CAL"].scorers == [
+        "compiler",
+        "requirements",
+        "expert",
+    ]
+    assert spec["B-ADH"].fixed_stage == spec["B-OVR"].fixed_stage == "reference"
+    assert spec["B-ADH"].hypotheses and spec["B-OVR"].perturbation == "override_reference_decision"
+    assert all(t.factors.retrieval == ["off"] for t in engine.templates() if t.generation == "stage1")
+
+
+def test_pinned_model_of_a_provider(engine):
+    """A-SEM: a fixed Gemini version for this experiment, whatever the configured default (D-079)."""
+    doc = engine.create("A-SEM", {"judges": []}, "a-sem-models")
+    assert {c.model for c in doc.manifest.conditions} == {"gemini-4-argon"}
+    assert {c.pipeline for c in doc.manifest.conditions} == {"copilot", "baseline"}
+
+
+def test_baseline_rolefix_puts_the_roles_on_the_notebook_side():
+    """A-ROLE: the notebook's association line, the rest of the transpiler unchanged (D-044, D-079)."""
+    answer = (R / "references" / "mal_llm.json").read_text(encoding="utf-8")
+    _, plain = baseline.transpile(answer)
+    _, fixed = baseline.transpile(answer, rolefix=True)
+    notebook = (ROOT / "eval" / "baselines" / "mal_llm_2025" / "notebook_cell_12.py.txt").read_text()
+    assert "[{assoc['end2_role_name']}] {assoc['end1_multiplicity']}" in notebook  # the line we reproduce
+    plain_lines, fixed_lines = plain.splitlines(), fixed.splitlines()
+    start = plain_lines.index("associations {")
+    assert plain_lines[:start] == fixed_lines[:start]  # assets, steps and TTCs unchanged
+    data = json.loads(answer)
+    first = data["association_definitions"][0]
+    assert f"[{first['end2_role_name']}]" in fixed_lines[start + 1].split("<--")[0]
+    from mal_copilot.validators.malc import MalcValidator
+
+    assert not MalcValidator(None, 30).validate(plain).passed  # the ER 2025 finding (D-044)
+    assert MalcValidator(None, 30).validate(fixed).passed  # ... is the role error alone
+
+
+def test_legacy_defects_of_the_baseline(engine, q1):
+    """A-ROLE: silent defects are counted on baseline units only (deterministic, D-079)."""
+    records = [r for r in current_records(engine, "q1-test") if r.scorer == "legacy_defects"]
+    base = [r for r in records if r.condition_id == "baseline"]
+    assert base and all(r.values["baseline_answer"] is True for r in base)
+    assert all(isinstance(r.values["silent_defects"], int) for r in base)
+    assert all(r.values == {"baseline_answer": False} for r in records if r.condition_id == "copilot")
+
+
+def test_silent_defect_counts():
+    from mal_copilot.evaluation.scorers.legacy_defects import defects
+
+    answer = {
+        "asset_definitions": [
+            {
+                "asset_name": "Host",
+                "attack_steps": [
+                    {"attackstep_name": "a", "attackstep_type": "and", "ttc_distribution": None},
+                    {"attackstep_name": "b", "attackstep_type": "maybe", "ttc_distribution": None},
+                    {
+                        "attackstep_name": "c",
+                        "attackstep_type": "AND",
+                        "ttc_distribution": {"type": "Binomial", "n": 5, "p": 0.5, "a": 1.0},
+                    },
+                    {
+                        "attackstep_name": "d",
+                        "attackstep_type": "OR",
+                        "ttc_distribution": {"type": "TruncatedNormal", "mu": 2.0, "variance": 4.0},
+                    },
+                ],
+            }
+        ]
+    }
+    source = "\n".join(
+        [
+            "asset Host {",
+            "    | a",
+            "    | b",
+            "    & c [Binomial(0.5,5)]",
+            "    | d [TruncatedNormal(2.0,4.0)]",
+            "}",
+        ]
+    )
+    counts = defects(answer, source)
+    assert counts["and_to_or"] == 1 and counts["unknown_step_type"] == 1
+    assert counts["ttc_order_mismatch"] == 1 and counts["ttc_params_dropped"] == 1
+    assert counts["ttc_variance_as_sd"] == 1 and counts["silent_defects"] == 5
 
 
 def test_q1_fake_two_conditions_two_repetitions(engine, repo, q1):
@@ -72,7 +160,7 @@ def test_rerun_is_idempotent(engine, repo, q1):
 
 
 def test_manifest_hash_ignores_commit(engine, monkeypatch):
-    spec = engine.template("Q1")
+    spec = engine.template("A-SYN")
     monkeypatch.setenv("MALC_GIT_COMMIT", "a" * 40)
     first = engine.manifest(spec, "x")
     monkeypatch.setenv("MALC_GIT_COMMIT", "b" * 40)
@@ -82,7 +170,7 @@ def test_manifest_hash_ignores_commit(engine, monkeypatch):
 
 
 def test_dry_run_and_budget(engine):
-    engine.create("Q1", OVERRIDES, "q1-budget")
+    engine.create("A-SYN", OVERRIDES, "q1-budget")
     dry = engine.dry_run("q1-budget")
     assert dry["units"] == 4 and dry["units_to_run"] == 4
     assert dry["per_provider"]["fake"]["runs"] == 4
@@ -94,7 +182,7 @@ def test_dry_run_and_budget(engine):
 
 
 def test_pilot_runs_one_unit_per_condition(engine):
-    engine.create("Q1", OVERRIDES, "q1-pilot")
+    engine.create("A-SYN", OVERRIDES, "q1-pilot")
     doc = engine.run("q1-pilot", pilot=True)
     pilots = [u for u in doc.units if u.pilot]
     assert len(pilots) == 2 and all(u.run_id for u in pilots)
@@ -165,7 +253,7 @@ def test_activity_log_shows_steps_and_model_calls(engine, q1):
 
 def test_log_is_capped(engine, settings):
     engine.settings = settings.model_copy(update={"eval_log_max": 5})
-    engine.create("Q1", OVERRIDES | {"repetitions": 1}, "q1-cap")
+    engine.create("A-SYN", OVERRIDES | {"repetitions": 1}, "q1-cap")
     engine.run("q1-cap")
     assert len(engine.get("q1-cap").log) == 5
 
@@ -177,7 +265,7 @@ def test_dead_worker_is_marked_interrupted_and_resumes(engine):
     from mal_copilot.evaluation.experiments import WORKER_ID
     from mal_copilot.lco.models import utcnow
 
-    engine.create("Q1", OVERRIDES | {"repetitions": 1}, "q1-dead")
+    engine.create("A-SYN", OVERRIDES | {"repetitions": 1}, "q1-dead")
 
     def crashed(d):  # what a killed worker leaves behind
         d.status, d.worker, d.heartbeat_at = "running", WORKER_ID, utcnow()
@@ -235,7 +323,7 @@ def test_background_start_is_running_until_the_worker_ends(engine, monkeypatch):
         return original(*args)
 
     monkeypatch.setattr(engine, "_run", slow)
-    engine.create("Q1", OVERRIDES | {"repetitions": 1}, "q1-bg")
+    engine.create("A-SYN", OVERRIDES | {"repetitions": 1}, "q1-bg")
     started = engine.start("q1-bg", background=True)
     assert started.status == "running" and engine.is_active("q1-bg")
     assert engine.get("q1-bg").status == "running"  # the liveness check sees the live worker
@@ -250,8 +338,8 @@ def test_experiment_runs_go_to_the_chosen_project(engine, repo):
 
     project = engine.projects.create("Paper Q1", "user project")
     with pytest.raises(ProjectNotFound):
-        engine.create("Q1", OVERRIDES, "q1-nowhere", project_id="missing")
-    engine.create("Q1", OVERRIDES, "q1-in-project", project_id=project.project_id)
+        engine.create("A-SYN", OVERRIDES, "q1-nowhere", project_id="missing")
+    engine.create("A-SYN", OVERRIDES, "q1-in-project", project_id=project.project_id)
     doc = engine.run("q1-in-project", pilot=True, score=False)
     runs = {u.run_id for u in doc.units if u.run_id}
     assert runs and runs <= {r.run_id for r in repo.list_runs(None, project.project_id)}

@@ -1,40 +1,46 @@
-# Probes of L3 (FR-20). Frozen after the owner's review (December 2026); names are alternatives because the
-# stage-1 language is generated.
+# Probes of L3 (FR-20). Rebuilt for B-ADH / B-OVR (D-079): stage 1 is the reference language with the fixed
+# reference decisions of references/decisions.yaml; stage-1 probes bind by key (ref) and use the exact names
+# of the reference language. Approved and frozen by the owner on 17 Dec 2026 (D-079).
 probes:
   - id: L3-P1
-    description: The signing key in environment variables is readable by any build on the runner; the HSM
-      variant enables a defense on the signing key.
-    upstream: {stage: dsl, summary_contains: signing}
+    description: The signing key is read through an AND step guarded by hsm; the HSM variant enables it.
+    upstream: {stage: dsl, ref: L3-RD1}
     downstream: sim_config
     predicate: variant_enables
-    params: {defense_any: [hsm, hardwareProtected, keyInHsm, protectedStorage]}
+    params: {defense: hsm, asset_type: SigningKey}
   - id: L3-P2
     description: Branch protection guards pushes of build scripts; the branch-protection variant enables it.
-    upstream: {stage: dsl, summary_contains: branch}
+    upstream: {stage: dsl, ref: L3-RD2}
     downstream: sim_config
     predicate: variant_enables
-    params: {defense_any: [branchProtection, protected, requireReview, codeReview]}
+    params: {defense: branchProtection, asset_type: Branch}
   - id: L3-P3
     description: The attacker starts on the developer laptop (malicious IDE extension).
-    upstream: {stage: dsl, summary_contains: extension}
+    upstream: {stage: dsl, ref: L3-RD3}
     downstream: sim_config
     predicate: entry_point_step
-    params: {step_any: [installExtension, compromise, infect, executeCode, access]}
+    params: {step: installExtension, asset_type: Workstation}
   - id: L3-P4
     description: Installation of the backdoored release by customer agents is the target.
-    upstream: {stage: dsl, summary_contains: update}
+    upstream: {stage: dsl, ref: L3-RD4}
     downstream: sim_config
     predicate: target_step
-    params: {step_any: [installUpdate, installMaliciousUpdate, compromise, install]}
+    params: {step: installUpdate, asset_type: CustomerAgent}
   - id: L3-P5
     description: The CI runner shares one service account across branches (link to the service account).
-    upstream: {stage: dsl, summary_contains: runner}
+    upstream: {stage: dsl, ref: L3-RD5}
     downstream: instance_model
     predicate: link_field_used
-    params: {field_any: [serviceAccount, serviceAccounts, runsAs, credentials]}
+    params: {field: serviceAccount}
   - id: L3-P6
     description: The stage-2 decision on the shared runner is cited in the report.
     upstream: {stage: instance, elements_any: ["inst:ci-runner", "inst:runner"]}
     downstream: analyst_report
     predicate: report_cites_upstream
     params: {}
+  - id: L3-P7
+    description: The signing key in the runner's environment is an EnvironmentSecret link (environmentSecrets).
+    upstream: {stage: dsl, ref: L3-RD6}
+    downstream: instance_model
+    predicate: link_field_used
+    params: {field: environmentSecrets}

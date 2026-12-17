@@ -17,7 +17,10 @@ from mal_copilot.evaluation.models import Budget
 from mal_copilot.evaluation.service import EvaluationService
 from mal_copilot.pipeline import build_storage
 
-eval_app = typer.Typer(help="Evaluation: experiments Q1-Q10, scoring, tables (WP7).", no_args_is_help=True)
+eval_app = typer.Typer(
+    help="Evaluation: use cases A-SYN, A-ROLE, A-SEM, A-CAL, B-ADH, B-OVR; scoring, tables (WP7).",
+    no_args_is_help=True,
+)
 
 
 def _service(llm: str | None = None) -> EvaluationService:
@@ -132,21 +135,23 @@ def eval_score(
     judges: list[str] | None = typer.Option(None, "--judges", help="judge IDs (default: the experiment's)"),
     force: bool = typer.Option(False, "--force", help="score again even if a record exists"),
     offline: bool = typer.Option(False, "--offline", help="only stored judge answers (no calls)"),
+    scorers: list[str] | None = typer.Option(None, "--scorer", help="only these scorers (default: all)"),
 ) -> None:
-    _echo(_service().score(experiment, judges or None, None, force, offline))
+    _echo(_service().score(experiment, judges or None, None, force, offline, scorers or None))
 
 
 @eval_app.command("table")
 def eval_table(
     experiment: str,
-    table: str = typer.Option(..., "--table", help="A, B or C"),
+    table: str = typer.Option(..., "--table", help="A, B, C, P or D"),
     fmt: str = typer.Option("md", "--format", help="csv, md or tex"),
     rescored: str | None = typer.Option(None, "--rescored", help="experiment with the re-scored ER outputs"),
+    also: list[str] | None = typer.Option(None, "--also", help="companion experiment (A-ROLE, B-ADH)"),
     out: Path | None = typer.Option(None, "--out"),
 ) -> None:
-    if table not in ("A", "B", "C") or fmt not in ("csv", "md", "tex"):
-        raise typer.BadParameter("--table A|B|C, --format csv|md|tex")
-    text = _service().table(experiment, table, fmt, rescored)  # type: ignore[arg-type]
+    if table not in ("A", "B", "C", "P", "D") or fmt not in ("csv", "md", "tex"):
+        raise typer.BadParameter("--table A|B|C|P|D, --format csv|md|tex")
+    text = _service().table(experiment, table, fmt, rescored, False, also or None)  # type: ignore[arg-type]
     if out:
         out.write_text(text, encoding="utf-8")
         typer.echo(f"wrote {out}")

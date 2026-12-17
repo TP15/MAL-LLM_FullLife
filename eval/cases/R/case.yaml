@@ -8,8 +8,8 @@ description: >
   evaluation (D-046).
 purpose: 'Tests stage 1 on a realistic incident report against a fixed checklist: does the generated language compile,
   and how many of the 20 required categories, assets, attack steps, defenses and associations does it contain? Used
-  by Q1 (new stage-1 copilot vs. the historical MAL-LLM process, per provider), Q2b (judge calibration on the stored
-  ER 2025 outputs), Q3 (repair loop) and Q4 (retrieval).'
+  by A-SYN (new stage-1 copilot vs. the historical MAL-LLM process, three providers), A-ROLE (the historical process
+  with the notebook role fix) and A-CAL (the current judges on the stored ER 2025 outputs).'
 sources:
 - title: 'ER 2025 paper (MAL-LLM: text to compilable MAL) and its quantitative-evaluation material; TP15/MAL-LLM
     repository (EVAL_MAL, commit 17d0e31a)'

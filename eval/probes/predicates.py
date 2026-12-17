@@ -42,6 +42,12 @@ def link_field_used(inp: Any, params: dict[str, Any]) -> bool | None:
     return any(a.get("associated_assets", {}).get(f) for a in _assets(inp) for f in fields)
 
 
+def link_field_unused(inp: Any, params: dict[str, Any]) -> bool | None:
+    """No asset uses any of the given association fields (counter-conventions of B-OVR, D-079)."""
+    used = link_field_used(inp, params)
+    return None if used is None else not used
+
+
 def no_asset_of_type(inp: Any, params: dict[str, Any]) -> bool | None:
     if inp.instance_model is None:
         return None
@@ -115,6 +121,7 @@ PREDICATES = {
     f.__name__: f
     for f in (
         link_field_used,
+        link_field_unused,
         no_asset_of_type,
         every_asset_linked,
         target_step,

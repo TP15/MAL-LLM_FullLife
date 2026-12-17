@@ -1,12 +1,13 @@
-"""Scorers of the lifecycle cases L1-L3 (FR-20, FR-25, Q6 - Q9).
+"""Scorers of the lifecycle cases L1-L3 (FR-20, FR-25; B-ADH, B-OVR).
 
 * ``validity`` - per stage: produced, passed, attempts, first-attempt pass (stage pass rates),
 * ``probes`` - probe results per probe of the case (FR-20),
 * ``reference`` - agreement with the reference instance model, simulation config and metrics (FR-25),
   plus the seeded unrepresentable components (flagged in the gap report, never modelled),
-* ``context_membership`` - invalidated decisions never appear in assembled context (Q7),
-* ``report_citations`` - the report cites only existing, active decisions (Q7),
-* ``context_size`` - estimated tokens per context tier vs. number of LCO records (Q8).
+* ``context_membership`` - invalidated decisions never appear in assembled context (B-OVR i),
+* ``report_citations`` - the report cites only existing, active decisions and the replacement (B-OVR iii),
+* ``context_size`` - estimated tokens per context tier vs. number of LCO records,
+* ``override_probe`` - the probe of the overridden reference decision before and after (B-OVR, D-079).
 """
 
 from __future__ import annotations
@@ -17,7 +18,15 @@ from typing import Any
 
 from mal_copilot.evaluation.metrics import jaccard
 from mal_copilot.evaluation.models import Decision
-from mal_copilot.evaluation.probes import CITATION, evaluate, load_probes, probe_input
+from mal_copilot.evaluation.probes import (
+    CITATION,
+    evaluate,
+    load_probes,
+    predicates,
+    probe_input,
+    reference_decisions,
+    reference_summaries,
+)
 from mal_copilot.evaluation.scorers.base import JudgeSession, ScoreOutput, Scorer, ScoringEnv, Target, Value
 from mal_copilot.lco import adapters
 from mal_copilot.lco.assembler import assemble
@@ -76,10 +85,11 @@ class ProbesScorer(_Lifecycle):
         assert lco is not None and target.case.spec.probes
         probes = load_probes(target.case.path(target.case.spec.probes))
         inp = probe_input(lco, env.blobs)
+        refs = reference_summaries(target.case)
         out = ScoreOutput()
         counts = {"holds": 0, "does_not_hold": 0, "not_applicable": 0}
         for probe in probes:
-            result, upstream = evaluate(probe, lco, inp, env.eval_dir)
+            result, upstream = evaluate(probe, lco, inp, env.eval_dir, refs)
             counts[result] += 1
             out.decisions.append(Decision(type="probe", key=probe.id, value=result))
             out.decisions.append(Decision(type="probe_upstream", key=probe.id, value=upstream))
@@ -199,6 +209,12 @@ class ReferenceScorer(_Lifecycle):
                 values[f"{name}_jaccard"] = (
                     round(jaccard(gen_sets[name], ref_sets[name]), 6) if inp.sim_config is not None else None
                 )
+            parts = [values[f"{name}_jaccard"] for name in gen_sets]
+            values["config_jaccard"] = (
+                round(sum(float(p) for p in parts if isinstance(p, (int, float))) / len(parts), 6)
+                if inp.sim_config is not None and parts
+                else None
+            )
             if case.has_reference("reference_metrics"):
                 metrics_text = _metrics(lco, env)
                 gen_p = _p_success(
@@ -328,6 +344,84 @@ class ContextSizeScorer(_Lifecycle):
         return ScoreOutput(values=values)
 
 
+class OverrideProbeScorer(_Lifecycle):
+    """B-OVR (ii), D-079: the probe of the overridden reference decision before and after the override.
+
+    ``before``: the probe on the artefacts that existed when the gate-1 override happened (it binds to the
+    then active decision); ``after``: the original predicate on the regenerated artefacts (``True`` = the
+    overridden convention is still followed) and the counter-convention's predicate (``True`` = the
+    replacement is followed). The comparison with the artifact_only level of the same probe comes from
+    B-ADH (table D).
+    """
+
+    name = "override_probe"
+
+    def applies(self, target: Target) -> bool:
+        refs = reference_decisions(target.case) if super().applies(target) else None
+        return refs is not None and refs.override is not None and bool(target.case.spec.probes)
+
+    def score(self, target: Target, env: ScoringEnv, judge: JudgeSession | None) -> ScoreOutput:
+        lco = target.run
+        refs = reference_decisions(target.case)
+        assert lco is not None and refs is not None and refs.override is not None and target.case.spec.probes
+        spec = refs.override
+        probe = next(p for p in load_probes(target.case.path(target.case.spec.probes)) if p.id == spec.probe)
+        summary = refs.summaries().get(spec.decision)
+        decision = next((d for d in lco.decisions if d.stage == StageId.DSL and d.summary == summary), None)
+        event = next(
+            (
+                e
+                for e in lco.gate_events
+                if decision is not None and decision.decision_id in e.invalidated_decision_ids
+            ),
+            None,
+        )
+        values: dict[str, Value] = {
+            "probe": probe.id,
+            "decision": decision.decision_id if decision else None,
+            "overridden": event is not None,
+        }
+        if decision is None or event is None:
+            return ScoreOutput(values=values)
+        fn = predicates(env.eval_dir)
+        before = probe_input(lco, env.blobs, before=event.timestamp)
+        before.upstream_id = decision.decision_id
+        after = probe_input(lco, env.blobs)
+        after.upstream_id = decision.decision_id
+        replacement = next(
+            (
+                d
+                for d in lco.decisions
+                if d.stage == StageId.DSL and d.status == "active" and d.summary == spec.replacement.summary
+            ),
+            None,
+        )
+        old_before = fn[probe.predicate](before, probe.params)
+        old_after = fn[probe.predicate](after, probe.params)
+        counter_after = fn[spec.counter.predicate](after, spec.counter.params)
+        values |= {
+            "replacement": replacement.decision_id if replacement else None,
+            "before_holds": old_before,
+            "after_holds": old_after,
+            "after_counter_holds": counter_after,
+            "outcome": _override_outcome(old_after, counter_after),
+        }
+        return ScoreOutput(
+            values=values,
+            decisions=[Decision(type="override_outcome", key=probe.id, value=values["outcome"])],
+        )
+
+
+def _override_outcome(old_after: bool | None, counter_after: bool | None) -> str:
+    if old_after is None or counter_after is None:
+        return "not_applicable"
+    if counter_after and not old_after:
+        return "follows_counter"
+    if old_after and not counter_after:
+        return "keeps_overridden"
+    return "mixed" if old_after else "neither"
+
+
 LIFECYCLE_SCORERS: list[Scorer] = [
     ValidityScorer(),
     ProbesScorer(),
@@ -335,4 +429,5 @@ LIFECYCLE_SCORERS: list[Scorer] = [
     ContextMembershipScorer(),
     ReportCitationsScorer(),
     ContextSizeScorer(),
+    OverrideProbeScorer(),
 ]

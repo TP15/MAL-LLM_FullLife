@@ -95,7 +95,7 @@ def test_projects_api(client):
 
 def test_evaluation_runs_land_in_the_experiment_project(client):
     overrides = {"factors": {"provider": ["fake"], "pipeline": ["copilot"]}, "repetitions": 1, "judges": []}
-    body = {"template": "Q1", "experiment_id": "q1-proj", "overrides": overrides}
+    body = {"template": "A-SYN", "experiment_id": "q1-proj", "overrides": overrides}
     client.post("/v1/eval/experiments", json=body)
     client.post("/v1/eval/experiments/q1-proj/start", json={"pilot": False})
     project = client.get("/v1/projects/eval-q1-proj").json()
@@ -108,7 +108,7 @@ def test_experiment_in_a_user_project_over_the_api(client):
     """D-053: the project chosen in the header holds the runs; the list can be filtered by it."""
     pid = client.post("/v1/projects", json={"name": "Paper"}).json()["project_id"]
     overrides = {"factors": {"provider": ["fake"], "pipeline": ["copilot"]}, "repetitions": 1, "judges": []}
-    body = {"template": "Q1", "experiment_id": "q1-user", "overrides": overrides, "project_id": pid}
+    body = {"template": "A-SYN", "experiment_id": "q1-user", "overrides": overrides, "project_id": pid}
     assert client.post("/v1/eval/experiments", json=body).json()["project_id"] == pid
     bad = client.post("/v1/eval/experiments", json=body | {"experiment_id": "x", "project_id": "nope"})
     assert bad.status_code == 404

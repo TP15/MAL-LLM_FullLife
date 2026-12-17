@@ -19,13 +19,15 @@ ProviderName = Literal["gemini", "anthropic", "openai", "fake"]
 #: What the units of an experiment do (FR-13):
 #: ``stage1`` - generate a language (copilot or historical baseline, per condition),
 #: ``lifecycle`` - all stages (stage 1 optionally fixed per case), ``none`` - score stored ER 2025
-#: outputs (Q2b), ``derived`` - analyse the runs of other experiments (Q8), ``replay`` - replay
-#: recorded runs offline (Q10).
+#: outputs (A-CAL), ``derived`` - analyse the runs of other experiments, ``replay`` - replay recorded runs
+#: offline (no template since D-079, kept for stored experiments).
 Generation = Literal["stage1", "lifecycle", "none", "derived", "replay"]
 UnitStatus = Literal[
     "pending", "running", "done", "failed_validation", "error", "not_run_budget", "cancelled"
 ]
-Pipeline = Literal["copilot", "baseline"]
+#: ``baseline_rolefix``: the historical baseline with the association line of the ER 2025 notebook, i.e. the
+#: role names on the side the legacy prompt describes (A-ROLE, D-079); nothing else changes.
+Pipeline = Literal["copilot", "baseline", "baseline_rolefix"]
 Retrieval = Literal["default", "on", "off"]
 Mode = Literal["full", "artifact_only", "no_decisions"]
 Tier = Literal["main", "cheap"]
@@ -59,6 +61,14 @@ class Factors(_Model):
     context_mode: list[Mode] = Field(default_factory=lambda: list[Mode](["full"]))
 
 
+class PilotSpec(_Model):
+    """Pilot selection (FR-15): cases and condition IDs, one repetition each (B-ADH: L1-L3 x {full,
+    artifact_only}, D-079). Empty lists mean the defaults (first case, every condition)."""
+
+    cases: list[str] = Field(default_factory=list)
+    conditions: list[str] = Field(default_factory=list)
+
+
 class ExperimentSpec(_Model):
     """Content of ``eval/experiments/<id>.yaml`` (FR-13)."""
 
@@ -73,11 +83,22 @@ class ExperimentSpec(_Model):
     judges: list[str] = Field(default_factory=list)
     #: one unit at a time across all providers: the time per method is a result (Q1, ER 2025 Table 1; D-069)
     sequential: bool = False
-    #: lifecycle: ``dsl`` = stage 1 is generated once per case and shared by all units (Q6)
-    fixed_stage: Literal["dsl"] | None = None
-    #: lifecycle: ``override_probe_decision`` = override one probe decision, regenerate stages 2-3 (Q7)
-    perturbation: Literal["override_probe_decision"] | None = None
-    #: none (Q2b): reference artefacts of each case that are scored
+    #: provider -> pinned main model of the generator for this experiment (A-SEM: a fixed Gemini version,
+    #: D-079); providers not listed use the configured model
+    models: dict[str, str] = Field(default_factory=dict)
+    #: hypotheses written down before the first run (B-ADH, D-079); part of the manifest hash
+    hypotheses: list[str] = Field(default_factory=list)
+    #: what the pilot runs (default: the first case, every condition, one repetition)
+    pilot: PilotSpec | None = None
+    #: lifecycle: ``reference`` = stage 1 is the reviewed reference language with the case's fixed reference
+    #: decisions, opened once per case and shared by all units (B-ADH, B-OVR, D-079); ``dsl`` = stage 1 is
+    #: generated once per case (old Q6, kept for stored experiments)
+    fixed_stage: Literal["dsl", "reference"] | None = None
+    #: lifecycle: ``override_reference_decision`` = override the case's designated stage-1 reference
+    #: decision at gate 1, record the counter-convention and regenerate stages 2-3 (B-OVR, D-079);
+    #: ``override_probe_decision`` = old Q7 (a stage-2 decision), kept for stored experiments
+    perturbation: Literal["override_probe_decision", "override_reference_decision"] | None = None
+    #: none (A-CAL): reference artefacts of each case that are scored
     artefacts: dict[str, list[str]] = Field(default_factory=dict)
     #: derived (Q8): experiments whose runs are analysed
     source_experiments: list[str] = Field(default_factory=list)
@@ -92,7 +113,7 @@ class Condition(_Model):
     id: str
     provider: str
     model: str | None = None  # main model ID (resolved from Settings when the experiment is created)
-    pipeline: Literal["copilot", "baseline"] = "copilot"
+    pipeline: Pipeline = "copilot"
     repair_budget: int | None = None  # None = server default (MALC_MAX_RETRIES)
     repair_strategy: Literal["patch", "full"] | None = None
     retrieval: Literal["default", "on", "off"] = "default"

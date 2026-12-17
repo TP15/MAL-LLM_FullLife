@@ -48,7 +48,7 @@ export default function EvalPage() {
       <PageHeader
         crumb={project ? `Project · ${project.name}` : "All projects"}
         title="Evaluation"
-        description="Experiments Q1–Q10: the historical MAL-LLM process against the new copilots on the reference cases."
+        description="Six use cases: A-SYN, A-ROLE, A-SEM, A-CAL (stage 1 against the historical MAL-LLM) and B-ADH, B-OVR (decisions across stages 2 and 3)."
         actions={
           <Button asChild>
             <Link to="/eval/new"><Plus className="mr-1 h-4 w-4" /> New experiment</Link>

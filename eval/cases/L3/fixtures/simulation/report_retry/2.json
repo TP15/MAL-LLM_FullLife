@@ -2,18 +2,23 @@
  "operations": [
   {
    "op": "replace",
+   "path": "/sections/1/paragraphs/0/cited_decisions",
+   "value_json": "[\"D-004\", \"D-005\", \"D-014\"]"
+  },
+  {
+   "op": "replace",
    "path": "/sections/1/paragraphs/1/cited_decisions",
-   "value_json": "[\"D-012\"]"
+   "value_json": "[\"D-015\"]"
   },
   {
    "op": "replace",
    "path": "/sections/2/paragraphs/0/cited_decisions",
-   "value_json": "[\"D-004\", \"D-016\"]"
+   "value_json": "[\"D-002\", \"D-019\"]"
   },
   {
    "op": "replace",
    "path": "/sections/2/paragraphs/1/cited_decisions",
-   "value_json": "[\"D-002\", \"D-017\"]"
+   "value_json": "[\"D-003\", \"D-020\"]"
   }
  ],
  "explanation": "Cite the active decisions that replace the invalidated and superseded ones."

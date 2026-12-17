@@ -197,13 +197,24 @@ export const evalApi = {
   status: (id: string) => request<EvalExperiment>(`${exp(id)}/status`),
   score: (id: string, headers: Record<string, string>, offline = false) =>
     request<{ records: number; errors: number; first_errors: string[] }>(`${exp(id)}/score`, { json: { offline, force: offline }, headers }),
-  table: (id: string, table: "A" | "B" | "C", rescored: string | null, pilot = false) =>
-    request<EvalTable>(`${exp(id)}/results?table=${table}${rescored ? `&rescored=${encodeURIComponent(rescored)}` : ""}${pilot ? "&pilot=true" : ""}`),
-  tableUrl: (id: string, table: "A" | "B" | "C", format: "csv" | "md" | "tex", rescored: string | null, pilot = false) =>
-    `${exp(id)}/results?table=${table}&format=${format}${rescored ? `&rescored=${encodeURIComponent(rescored)}` : ""}${pilot ? "&pilot=true" : ""}`,
+  /** ``also``: companion experiments (A-ROLE rows in table A, B-ADH level in table D; D-079). */
+  table: (id: string, table: EvalTableId, rescored: string | null, pilot = false, also: string[] = []) =>
+    request<EvalTable>(`${exp(id)}/results?table=${table}${tableQuery(rescored, pilot, also)}`),
+  tableUrl: (id: string, table: EvalTableId, format: "csv" | "md" | "tex", rescored: string | null, pilot = false, also: string[] = []) =>
+    `${exp(id)}/results?table=${table}&format=${format}${tableQuery(rescored, pilot, also)}`,
   judges: (id: string) => request<EvalJudges>(`${exp(id)}/judges`),
   exportUrl: (id: string) => `${exp(id)}/export`,
 };
+
+export type EvalTableId = "A" | "B" | "C" | "P" | "D";
+
+function tableQuery(rescored: string | null, pilot: boolean, also: string[]): string {
+  return (
+    (rescored ? `&rescored=${encodeURIComponent(rescored)}` : "") +
+    (pilot ? "&pilot=true" : "") +
+    (also.length ? `&also=${encodeURIComponent(also.join(","))}` : "")
+  );
+}
 
 export const api = {
   session: () => request<{ required: boolean; authenticated: boolean }>("/v1/session"),

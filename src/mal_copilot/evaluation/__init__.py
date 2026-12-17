@@ -1,4 +1,5 @@
-"""Built-in quantitative evaluation (WP7, experiments Q1-Q10 of the paper).
+"""Built-in quantitative evaluation (WP7; the paper's six use cases A-SYN, A-ROLE, A-SEM, A-CAL, B-ADH,
+B-OVR, D-079).
 
 An evaluation is a batch of ordinary runs plus scoring jobs. Runs use the same copilots, validators
 and LCO as a normal run; only the configuration (provider, context mode, repair budget, retrieval)

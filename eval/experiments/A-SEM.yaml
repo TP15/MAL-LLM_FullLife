@@ -1,0 +1,21 @@
+id: A-SEM
+title: "A-SEM: semantics of stage 1 vs. the historical prompt on T1-T5 (ExPerT)"
+question: Is the semantics of stage 1 on T1-T5 at least as good as that of the historical prompt?
+# D-079 (formerly Q2, reduced). Goal Z1. One generator: Gemini in a fixed, non-preview version (pinned below),
+# the model family of ER 2025. Judges: ExPerT unchanged, all three families; Gemini as judge of its own family
+# is reported as bias only. Table B reports, PER JUDGE, F1 / precision / recall of a (ER 2025 output, A-CAL),
+# b (historical prompt) and c (copilot), the differences c - b and b - a, and whether the judges agree in the
+# sign. Absolute F1 is not comparable between judges (the pilot found 13 / 90 / 136 aspects per judge), only
+# within a judge. No alpha on the aspect level as a quality criterion. Precision and recall separately: copilot
+# languages reach up to 147 attack steps against 34 reference elements (precision risk).
+generation: stage1
+cases: [T1, T2, T3, T4, T5]
+factors:
+  provider: [gemini]
+  pipeline: [copilot, baseline]
+  retrieval: ["off"]
+models:
+  gemini: gemini-4-argon
+repetitions: 3
+scorers: [compiler, expert, cost]
+judges: [gemini, anthropic, openai]

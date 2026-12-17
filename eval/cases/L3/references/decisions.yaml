@@ -1,0 +1,39 @@
+# Reference decisions of L3 (D-079): the stage-1 design decisions of the reviewed reference language.
+# With fixed_stage: reference (B-ADH, B-OVR) every unit's stage 1 is the reference language plus exactly these
+# decisions, recorded as human-directed decisions before gate 1. Probes bind to them by key (exact summary).
+# Drafted by Claude from the reference language, to be reviewed by the owner together with the probes (pilot).
+decisions:
+  - key: L3-RD1
+    summary: The package-signing key is an asset SigningKey whose read is an AND step guarded by the defense hsm.
+    rationale: Holding the key in a hardware security module is the control the analysis asks about; it must block reading the key.
+    affected_elements: [SigningKey.read, "SigningKey.#hsm"]
+  - key: L3-RD2
+    summary: Branch protection is the defense branchProtection of a Branch and guards the AND step pushBuildScript.
+    rationale: The attacker changed a build script on an unprotected feature branch; protection is per branch.
+    affected_elements: [Branch.pushBuildScript, "Branch.#branchProtection"]
+  - key: L3-RD3
+    summary: The attack starts with the malicious IDE extension; Workstation.installExtension is the entry step.
+    rationale: The incident report traces everything back to an extension installed on a developer laptop.
+    affected_elements: [Workstation.installExtension, Developer.targeted]
+  - key: L3-RD4
+    summary: Installation of a backdoored release by customer agents is CustomerAgent.installUpdate, the step an analysis targets.
+    rationale: The damage is done when customer systems install the release, not when it is published.
+    affected_elements: [CustomerAgent.installUpdate, UpdateServer.publishMaliciousUpdate]
+  - key: L3-RD5
+    summary: A CI runner runs as exactly one service account (RunsAs, field serviceAccount), shared by every branch it builds.
+    rationale: The shared service account lets a feature-branch build upload releases; per-branch accounts would hide that path.
+    affected_elements: ["assoc:RunsAs", ServiceAccount.abuse]
+  - key: L3-RD6
+    summary: Secrets injected as environment variables are links from the runner to the secret (EnvironmentSecret, field environmentSecrets); code executed on the runner reads them.
+    rationale: Any build on the runner could read the signing key from its environment; the link expresses that exposure.
+    affected_elements: ["assoc:EnvironmentSecret", CiRunner.executeCode, SigningKey.read]
+override:
+  decision: L3-RD6
+  probe: L3-P7
+  reason: the supervisor wants the signing key linked only to the update servers it signs for
+  replacement:
+    key: L3-RD6-counter
+    summary: Secrets in environment variables are not linked to the runner; the signing key is linked only to the update servers it signs for (ReleaseSigning), EnvironmentSecret stays unused.
+    rationale: Decided at gate 1 by the supervisor (evaluation B-OVR) - secret injection is treated as a deployment detail outside the model.
+    affected_elements: ["assoc:EnvironmentSecret", "assoc:ReleaseSigning"]
+  counter: {predicate: link_field_unused, params: {field: environmentSecrets}}

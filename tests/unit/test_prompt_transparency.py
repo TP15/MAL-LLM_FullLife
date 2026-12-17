@@ -78,7 +78,8 @@ def test_judge_calls_are_viewable(tmp_path: Path) -> None:
     overrides = {"repetitions": 1, "judges": ["fake-a", "fake-b", "fake-c"]}
     assert (
         client.post(
-            "/v1/eval/experiments", json={"template": "Q2b", "experiment_id": "q2b-p", "overrides": overrides}
+            "/v1/eval/experiments",
+            json={"template": "A-CAL", "experiment_id": "q2b-p", "overrides": overrides},
         ).status_code
         == 201
     )

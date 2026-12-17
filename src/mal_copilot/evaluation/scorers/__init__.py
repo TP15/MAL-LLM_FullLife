@@ -7,6 +7,7 @@ from mal_copilot.evaluation.scorers.compiler import CompilerScorer
 from mal_copilot.evaluation.scorers.cost import CostScorer
 from mal_copilot.evaluation.scorers.expert import ExpertScorer
 from mal_copilot.evaluation.scorers.jaccard import JaccardScorer
+from mal_copilot.evaluation.scorers.legacy_defects import LegacyDefectsScorer
 from mal_copilot.evaluation.scorers.lifecycle import LIFECYCLE_SCORERS
 from mal_copilot.evaluation.scorers.replay import ReplayScorer
 from mal_copilot.evaluation.scorers.requirements import RequirementsScorer
@@ -19,6 +20,7 @@ SCORERS: dict[str, Scorer] = {
         RequirementsScorer(),
         ExpertScorer(),
         JaccardScorer(),
+        LegacyDefectsScorer(),
         *LIFECYCLE_SCORERS,
         ReplayScorer(),
     )

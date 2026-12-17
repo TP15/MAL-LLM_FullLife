@@ -43,13 +43,13 @@ def test_cases_templates_and_providers(client):
     cases = client.get("/v1/eval/cases").json()
     assert {"R", "T1", "L1"} <= {c["id"] for c in cases}
     r = next(c for c in cases if c["id"] == "R")
-    assert "Q1" in r["used_by"] and r["kind"] == "stage1_requirements"
+    assert "A-SYN" in r["used_by"] and r["kind"] == "stage1_requirements"
     detail = client.get("/v1/eval/cases/R").json()
     assert any(f["name"] == "catalogue" for f in detail["files"])
     text = client.get("/v1/eval/cases/R/files/prompt").text
     assert "IR-2025-0427" in text or len(text) > 100
     assert client.get("/v1/eval/cases/NOPE").json()["code"] == "UNKNOWN_CASE"
-    assert len(client.get("/v1/eval/templates").json()) == 11  # Q6b (D-069)
+    assert len(client.get("/v1/eval/templates").json()) == 6  # the six use cases (D-079)
     providers = client.get("/v1/eval/providers", headers={"X-Eval-Key-Openai": "sk-test"}).json()
     assert providers["fake"] is True and providers["openai"] is True
 
@@ -98,11 +98,11 @@ def test_case_downloads(client):
 
 def test_experiment_lifecycle_over_the_api(client):
     r = client.post(
-        "/v1/eval/experiments", json={"template": "Q1", "experiment_id": "api-q1", "overrides": FAKE}
+        "/v1/eval/experiments", json={"template": "A-SYN", "experiment_id": "api-q1", "overrides": FAKE}
     )
     assert r.status_code == 201 and r.json()["status"] == "created"
     assert (
-        client.post("/v1/eval/experiments", json={"template": "Q1", "experiment_id": "api-q1"}).status_code
+        client.post("/v1/eval/experiments", json={"template": "A-SYN", "experiment_id": "api-q1"}).status_code
         == 409
     )
     dry = client.post("/v1/eval/experiments/api-q1/dry-run").json()
@@ -116,7 +116,7 @@ def test_experiment_lifecycle_over_the_api(client):
     tex = client.get("/v1/eval/experiments/api-q1/results", params={"table": "A", "format": "tex"})
     assert tex.headers["content-type"].startswith("application/x-tex") and "\\toprule" in tex.text
     records = client.get("/v1/eval/experiments/api-q1/results").json()["records"]
-    assert {r["scorer"] for r in records} == {"compiler", "requirements", "cost"}
+    assert {r["scorer"] for r in records} == {"compiler", "requirements", "legacy_defects", "cost"}
     judges = client.get("/v1/eval/experiments/api-q1/judges").json()
     assert "requirement_present" in judges["agreement"]
     rescore = client.post("/v1/eval/experiments/api-q1/score", json={"offline": True, "force": True}).json()
@@ -135,7 +135,7 @@ def test_start_without_credentials_is_rejected(client):
     client.post(
         "/v1/eval/experiments",
         json={
-            "template": "Q2",
+            "template": "A-SEM",
             "experiment_id": "real",
             "overrides": {"factors": {"provider": ["openai"]}, "judges": []},
         },
@@ -148,7 +148,7 @@ def test_start_without_credentials_is_rejected(client):
 def test_background_start_pause_and_cancel(tmp_path):
     copilots = build_copilots(_settings(tmp_path, synchronous=False))
     client = TestClient(create_app(lambda: copilots))
-    client.post("/v1/eval/experiments", json={"template": "Q1", "experiment_id": "bg", "overrides": FAKE})
+    client.post("/v1/eval/experiments", json={"template": "A-SYN", "experiment_id": "bg", "overrides": FAKE})
     assert client.post("/v1/eval/experiments/bg/start").json()["status"] == "running"
     for _ in range(200):
         if client.get("/v1/eval/experiments/bg/status").json()["status"] != "running":
@@ -167,15 +167,15 @@ def test_cli_run_pilot_table_export(tmp_path, monkeypatch):
     monkeypatch.setenv("MALC_LLM_PROVIDER", "fake")
     get_settings.cache_clear()
     runner = CliRunner()
-    r = runner.invoke(app, ["eval", "run", "Q1", "--pilot", "--fake"])
+    r = runner.invoke(app, ["eval", "run", "A-SYN", "--pilot", "--fake"])
     assert r.exit_code == 0, r.output
     assert '"done": 1' in r.output and '"failed_validation": 1' in r.output
-    r = runner.invoke(app, ["eval", "dry-run", "Q1"])
+    r = runner.invoke(app, ["eval", "dry-run", "A-SYN"])
     assert r.exit_code == 0 and "pilot ledger" in r.output
-    r = runner.invoke(app, ["eval", "table", "Q1", "--table", "A", "--format", "csv"])
+    r = runner.invoke(app, ["eval", "table", "A-SYN", "--table", "A", "--format", "csv"])
     assert r.exit_code == 0 and r.output.startswith("Method,Compiles 1st attempt,Syntax errors")
-    r = runner.invoke(app, ["eval", "export", "Q1", "--out", str(tmp_path / "q1.zip")])
+    r = runner.invoke(app, ["eval", "export", "A-SYN", "--out", str(tmp_path / "q1.zip")])
     assert r.exit_code == 0 and (tmp_path / "q1.zip").exists()
     r = runner.invoke(app, ["eval", "list"])
-    assert r.exit_code == 0 and '"Q10"' in r.output
+    assert r.exit_code == 0 and '"B-OVR"' in r.output
     get_settings.cache_clear()

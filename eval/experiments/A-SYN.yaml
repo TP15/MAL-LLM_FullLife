@@ -1,0 +1,18 @@
+id: A-SYN
+title: "A-SYN: syntax and semantic errors of the new stage 1 vs. MAL-LLM (case R)"
+question: Does the new stage 1 make fewer syntax and semantic errors than MAL-LLM?
+# D-079 (formerly Q1, D-069). Goal Z1. Three generator families as robustness check: the result of the old
+# representation depends on the model (Run2-Prep: baseline Gemini 5/5, Anthropic 3/5, OpenAI 0/5 - do NOT reduce
+# to Gemini, where copilot and baseline both reach 5/5). Headline: compiles on the 1st attempt (the baseline has a
+# single call). Semantic errors strict and lenient are reported separately; headline = judges of the other
+# families. Retrieval off for both pipelines. Units run one at a time (time per method is reported).
+generation: stage1
+cases: [R]
+factors:
+  provider: [gemini, anthropic, openai]
+  pipeline: [copilot, baseline]
+  retrieval: ["off"]
+repetitions: 5
+sequential: true
+scorers: [compiler, requirements, legacy_defects, cost]
+judges: [gemini, anthropic, openai]

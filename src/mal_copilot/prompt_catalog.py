@@ -257,7 +257,8 @@ def prompt_catalog(settings: Settings) -> dict[str, Any]:
         _entry(
             "eval.baseline",
             "Historical MAL-LLM process (ER 2025): system prompt, verbatim",
-            "Baseline condition of Q1-Q4 (D-044): the prompt of the original MAL-LLM notebook, unchanged.",
+            "Baseline condition of A-SYN, A-ROLE and A-SEM (D-044, D-079): the prompt of the original "
+            "MAL-LLM notebook, unchanged.",
             _read(baseline_dir(eval_dir) / "system_prompt.txt"),
             kind="system",
             purposes=["eval_baseline"],

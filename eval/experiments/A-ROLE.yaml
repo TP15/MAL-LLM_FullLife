@@ -1,0 +1,19 @@
+id: A-ROLE
+title: "A-ROLE: how much of the syntax gain is the role error of the old representation? (case R)"
+question: How much of the syntax advantage is explained by the role error of the old representation alone?
+# D-079. Goal Z1. New condition baseline_rolefix: the historical prompt and schema with the association line of
+# the ER 2025 notebook (D-044) - each role name on the side the legacy prompt describes it. No invention, the
+# same fix for every model. Table A shows three rows per provider: baseline (A-SYN) / baseline with role fix
+# (A-ROLE) / copilot (A-SYN). If the gap closes, the role error explains the advantage on R; if it stays, the
+# advantage is broader. Both outcomes are reported. legacy_defects checks the baseline outputs for silent
+# defects that no compiler sees (AND -> OR, TTC order, variance as standard deviation, dropped parameters).
+generation: stage1
+cases: [R]
+factors:
+  provider: [gemini, anthropic, openai]
+  pipeline: [baseline_rolefix]
+  retrieval: ["off"]
+repetitions: 5
+sequential: true
+scorers: [compiler, requirements, legacy_defects, cost]
+judges: [gemini, anthropic, openai]

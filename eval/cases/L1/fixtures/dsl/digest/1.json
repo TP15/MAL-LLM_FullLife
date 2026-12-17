@@ -1,6 +1,6 @@
 {
   "intent_summary": "The language models credential phishing against employees, credential reuse and caching for lateral movement between machines, exploitation of unpatched services, and exfiltration of stored business data, with MFA, patching, awareness training and encryption as defenses.",
-  "key_decision_ids": ["D-002", "D-003"],
-  "open_question_ids": ["Q-001"],
+  "key_decision_ids": ["D-003", "D-004"],
+  "open_question_ids": [],
   "glossary_elements": ["Credentials", "Machine"]
 }

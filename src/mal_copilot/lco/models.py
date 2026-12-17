@@ -42,7 +42,7 @@ class _Model(BaseModel):
 CreatedBy = Literal["copilot", "human"]
 
 #: Which context sections the assembler gives downstream copilots (D-045). ``full`` is the normal
-#: behaviour; the other modes exist for the evaluation ablation only (Q6, Q9).
+#: behaviour; the other modes exist for the evaluation ablation only (B-ADH, D-079).
 ContextMode = Literal["full", "artifact_only", "no_decisions"]
 
 

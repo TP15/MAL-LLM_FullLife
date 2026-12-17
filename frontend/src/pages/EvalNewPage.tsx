@@ -29,7 +29,7 @@ export default function EvalNewPage() {
   const project = projects.data?.projects.find((p) => p.project_id === stored) ?? null;
   const templates = useQuery({ queryKey: ["eval", "templates"], queryFn: evalApi.templates });
   const providers = useQuery({ queryKey: ["eval", "providers", Object.keys(keyHeaders).join()], queryFn: () => evalApi.providers(keyHeaders) });
-  const template = params.get("template") ?? "Q1";
+  const template = params.get("template") ?? "A-SYN";
   const [expId, setExpId] = useState("");
   const tpl = templates.data?.find((t) => t.id === template);
 

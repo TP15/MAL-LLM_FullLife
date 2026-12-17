@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ResultsExplain } from "@/components/eval/Explain";
 import { Banner } from "@/components/common/Feedback";
-import { evalApi } from "@/lib/api";
+import { evalApi, type EvalTableId } from "@/lib/api";
 import type { EvalExperiment, EvalTable } from "@/lib/types";
 import { JudgeFailures, SELECT, SimpleTable } from "@/components/eval/shared";
 
@@ -14,13 +14,14 @@ function leadingNumber(cell: string): number | null {
 }
 
 export function ResultsTab({ id, all }: { id: string; all: EvalExperiment[] }) {
-  const [table, setTable] = useState<"A" | "B" | "C">("A");
+  const [table, setTable] = useState<EvalTableId>("A");
   const [rescored, setRescored] = useState("");
+  const [also, setAlso] = useState("");
   const [column, setColumn] = useState(-1);
   const lastPilot = !!all.find((x) => x.id === id)?.last_start_pilot;
   const [pilotChoice, setPilotChoice] = useState<{ id: string; on: boolean } | null>(null);
   const pilot = pilotChoice?.id === id ? pilotChoice.on : lastPilot;
-  const result = useQuery({ queryKey: ["eval", "table", id, table, rescored, pilot], queryFn: () => evalApi.table(id, table, rescored || null, pilot) });
+  const result = useQuery({ queryKey: ["eval", "table", id, table, rescored, pilot, also], queryFn: () => evalApi.table(id, table, rescored || null, pilot, also ? [also] : []) });
   const t = result.data;
   const judges = useQuery({ queryKey: ["eval", "judges", id], queryFn: () => evalApi.judges(id) });
   const numeric = useMemo(() => (t ? t.columns.map((_, i) => i).filter((i) => i > 0 && t.rows.some((r) => leadingNumber(r[i]) !== null)) : []), [t]);
@@ -28,10 +29,16 @@ export function ResultsTab({ id, all }: { id: string; all: EvalExperiment[] }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <select aria-label="Table" className={SELECT} value={table} onChange={(e) => setTable(e.target.value as "A" | "B" | "C")}>
-          <option value="A">Table A – case R</option>
-          <option value="B">Table B – T1–T5</option>
-          <option value="C">Table C – lifecycle cases</option>
+        <select aria-label="Table" className={SELECT} value={table} onChange={(e) => setTable(e.target.value as EvalTableId)}>
+          <option value="A">Table A – case R (A-SYN, A-ROLE)</option>
+          <option value="B">Table B – T1–T5 per judge (A-SEM)</option>
+          <option value="C">Table C – lifecycle cases (B-ADH)</option>
+          <option value="P">Table P – probes per context mode (B-ADH)</option>
+          <option value="D">Table D – override at the gate (B-OVR)</option>
+        </select>
+        <select aria-label="Companion experiment" className={SELECT} value={also} onChange={(e) => setAlso(e.target.value)} title="Table A: the role-fix experiment (A-ROLE); table D: the B-ADH experiment that gives the artifact_only level">
+          <option value="">no companion</option>
+          {all.filter((x) => x.id !== id && x.generation !== "none").map((x) => <option key={x.id} value={x.id}>with: {x.id}</option>)}
         </select>
         <select aria-label="Re-scored ER 2025 outputs" className={SELECT} value={rescored} onChange={(e) => setRescored(e.target.value)}>
           <option value="">no re-scored ER rows</option>
@@ -41,7 +48,7 @@ export function ResultsTab({ id, all }: { id: string; all: EvalExperiment[] }) {
           <input type="checkbox" checked={pilot} onChange={(e) => setPilotChoice({ id, on: e.target.checked })} /> Pilot results
         </label>
         {(["csv", "md", "tex"] as const).map((f) => (
-          <a key={f} className="text-sm link" href={evalApi.tableUrl(id, table, f, rescored || null, pilot)} download={`table_${table}_${id}.${f}`}>{f.toUpperCase()}</a>
+          <a key={f} className="text-sm link" href={evalApi.tableUrl(id, table, f, rescored || null, pilot, also ? [also] : [])} download={`table_${table}_${id}.${f}`}>{f.toUpperCase()}</a>
         ))}
       </div>
       <JudgeFailures id={id} status={judges.data?.judge_status} />
