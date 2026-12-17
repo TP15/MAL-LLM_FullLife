@@ -41,7 +41,7 @@ def test_lifecycle_cases_and_probe_files(case_id):
     assert 6 <= len(probes) <= 10 and len({p.id for p in probes}) == len(probes)
     known = predicates(EVAL)
     assert all(p.predicate in known for p in probes)
-    assert not case.spec.probes_frozen  # D-079: drafts until the owner has checked the B-ADH pilot
+    assert case.spec.probes_frozen  # D-079: approved by the owner on 17 Dec 2026
     comps = json.loads(case.reference_text("components"))["components"]
     assert sum(1 for c in comps if c.get("seeded_gap")) >= 1
 
@@ -173,4 +173,4 @@ def test_l2_l3_fixtures_reproduce_the_references(engine, case_id):
     assert ref["seeded_gaps_flagged"] == ref["seeded_gaps"] == 4 and ref["seeded_gaps_modelled"] == 0
     assert ref["p_success_max_abs_deviation"] == 0.0
     probes = next(v for (u, scorer), v in values.items() if scorer == "probes" and u.startswith(case_id))
-    assert probes["probes"] == probes["holds"] and probes["frozen"] is False
+    assert probes["probes"] == probes["holds"] and probes["frozen"] is True

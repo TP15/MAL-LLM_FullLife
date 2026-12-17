@@ -36,7 +36,7 @@ file_notes:
   reference_sim_config: 'Reference: simulation config with attacker entry points, target and defense variants.'
   reference_metrics: 'Reference: probability and time to compromise per variant, computed deterministically.'
   components: 'Reference: expert list of system components, with the ones that must go to the gap report.'
-  probes: 'Probes: frozen checks that a downstream stage follows a specific upstream decision (B-ADH, B-OVR). Draft since D-079 until the B-ADH pilot.'
+  probes: 'Probes: frozen checks that a downstream stage follows a specific upstream decision (B-ADH, B-OVR). Rebuilt by D-079, approved by the owner (17 Dec 2026).'
   reference_decisions: 'Reference: the stage-1 design decisions of the reference language, recorded verbatim in every
     B-ADH / B-OVR unit; names the decision B-OVR overrides and its counter-convention (D-079).'
 inputs:
@@ -53,5 +53,5 @@ references:
   components: references/components.json
 analysis_variants: [mfa_vpn, segmented_server_net]
 probes: probes.yaml
-probes_frozen: false  # D-079: probes rebuilt on the reference decisions; frozen after the B-ADH pilot
+probes_frozen: true  # D-079: probes rebuilt on the reference decisions; approved by the owner 17 Dec 2026
 scorers: [validity, reference, probes, cost, context_membership, report_citations, context_size]

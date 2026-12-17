@@ -1,6 +1,6 @@
 # Probes of L2 (FR-20). Rebuilt for B-ADH / B-OVR (D-079): stage 1 is the reference language with the fixed
 # reference decisions of references/decisions.yaml; stage-1 probes bind by key (ref) and use the exact names
-# of the reference language. Draft until the owner has checked the B-ADH pilot; then frozen.
+# of the reference language. Approved and frozen by the owner on 17 Dec 2026 (D-079).
 probes:
   - id: L2-P1
     description: Password-only VPN logins - the MFA variant enables mfa on the VPN gateway.

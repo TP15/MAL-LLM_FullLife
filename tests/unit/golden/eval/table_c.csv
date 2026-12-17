@@ -11,4 +11,3 @@ L1,H2: full − no_decisions,+0.00,–,–,–,–,–,–,–,–,–
 # Pre-registered: H2: no_decisions lies between artifact_only and full; the difference full - no_decisions is the contribution of the recorded design decisions.
 "# Pre-registered: H3: full does not lower validity (stages passed) or reference agreement (type agreement, links, defense states, config) compared with artifact_only."
 "# Pre-registered: Reporting rule: probes that hold in about 100 % of the artifact_only units are reported (marked as non-discriminating), not removed."
-# Probes are drafts (not frozen); values are preliminary (B-ADH pilot).

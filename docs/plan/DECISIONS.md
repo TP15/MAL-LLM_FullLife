@@ -804,9 +804,9 @@ templates.
 - **B-ADH** (Q6) and **B-OVR** (Q7) use the case's reference language as stage 1 (`fixed_stage: reference`)
   with six reference decisions per case (`eval/cases/L*/references/decisions.yaml`), persisted as
   human-directed decisions. Stage-1 probes bind to a reference decision by key (`ref`) instead of names or
-  keywords; the old pilots were noise because stage 1 was generated (L1 8/8 not applicable). Probes are drafts
-  again (`probes_frozen: false`) until the owner checks the pilot (L1–L3 × {full, artifact_only} × 1, field
-  `pilot`). Hypotheses are written into the templates (field `hypotheses`) and the table footers.
+  keywords; the old pilots were noise because stage 1 was generated (L1 8/8 not applicable). The owner approved
+  the reference decisions and probes on 17 December 2026 (`probes_frozen: true`); the pilot (L1–L3 × {full,
+  artifact_only} × 1, field `pilot`) still checks applicability, and a change needs an ADR. Hypotheses are written into the templates (field `hypotheses`) and the table footers.
 - **B-OVR:** perturbation `override_reference_decision` overrides one designated reference decision at gate 1,
   records its counter-convention (predicate `link_field_unused`) as the replacement, resubmits the unchanged
   language, approves and regenerates stages 2–3. New scorer `override_probe` evaluates the probe of the

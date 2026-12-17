@@ -14,5 +14,4 @@ _H1 (pre-registered): full exceeds artifact_only by more than the larger range o
 _Pre-registered: H1: in every case L1-L3 the median probe adherence (held share) with full exceeds that with artifact_only by more than the range of the repetitions of both conditions._  
 _Pre-registered: H2: no_decisions lies between artifact_only and full; the difference full - no_decisions is the contribution of the recorded design decisions._  
 _Pre-registered: H3: full does not lower validity (stages passed) or reference agreement (type agreement, links, defense states, config) compared with artifact_only._  
-_Pre-registered: Reporting rule: probes that hold in about 100 % of the artifact_only units are reported (marked as non-discriminating), not removed._  
-_Probes are drafts (not frozen); values are preliminary (B-ADH pilot)._
+_Pre-registered: Reporting rule: probes that hold in about 100 % of the artifact_only units are reported (marked as non-discriminating), not removed._

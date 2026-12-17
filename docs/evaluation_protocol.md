@@ -72,8 +72,8 @@ No claim is made on which model is best. Models are varied only where that secur
 
 ### B-ADH (tables C and P)
 - **Probes:** stage-1 probes are bound to a reference decision of the case by its key (`ref: Lx-RDn`), so the
-  binding no longer depends on names or keywords of a generated language. Probes stay drafts
-  (`probes_frozen: false`) until the pilot is checked.
+  binding no longer depends on names or keywords of a generated language. The owner approved the reference
+  decisions and probes on 17 December 2026 (`probes_frozen: true`); a change from now on needs an ADR.
 - **Pre-registered hypotheses** (also in the template and the table footer):
   - H1: in every case L1–L3 the median adherence with full exceeds that with artifact_only by more than the
     range of the repetitions of both conditions.
@@ -106,8 +106,8 @@ No claim is made on which model is best. Models are varied only where that secur
 3. **A-ROLE** pilot (one unit), check the manifest (`commit`, models) and `judge_status.json`; then in full.
 4. **A-SEM** pilot, check `generator_models.gemini.main == gemini-4-argon`; then in full.
 5. **B-ADH pilot:** L1–L3 × {full, artifact_only} × 1. Check in table P that the probes are applicable
-   (no `not_applicable`) and look at their discrimination. The owner reviews the reference decisions and the
-   probes and freezes them (`probes_frozen: true`). Then B-ADH in full.
+   (no `not_applicable`) and look at their discrimination (the probes are frozen; a probe that turns out not
+   applicable is a defect and needs an ADR to change). Then B-ADH in full.
 6. **B-OVR** in full, table D with B-ADH as companion; check the L3 reports for citations.
 
 ## 6. Validity threats

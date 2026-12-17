@@ -6,7 +6,7 @@ question: Do stages 2 and 3 follow the decisions better when the full LCO contex
 # Q6/Q9 generated stage 1, so the probes bound by names and keywords and the values were noise (L1 8/8
 # not_applicable). Because stage 1 is the reference language, the reference comparison of stages 2 and 3 (type
 # agreement, links, defense states, config) is meaningful. Pilot: L1-L3 x {full, artifact_only} x 1 -> check the
-# probes, freeze them (case.yaml probes_frozen), then the full run.
+# probes (frozen by the owner on 17 Dec 2026; a change needs an ADR), then the full run.
 generation: lifecycle
 cases: [L1, L2, L3]
 factors:
