@@ -22,7 +22,8 @@ No claim is made on which model is best. Models are varied only where that secur
 ## 2. Models
 
 - **Main model** (B-ADH, B-OVR): GPT-5.5, pinned snapshot `gpt-5.5-2026-04-23` (D-070, D-071).
-- **A-SEM:** Gemini, pinned to the stable, non-preview **`gemini-4-argon`** (ExperimentSpec `models`, D-079).
+- **A-SEM:** Gemini, pinned to the stable, non-preview **`gemini-4-carbon`** (ExperimentSpec `models`, D-079,
+  D-081: `gemini-4-argon` answers 404 for new users since 15 December 2026, before any A-SEM result existed).
   The running pilot "Q2" generated with GPT-5.5 and cannot be reused after this switch.
 - **A-SYN / A-ROLE:** the main model of each provider family, as recorded in the manifest.
 - **Judges:** `gemini`, `anthropic`, `openai` at temperature 0, except OpenAI (provider default, D-067). The
@@ -104,7 +105,7 @@ No claim is made on which model is best. Models are varied only where that secur
 1. **A-CAL** (no generation): score the stored ER 2025 outputs with all three judges.
 2. **A-SYN:** keep Run2-Prep; add silent defects with `eval score <exp> --scorer legacy_defects`.
 3. **A-ROLE** pilot (one unit), check the manifest (`commit`, models) and `judge_status.json`; then in full.
-4. **A-SEM** pilot, check `generator_models.gemini.main == gemini-4-argon`; then in full.
+4. **A-SEM** pilot, check `generator_models.gemini.main == gemini-4-carbon`; then in full.
 5. **B-ADH pilot:** L1–L3 × {full, artifact_only} × 1. Check in table P that the probes are applicable
    (no `not_applicable`) and look at their discrimination (the probes are frozen; a probe that turns out not
    applicable is a defect and needs an ADR to change). Then B-ADH in full.

@@ -72,7 +72,8 @@ The settings dialog also offers the newest models of each provider (`config.EXTR
 | Claude | `claude-opus-5-5` / `claude-sonnet-5-5` | `claude-fable-5-2`, `claude-haiku-5-5` |
 | OpenAI | `gpt-5.5` / `gpt-6.1-terra` | `gpt-6.3-astra`, `gpt-6.2-sol` |
 
-`gemini-4-argon` is not offered: Google routes it to `gemini-4-carbon` from 15 December 2026.
+`gemini-4-argon` is not offered: since 15 December 2026 Google answers 404 for new users and names
+`gemini-4-carbon` as the replacement (A-SEM uses it, D-081).
 `MALC_LLM_ALLOWED_MODELS` replaces the whole list for a provider.
 
 **Refusals (Claude).** Security content can occasionally trigger a safety classifier. With

@@ -830,3 +830,15 @@ templates.
   document `eval_suite.json`; a suite whose worker is gone shows `interrupted`. No template, probe or counting
   rule changes; the protocol's human checks after each pilot stay with the owner, the suite only saves the
   clicks between them.
+
+### D-081 A-SEM generates with gemini-4-carbon instead of gemini-4-argon — ACCEPTED (owner, December 2026; refines D-079)
+- **Context:** the first full A-SEM run (17 December 2026) failed on every unit: Google answers
+  `404 NOT_FOUND` for `gemini-4-argon` ("no longer available to new users") and names `gemini-4-carbon` as the
+  replacement. No A-SEM unit produced an artefact, so no result is known when the model changes.
+- **Decision:** A-SEM pins `gemini-4-carbon` (stable, non-preview; selectable since D-056) for both pipelines,
+  copilot and historical baseline. Everything else in A-SEM is unchanged.
+- **Comparability:** A-SEM compares copilot and baseline with the same model inside the experiment, so its
+  claim is unaffected. A-SYN and A-ROLE (Run2-Prep) use the main model of each provider family, never argon,
+  so they stay as they are. The published ER 2025 F1 values were calibration only (A-CAL) and are not compared
+  model for model. An A-SEM experiment created before this change keeps `gemini-4-argon` in its stored spec and
+  must be deleted and created again from the template.

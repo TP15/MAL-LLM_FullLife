@@ -42,7 +42,7 @@ def test_templates_are_the_six_use_cases(engine):
     spec = {t.id: t for t in engine.templates()}
     assert spec["A-SYN"].factors.provider == ["gemini", "anthropic", "openai"]
     assert spec["A-ROLE"].factors.pipeline == ["baseline_rolefix"]
-    assert spec["A-SEM"].models == {"gemini": "gemini-4-argon"} and spec["A-SEM"].repetitions == 3
+    assert spec["A-SEM"].models == {"gemini": "gemini-4-carbon"} and spec["A-SEM"].repetitions == 3
     assert "jaccard" not in spec["A-SEM"].scorers and spec["A-CAL"].scorers == [
         "compiler",
         "requirements",
@@ -56,7 +56,7 @@ def test_templates_are_the_six_use_cases(engine):
 def test_pinned_model_of_a_provider(engine):
     """A-SEM: a fixed Gemini version for this experiment, whatever the configured default (D-079)."""
     doc = engine.create("A-SEM", {"judges": []}, "a-sem-models")
-    assert {c.model for c in doc.manifest.conditions} == {"gemini-4-argon"}
+    assert {c.model for c in doc.manifest.conditions} == {"gemini-4-carbon"}
     assert {c.pipeline for c in doc.manifest.conditions} == {"copilot", "baseline"}
 
 
