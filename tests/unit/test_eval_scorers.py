@@ -141,7 +141,7 @@ def test_krippendorff_canonical_example():
 def test_q2b_rescoring_with_three_judges(engine):
     overrides = {"cases": ["R", "T1"], "artefacts": {"R": ["mal_llm", "base_llm"], "T1": ["mal_llm_er2025"]},
                  "judges": JUDGES}  # fmt: skip
-    engine.create("Q2b", overrides, "q2b")
+    engine.create("A-CAL", overrides, "q2b")
     doc = engine.run("q2b")
     assert doc.status == "finished" and {u.status for u in doc.units} == {"done"}
     records = current_records(engine, "q2b")
@@ -171,7 +171,7 @@ def test_q2b_rescoring_with_three_judges(engine):
 
 def test_dry_run_counts_expert_calls(engine, settings):
     engine.create(
-        "Q2b", {"cases": ["T1"], "artefacts": {"T1": ["mal_llm_er2025"]}, "judges": JUDGES}, "q2b-dry"
+        "A-CAL", {"cases": ["T1"], "artefacts": {"T1": ["mal_llm_er2025"]}, "judges": JUDGES}, "q2b-dry"
     )
     assert settings.eval_expert_alignment == "combined"  # default (D-066)
     assert engine.dry_run("q2b-dry")["per_provider"]["judge:fake-a"]["llm_calls"] == 3 + 2
@@ -205,7 +205,7 @@ def test_a_failing_judge_is_reported_not_silently_dropped(engine, monkeypatch):
 
     monkeypatch.setattr(JudgeCaller, "ask", ask)
     overrides = {"cases": ["R"], "artefacts": {"R": ["mal_llm"]}, "judges": JUDGES}
-    engine.create("Q2b", overrides, "q2b-fail")
+    engine.create("A-CAL", overrides, "q2b-fail")
     engine.run("q2b-fail")
     doc = engine.get("q2b-fail")
     warnings = [e.message for e in doc.log if e.level == "warning"]
@@ -224,7 +224,7 @@ def test_openai_judge_sends_no_temperature_by_default(engine, settings):
 
     assert judge_temperature(settings, "openai") is None  # GPT-5 models reject temperature 0 (D-067)
     assert judge_temperature(settings, "anthropic") == settings.eval_judge_temperature
-    doc = engine.create("Q1", {"judges": ["anthropic", "openai"]}, "q1-temps")
+    doc = engine.create("A-SYN", {"judges": ["anthropic", "openai"]}, "q1-temps")
     temps = doc.manifest.temperatures
     assert temps["judge:openai"] == "provider default" and temps["judge:anthropic"] == 0.0
     assert temps["generator"] in ("provider default", settings.temperature)
@@ -232,31 +232,31 @@ def test_openai_judge_sends_no_temperature_by_default(engine, settings):
 
 
 def test_retrieval_on_is_refused_when_retrieval_is_not_available(engine, settings):
-    """D-067: Q4 must not compare "off" with an "on" that silently runs without an index."""
+    """D-067: an "on" condition must not silently run without an index."""
     from mal_copilot.evaluation.experiments import ExperimentError
 
     engine.settings = settings.model_copy(update={"rag_index_path": None})
     with pytest.raises(ExperimentError) as err:
-        engine.create("Q4", {"judges": []}, "q4-no-rag")
+        engine.create("A-SYN", {"judges": [], "factors": {"retrieval": ["on"]}}, "q4-no-rag")
     assert err.value.code == "RETRIEVAL_UNAVAILABLE"
 
 
 def test_model_factor_picks_the_cheap_model(settings):
-    """D-068: Q3 generates with the provider's cheap model."""
+    """D-068: the model factor "cheap" generates with the provider's cheap model."""
     import yaml
 
     from mal_copilot.evaluation.conditions import expand_conditions
     from mal_copilot.evaluation.models import ExperimentSpec
 
-    q3 = ExperimentSpec.model_validate(yaml.safe_load((ROOT / "eval/experiments/Q3.yaml").read_text()))
-    conditions = expand_conditions(q3, settings)
-    assert q3.cases == ["T1", "T2", "T3", "T4", "T5"]
+    data = yaml.safe_load((ROOT / "eval/experiments/A-SEM.yaml").read_text())
+    data["factors"] |= {"provider": ["main"], "pipeline": ["copilot"], "model": ["cheap"]}
+    conditions = expand_conditions(ExperimentSpec.model_validate(data), settings)
     assert {c.model for c in conditions} == {settings.cheap_model()}
-    assert [c.id for c in conditions] == ["0", "3-patch", "3-full"]
 
 
-def test_q1_q2_templates_follow_the_protocol():
-    """D-069: retrieval off in Q1/Q2, Q1 sequential, Q2 = main model x {copilot, baseline}."""
+def test_templates_follow_the_protocol():
+    """D-079: retrieval off, A-SYN/A-ROLE sequential on three providers, A-SEM = pinned Gemini x
+    {copilot, baseline}, B-ADH/B-OVR on the reference stage 1."""
     import yaml
 
     from mal_copilot.evaluation.models import ExperimentSpec
@@ -265,11 +265,16 @@ def test_q1_q2_templates_follow_the_protocol():
         path = ROOT / "eval" / "experiments" / f"{name}.yaml"
         return ExperimentSpec.model_validate(yaml.safe_load(path.read_text()))
 
-    q1, q2, q6b = load("Q1"), load("Q2"), load("Q6b")
-    assert q1.sequential and q1.factors.retrieval == ["off"] and len(q1.factors.provider) == 3
-    assert q2.factors.provider == ["main"] and q2.factors.pipeline == ["copilot", "baseline"]
-    assert q2.factors.retrieval == ["off"]
-    assert q6b.cases == ["L1"] and q6b.factors.context_mode == ["full", "artifact_only"]
+    syn, role, sem, adh, ovr = (load(n) for n in ("A-SYN", "A-ROLE", "A-SEM", "B-ADH", "B-OVR"))
+    for spec in (syn, role):
+        assert spec.sequential and spec.factors.retrieval == ["off"] and len(spec.factors.provider) == 3
+        assert spec.cases == ["R"] and spec.repetitions == 5
+    assert syn.factors.pipeline == ["copilot", "baseline"] and role.factors.pipeline == ["baseline_rolefix"]
+    assert sem.factors.provider == ["gemini"] and sem.factors.pipeline == ["copilot", "baseline"]
+    assert "preview" not in sem.models["gemini"] and sem.repetitions == 3
+    assert adh.fixed_stage == ovr.fixed_stage == "reference"
+    assert adh.factors.context_mode == ["full", "artifact_only", "no_decisions"]
+    assert ovr.perturbation == "override_reference_decision" and ovr.factors.context_mode == ["full"]
 
 
 def test_evaluation_main_is_pinned_without_any_deployment_setting(settings):
@@ -290,7 +295,7 @@ def test_evaluation_main_is_pinned_without_any_deployment_setting(settings):
 
 
 def test_retrieval_is_explicit_in_every_template():
-    """D-073: retrieval is off in every template except Q4, which compares on and off."""
+    """D-073, D-079: retrieval is off in every template."""
     import yaml
 
     from mal_copilot.evaluation.models import ExperimentSpec
@@ -299,5 +304,4 @@ def test_retrieval_is_explicit_in_every_template():
         spec = ExperimentSpec.model_validate(yaml.safe_load(path.read_text()))
         if spec.generation not in ("stage1", "lifecycle"):
             continue
-        expected = ["on", "off"] if spec.id == "Q4" else ["off"]
-        assert spec.factors.retrieval == expected, spec.id
+        assert spec.factors.retrieval == ["off"], spec.id

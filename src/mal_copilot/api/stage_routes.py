@@ -151,7 +151,7 @@ def install(app: FastAPI, C: Any, L: Any) -> None:  # noqa: N803 - the dependenc
         language: UploadFile = File(...), model: UploadFile = File(...)
     ) -> dict[str, Any]:
         """Validate any mal-toolbox model file (JSON/YAML) against a language (.mal/.mar/.json/.yml)."""
-        # compiling and analysing is CPU-bound: off the event loop (D-079)
+        # compiling and analysing is CPU-bound: off the event loop (D-080)
         _, report = await run_in_threadpool(
             analyse_files, await language.read(), language.filename or "language.mal", await model.read()
         )
@@ -170,7 +170,7 @@ def install(app: FastAPI, C: Any, L: Any) -> None:  # noqa: N803 - the dependenc
             request = AnalysisOptions.model_validate(json.loads(options)).to_request(
                 c.settings.analysis_max_cut_size
             )
-            _, report = await run_in_threadpool(  # CPU-bound: off the event loop (D-079)
+            _, report = await run_in_threadpool(  # CPU-bound: off the event loop (D-080)
                 analyse_files, language_bytes, language.filename or "language.mal", model_bytes, request
             )
         except (json.JSONDecodeError, ValidationError, ValueError, LookupError) as exc:
@@ -284,7 +284,7 @@ def install(app: FastAPI, C: Any, L: Any) -> None:  # noqa: N803 - the dependenc
         """Describe an uploaded image (or an image attachment of the user intent) as text."""
         upload = (file.filename or "image", await file.read()) if file is not None else None
 
-        def describe() -> dict[str, Any]:  # bucket reads and a vision LLM call: off the event loop (D-079)
+        def describe() -> dict[str, Any]:  # bucket reads and a vision LLM call: off the event loop (D-080)
             if upload is not None:
                 filename, data = upload
             elif attachment_sha256:

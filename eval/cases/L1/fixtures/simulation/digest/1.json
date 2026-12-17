@@ -1,6 +1,6 @@
 {
   "intent_summary": "An external phisher starting at Alice's mailbox and the office LAN targets exfiltration of the customer database; the baseline is compared with MFA on all accounts and with a patched database server.",
-  "key_decision_ids": ["D-009"],
+  "key_decision_ids": ["D-010"],
   "open_question_ids": [],
   "glossary_elements": []
 }

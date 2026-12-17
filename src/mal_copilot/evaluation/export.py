@@ -41,15 +41,16 @@ def scorer_csv(records: list, scorer: str) -> str:
     return buf.getvalue()
 
 
-def tables_for(cases: list[str]) -> list[TableId]:
-    """Paper tables an experiment contributes to: A (case R), B (cases T1-T5), C (cases L1-L3)."""
+def tables_for(cases: list[str], perturbation: str | None = None) -> list[TableId]:
+    """Paper tables an experiment contributes to: A (case R), B (cases T1-T5), C and P (cases L1-L3), D (cases
+    L1-L3 with a gate override, B-OVR)."""
     out: list[TableId] = []
     if "R" in cases:
         out.append("A")
     if any(c.startswith("T") for c in cases):
         out.append("B")
     if any(c.startswith("L") for c in cases):
-        out.append("C")
+        out += ["D"] if perturbation else ["C", "P"]
     return out
 
 
@@ -74,7 +75,7 @@ def export_experiment(engine: ExperimentEngine, experiment_id: str) -> bytes:
         # Paper tables with the ER 2025 reference rows (FR-5, FR-30, D-067) and the reference itself.
         from mal_copilot.evaluation.tables import build_table
 
-        for table in tables_for(doc.manifest.spec.cases):
+        for table in tables_for(doc.manifest.spec.cases, doc.manifest.spec.perturbation):
             t = build_table(engine, table, experiment_id)
             for fmt in ("csv", "md", "tex"):
                 put(f"tables/{table}.{fmt}", t.render(fmt))

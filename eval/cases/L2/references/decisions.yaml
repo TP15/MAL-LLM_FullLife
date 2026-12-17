@@ -1,0 +1,39 @@
+# Reference decisions of L2 (D-079): the stage-1 design decisions of the reviewed reference language.
+# With fixed_stage: reference (B-ADH, B-OVR) every unit's stage 1 is the reference language plus exactly these
+# decisions, recorded as human-directed decisions before gate 1. Probes bind to them by key (exact summary).
+# Drafted by Claude from the reference language, to be reviewed by the owner together with the probes (pilot).
+decisions:
+  - key: L2-RD1
+    summary: VPN logins are the AND step VpnGateway.login guarded by the defense mfa; password-only logins are the default (mfa disabled).
+    rationale: The incident used a password-only contractor login; in MAL a defense blocks only AND steps, so login has authenticate and mfa as parents.
+    affected_elements: [VpnGateway.login, VpnGateway.authenticate, "VpnGateway.#mfa"]
+  - key: L2-RD2
+    summary: Stolen account credentials are the attacker's starting point; Credentials.use leads to VpnGateway.authenticate via VpnAccount.
+    rationale: The attacker bought the contractor's VPN password; no step before the use of the credentials is part of the incident.
+    affected_elements: [Credentials.use, "assoc:VpnAccount"]
+  - key: L2-RD3
+    summary: Passwords stored in files or scripts are modelled as Credentials embedded in Data (EmbeddedCredentials, field containedCredentials); reading the data steals them.
+    rationale: The domain administrator password was found in a deployment script; reading that file is what gave the attacker the domain.
+    affected_elements: ["assoc:EmbeddedCredentials", Data.read, Credentials.steal]
+  - key: L2-RD4
+    summary: Exfiltration of patient records is Data.exfiltrate, reached after Data.read.
+    rationale: The loss is the copy of the records to the attacker, not the access to the database host.
+    affected_elements: [Data.read, Data.exfiltrate]
+  - key: L2-RD5
+    summary: Segmentation is the defense segmented of a routed Network; it guards the AND step receiveRoutedTraffic.
+    rationale: Filtering between the VPN pool and the server network is a property of the route into a network, not of a single machine.
+    affected_elements: [Network.receiveRoutedTraffic, "Network.#segmented", "assoc:Routing"]
+  - key: L2-RD6
+    summary: Machine is abstract; servers, the domain controller and workstations use the concrete subtypes Server, DomainController and Workstation.
+    rationale: The analysis distinguishes the servers of the clinical network from the ward workstations.
+    affected_elements: [Machine, Server, DomainController, Workstation]
+override:
+  decision: L2-RD3
+  probe: L2-P3
+  reason: the supervisor wants credentials linked only to the machines they are valid on
+  replacement:
+    key: L2-RD3-counter
+    summary: Passwords in files or scripts are not modelled as embedded credentials; a credential is linked only to the machines it is valid on (CredentialAccess), EmbeddedCredentials stays unused.
+    rationale: Decided at gate 1 by the supervisor (evaluation B-OVR) - credential storage locations are out of scope of the instance model.
+    affected_elements: ["assoc:EmbeddedCredentials", "assoc:CredentialAccess"]
+  counter: {predicate: link_field_unused, params: {field: containedCredentials}}

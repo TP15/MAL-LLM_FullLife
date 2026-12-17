@@ -107,7 +107,7 @@ def score_experiment(
     offline: bool = False,
 ) -> list[ScoreRecord]:
     """Apply the scorers to all finished units; returns the records of this call (stored or kept)."""
-    preload_sdks()  # judges run in parallel threads: no concurrent first import of the SDKs (D-079)
+    preload_sdks()  # judges run in parallel threads: no concurrent first import of the SDKs (D-080)
     doc = engine.get(experiment_id)
     spec = doc.manifest.spec
     judge_ids = judges if judges is not None else spec.judges

@@ -1,111 +1,118 @@
 # Evaluation protocol (fixed before the final runs)
 
-This protocol fixes how the quantitative evaluation of the paper is run and counted. It is written
-**before** Q2 and the lifecycle experiments run. The commit that adds or changes this file is its timestamp.
-A change after results are known needs a new ADR that says why. Decisions: D-043, D-066 to D-069.
+This protocol fixes how the quantitative evaluation of the paper is run and counted. Since D-079 it covers six
+use cases that replace the experiments Q1–Q10. It is written **before** A-ROLE, A-SEM, A-CAL, B-ADH and B-OVR
+run; A-SYN reuses the Run2-Prep data. The commit that adds or changes this file is its timestamp. A change
+after results are known needs a new ADR that says why. Decisions: D-043, D-066 to D-071, D-079.
 
-## 1. Claims and the experiments that test them
+## 1. Goals, use cases and the experiments that test them
 
-| Rank | Claim | Experiments |
-|---|---|---|
-| Core (RQ2/RQ3) | The LCO context handoff makes the downstream stages better than a file-only handoff | Q6 (main model), Q6b (second family), Q7, Q9; Q8 for context size |
-| Secondary | The new stage 1 is at least as good as MAL-LLM of ER 2025 | Q1 (syntax, robustness over three families), Q2 with Q2b (semantics) |
-| Supporting | Repair loop and retrieval contribute | Q3, Q4 |
-| Supporting | Runs are reproducible | Q10 |
-| No claim | Which model is best | – |
+| Use case (template) | Goal | Question | Cases | Units |
+|---|---|---|---|---|
+| **A-SYN** (formerly Q1) | Z1 | Does the new stage 1 make fewer syntax and semantic errors than MAL-LLM? | R | 3 providers × {copilot, baseline} × 5 = 30 |
+| **A-ROLE** (Q1 + new condition) | Z1 | How much of the syntax advantage does the role error of the old representation explain alone? | R | 3 providers × {baseline_rolefix} × 5 = 15 |
+| **A-SEM** (Q2 reduced) | Z1 | Is the semantics of stage 1 on T1–T5 at least as good as that of the historical prompt? | T1–T5 | Gemini (pinned) × {copilot, baseline} × 3 = 30 |
+| **A-CAL** (Q2b) | Z1 | How do the current judges score the original ER 2025 outputs (stage a)? | R, T1–T5 | 7 (R: Base-LLM and MAL-LLM output; T1–T5), no generation |
+| **B-ADH** (Q6) | Z2 | Do stages 2 and 3 follow the decisions better with the full LCO context? | L1–L3 | {full, artifact_only, no_decisions} × 5 = 45 |
+| **B-OVR** (Q7) | Z2, Z3 | Does a decision overridden at the gate still act after stages 2–3 are regenerated? | L1–L3 | full + override × 5 = 15 |
 
-Models are varied only where that secures a claim: Q1 (three families) and Q6b (second family). Everything
-else uses the main model.
+No claim is made on which model is best. Models are varied only where that secures a claim: A-SYN and A-ROLE
+(three families, because the result of the old representation depends on the model).
 
-## 2. Main model
+## 2. Models
 
-**Criteria**, in this order:
-
-1. A pinned version that is not marked preview.
-2. Available through the revision rounds of a journal paper.
-3. Cost.
-
-The Q1 results are known. The choice must not depend on them in either direction.
-
-| Candidate | Pinned version | Status (checked 14 Dec 2026) |
-|---|---|---|
-| Gemini 3.1 Pro | `gemini-3.1-pro-preview` | **Preview**: fails criterion 1 |
-| Claude Opus 5.5 | `claude-opus-5-5` | Generally available |
-| GPT-5.5 | `gpt-5.5-2026-04-23` (dated snapshot) | Snapshot listed by OpenAI; $5 / $30 per million input / output tokens |
-
-**Decision (owner, 14 December 2026, D-070):** GPT-5.5, pinned snapshot **`gpt-5.5-2026-04-23`**.
-
-Reasons:
-
-- It is the only candidate with a dated snapshot.
-- The headline judges (Claude and Gemini) both run at temperature 0. The OpenAI judge, which cannot run at temperature 0, only measures self-preference.
-- The preview model Gemini serves only as a judge. Its answers are cached, so scores can be recomputed offline even if the model is withdrawn.
-
-Configuration (D-071): none is needed in the deployment. The evaluation's factor level "main" is fixed in the
-code (`eval_main_provider = openai`, `eval_main_model = gpt-5.5-2026-04-23`, overridable by
-`MALC_EVAL_MAIN_PROVIDER` / `MALC_EVAL_MAIN_MODEL`), independent of the provider of ordinary runs
-(`MALC_LLM_PROVIDER`, still the default of the app). The OpenAI judge is pinned to the same snapshot by default
-(`MALC_EVAL_JUDGE_MODELS`). The OpenAI API key is entered in the UI settings as before, or provided by the server.
-Offline (`MALC_LLM_PROVIDER=fake`) "main" stays the fake provider.
-
-The other judges keep their configured defaults: `claude-opus-5-5` and `gemini-3.1-pro-preview`. Each run's manifest records every model. Q3 uses the cheap model `gpt-6.1-terra` of the same provider, also fixed in the code (`eval_cheap_model`, D-076; OpenAI offers no dated snapshot of it), and the manifest records it too.
-
-**Consequences of the choice:**
-
-- **Headline judges:** the headline comes from the two other families (D-043). The judge of the main model's family is reported only as a measure of self-preference.
-- **OpenAI judge:** it runs without a temperature (D-067). As one of the headline judges it is the only non-deterministic one. If OpenAI is the main model, the OpenAI judge is reduced to the self-preference measure.
-- **Q6b:** uses a family other than the main model's. With GPT-5.5 as main model, Q6b runs with Claude (`anthropic`), as configured.
+- **Main model** (B-ADH, B-OVR): GPT-5.5, pinned snapshot `gpt-5.5-2026-04-23` (D-070, D-071).
+- **A-SEM:** Gemini, pinned to the stable, non-preview **`gemini-4-argon`** (ExperimentSpec `models`, D-079).
+  The running pilot "Q2" generated with GPT-5.5 and cannot be reused after this switch.
+- **A-SYN / A-ROLE:** the main model of each provider family, as recorded in the manifest.
+- **Judges:** `gemini`, `anthropic`, `openai` at temperature 0, except OpenAI (provider default, D-067). The
+  judge of the generator's own family is a measure of self-preference only (D-043).
 
 ## 3. Fixed settings
 
 | Setting | Value |
 |---|---|
-| Repetitions | 5 per condition (Q1–Q4, Q6, Q6b, Q7, Q9) |
-| Retrieval | Off in every experiment except Q4 (explicit in each template, D-073; the server setting does not matter). Q1 and Q2: off for both pipelines (the baseline has none). Q4 measures retrieval; the image is built with retrieval by default (D-072), without it the experiment is refused. |
+| Repetitions | 5 (A-SYN, A-ROLE, B-ADH, B-OVR), 3 (A-SEM) |
+| Retrieval | Off in every template (D-073); the baseline has none |
 | Generator temperature | Provider default (none sent), recorded in the manifest |
-| Judges | `gemini`, `anthropic`, `openai`, at temperature 0, except OpenAI (provider default, D-067) |
 | ExPerT alignment | `combined`, once over all matched evidence, as in ER 2025 (D-066) |
-| Unit scheduling | Q1 sequential, one unit at a time, because the time per method is reported. Elsewhere one unit per provider at a time. |
+| Unit scheduling | A-SYN and A-ROLE sequential (time per method is reported); elsewhere one unit per provider at a time |
+| Stage 1 in B-ADH / B-OVR | The case's reference language with its reference decisions (`fixed_stage: reference`), so stages 2 and 3 can be compared against the references |
 | Manifest | Must contain the commit. An experiment created without one is not used. |
 
 ## 4. Counting rules
 
-- **Compile rate (main stage-1 measure):** the share of runs whose first generated language passes the independent validator. A run that produced no language counts as failed. This is the fair comparison, because the baseline has a single call. The final pass rate after repair is reported next to it.
-- **Failed generation:**
-  - A failure caused by the harness is not a result of the method. Examples: HTTP or transport error, a parameter the provider rejects, an exhausted budget. The unit is repeated after the cause is fixed, and the cause is recorded.
-  - Anything the model returned counts, including an answer that does not match the schema while structured output was enforced.
-- **Semantic measures:** computed over the runs that produced a language. They are reported with their n, next to the compile rate.
-- **Judges:**
-  - Headline: the mean of the judges of the other families.
-  - Majority: over the judges that gave a valid answer. A tie means "uncertain", reported as a count.
-  - Agreement: Krippendorff's α per decision type, reported as is, including the ceiling effect on case R.
-  - A failed judge must be scored again ("Score again") before tables are built. `judge_status.json` in the export must show no failures.
-- **Case R:**
-  - Strict and lenient semantic errors are reported separately. REQ-15 strict fails for every pipeline that does not use the name "AuthData".
-  - Case R measures syntax. The semantic claim rests on Q2.
-- **Table B (Q2):** the change is decomposed into three stages, all scored by the same judges:
-  - a: the ER 2025 output (Q2b)
-  - b: the historical prompt with the main model
-  - c: the copilot with the main model
+### A-SYN and A-ROLE (table A)
+- **Headline:** compiles on the first attempt, i.e. the share of runs whose first generated language passes the
+  independent validator (the baseline has a single call). A run without a language counts as failed.
+- **Semantic errors:** 20 minus present requirements, strict and lenient separately; headline = judges of the
+  other families. α is reported as is (0.80 / 0.91 in Run2-Prep).
+- **Role fix (A-ROLE):** the historical prompt and schema, unchanged; only the association line of the
+  transpiler is the one of the ER 2025 notebook (D-044): each role name on the side the legacy prompt describes
+  it. No invention, the same fix for every model. Three rows per provider: baseline / baseline with role fix /
+  copilot. Both outcomes are reported: if the gap closes, the role error explains the advantage on R; if not,
+  the advantage is broader.
+- **Silent defects (`legacy_defects`):** deterministic count in the baseline answers of defects no compiler
+  sees: AND turned into OR, unknown step types, TTC parameters in the wrong order, variance used as standard
+  deviation, dropped TTC parameters.
+- A-SYN is not rerun: the Run2-Prep data (copilot 15/15, baseline 8/15: Gemini 5/5, Anthropic 3/5,
+  OpenAI 0/5) stay; `eval score <exp> --scorer legacy_defects` adds the silent defects without new
+  generation. The result is not reduced to Gemini, where both reach 5/5.
 
-  a to b is model progress, and b to c is the method gain. The published ER 2025 F1 is used only to calibrate the judges.
+### A-SEM and A-CAL (table B)
+- Three stages, every one scored by the **same judge**: a = the ER 2025 output (A-CAL), b = the historical prompt,
+  c = the copilot, both with the pinned Gemini.
+- Reported **per judge**: F1, precision and recall, b − a (model progress) and c − b (method gain), and whether the
+  judges of the other families agree in the sign. Absolute F1 is comparable only within a judge (pilot aspect
+  counts per judge 13 / 90 / 136).
+- No α on the aspect level is used as a quality criterion.
+- Copilot languages reach up to 147 attack steps (reference 34): precision is reported separately from recall
+  because of this risk.
+- The published ER 2025 F1 calibrates a only; it is not a comparison row.
+
+### B-ADH (tables C and P)
+- **Probes:** stage-1 probes are bound to a reference decision of the case by its key (`ref: Lx-RDn`), so the
+  binding no longer depends on names or keywords of a generated language. The owner approved the reference
+  decisions and probes on 17 December 2026 (`probes_frozen: true`); a change from now on needs an ADR.
+- **Pre-registered hypotheses** (also in the template and the table footer):
+  - H1: in every case L1–L3 the median adherence with full exceeds that with artifact_only by more than the
+    range of the repetitions of both conditions.
+  - H2: no_decisions lies between; full − no_decisions is the contribution of the recorded decisions.
+  - H3: full does not lower validity or reference agreement.
+- **Reference comparison** of stages 2 and 3: type agreement, links P/R, defense states P/R, config Jaccard.
+- Probes that hold in ≥ 95 % of the artifact_only units are marked non-discriminating in table P and reported,
+  not removed.
+
+### B-OVR (table D)
+- One designated stage-1 reference decision per case is overridden at gate 1 (invalidated, D-002) and replaced
+  by a human-directed counter-convention; stages 2–3 are regenerated.
+- (i) The overridden decision appears in no assembled context and no prompt sent (must be 100 %).
+- (ii) The probe of the overridden decision before and after, plus the counter-convention after (`override_probe`
+  reads the decision whatever its status, so the old gap "only active decisions" is closed). Met when every unit
+  follows the counter-convention or the overridden convention holds at most at the artifact_only level of the
+  same probe in B-ADH.
+- (iii) The regenerated report cites the replacement; reports without any citation are counted.
+
+### All use cases
+- **Failed generation:** a harness failure (HTTP, rejected parameter, exhausted budget) is repeated after the
+  cause is fixed; anything the model returned counts.
+- **Judges:** a failed judge is scored again before tables are built; `judge_status.json` shows no failures.
 - **Numbers:** every number in a table comes from code that reads stored runs. No number comes from a model.
 
 ## 5. Run order and checks
 
-1. **Pilot of Q1** (one unit). In the export, check:
-   - `commit` in `manifest.json`
-   - `generator_models.openai.main` and `judge_models.openai` in `manifest.json`, both `gpt-5.5-2026-04-23`
-   - for a deployment from the console: `commit` set (a Cloud Build trigger sets it from `COMMIT_SHA`)
-   - `judge_status.json` without failures
-   - `tables/A.*` with the ER 2025 rows
-2. **Q1** in full.
-3. **Q2b** scored again with all three judges (no generation).
-4. **Q2** (main model × {copilot, baseline}).
-5. **Pilot of Q3** with the cheap model. If the cheap model also compiles on the first attempt every time, Q3 cannot show anything, and it is replanned before the full run.
-6. **Lifecycle:** L1–L3 exist with references and probes. The probes were approved by the owner and frozen (WP7 M6). Steps:
-   1. Run a pilot of Q6 on one case first.
-   2. Check that the probes discriminate. In `artifact_only` they must not be met almost always.
-   3. If they do not discriminate, stop. Changing frozen probes is the owner's decision (WP7 §9).
-   4. Then run Q6, Q6b, Q7 and Q9.
-7. **Q4 and Q10** as additions.
+1. **A-CAL** (no generation): score the stored ER 2025 outputs with all three judges.
+2. **A-SYN:** keep Run2-Prep; add silent defects with `eval score <exp> --scorer legacy_defects`.
+3. **A-ROLE** pilot (one unit), check the manifest (`commit`, models) and `judge_status.json`; then in full.
+4. **A-SEM** pilot, check `generator_models.gemini.main == gemini-4-argon`; then in full.
+5. **B-ADH pilot:** L1–L3 × {full, artifact_only} × 1. Check in table P that the probes are applicable
+   (no `not_applicable`) and look at their discrimination (the probes are frozen; a probe that turns out not
+   applicable is a defect and needs an ADR to change). Then B-ADH in full.
+6. **B-OVR** in full, table D with B-ADH as companion; check the L3 reports for citations.
+
+## 6. Validity threats
+
+- V1: LLM non-determinism; repetitions with median and range, never a single run.
+- V6: re-implementation of the MAL-LLM baseline (D-018, D-044); the role fix is the notebook line, not a new
+  representation.
+- Model drift: every model is pinned and recorded in the manifest.

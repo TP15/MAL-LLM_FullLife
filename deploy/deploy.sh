@@ -27,7 +27,7 @@ WITH_RAG="${WITH_RAG:-true}"                   # CAPEC retrieval as in MAL-LLM (
 ACCESS="${ACCESS:-token}"                      # token | iap | private | public
 USERS="${USERS:-}"                             # IAP principals, e.g. user:ann@example.org,group:x@example.org
 DEMO="${DEMO:-false}"                          # true: offline fake LLM with the demo case's answers
-MIN_INSTANCES="${MIN_INSTANCES:-0}"             # 1: keep the instance alive while experiments run (D-079, costs ~24/7)
+MIN_INSTANCES="${MIN_INSTANCES:-0}"             # 1: keep the instance alive while experiments run (D-080, costs ~24/7)
 MEMORY="${MEMORY:-2Gi}"                        # raise (e.g. 4Gi) if the logs show "Memory limit exceeded"
 TAG="${TAG:-$(git rev-parse --short HEAD)}"
 IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/mal-copilot/api:${TAG}"
@@ -74,7 +74,7 @@ esac
 # finishes (D-048). CPU is then billed for the lifetime of the instance, not only per request.
 # --min-instances: Cloud Run still shuts an instance down after up to 15 minutes without requests, even
 # with --no-cpu-throttling; that kills a background experiment (shown as interrupted). MIN_INSTANCES=1
-# keeps it (D-079).
+# keeps it (D-080).
 "${DEPLOY[@]}" "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --image "$IMAGE" \
   --service-account "$SA" --memory "$MEMORY" --cpu 2 --timeout 3600 \
   --min-instances "$MIN_INSTANCES" --max-instances 1 --no-cpu-throttling \

@@ -10,8 +10,8 @@ technique:
   name: "Exploit Public-Facing Application"
 purpose: 'Tests stage 1 on a public threat description: can a copilot turn the MITRE ATT&CK page of "Exploit Public-Facing
   Application" into a compilable MAL language that covers the same assets, attack steps and defenses as the hand-made
-  enterpriseLang model of the technique? Used by Q2 (ExPerT per provider), Q2b (judge calibration on the stored
-  ER 2025 output), Q3 (repair loop) and Q4 (retrieval). The difficulty is abstraction: the page is prose about adversary
+  enterpriseLang model of the technique? Used by A-SEM (ExPerT, copilot vs. historical prompt with a pinned Gemini model) and A-CAL (the current judges on the
+  stored ER 2025 output). The difficulty is abstraction: the page is prose about adversary
   behaviour, the reference is a small typed model.'
 sources:
 - title: MITRE ATT&CK Enterprise, technique Exploit Public-Facing Application
@@ -33,7 +33,7 @@ sources:
 file_notes:
   prompt: 'Input: the MITRE page text exactly as given to MAL-LLM in ER 2025.'
   reference_language: 'Reference: enterpriseLang excerpt for the technique (gold standard).'
-  mal_llm_er2025: 'Reference row: the language MAL-LLM generated in ER 2025 (Jaccard and Q2b).'
+  mal_llm_er2025: 'Reference row: the language MAL-LLM generated in ER 2025 (A-CAL, stage a of table B).'
   expert_er2025: 'Reference row: ExPerT steps 3a-3d of ER 2025 (aspects, matching, scores) as JSON.'
 inputs:
   prompt: inputs/mitre_page.txt

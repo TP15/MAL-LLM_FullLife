@@ -154,9 +154,17 @@ class EvaluationService:
         keys: dict[str, SecretStr] | None = None,
         force: bool = False,
         offline: bool = False,
+        scorers: list[str] | None = None,
     ) -> dict[str, Any]:
+        """``scorers``: only these scorers (e.g. ``legacy_defects`` on an experiment run before D-079)."""
         records = score_experiment(
-            self.engine, experiment_id, keys=keys, judges=judges, force=force, offline=offline
+            self.engine,
+            experiment_id,
+            keys=keys,
+            judges=judges,
+            scorers=scorers,
+            force=force,
+            offline=offline,
         )
         errors = [redact(r.error, keys) for r in records if r.error]
         return {"records": len(records), "errors": len(errors), "first_errors": errors[:5]}
@@ -207,8 +215,10 @@ class EvaluationService:
         fmt: Format | None,
         rescored: str | None,
         pilot: bool = False,
+        also: list[str] | None = None,
     ) -> Any:
-        t = build_table(self.engine, table, experiment_id, rescored, pilot)
+        """``rescored``: A-CAL (tables A, B); ``also``: companion experiments (A-ROLE for A, B-ADH for D)."""
+        t = build_table(self.engine, table, experiment_id, rescored, pilot, also)
         if fmt is None:
             return {"id": t.id, "title": t.title, "columns": t.columns, "rows": t.rows, "footer": t.footer}
         return t.render(fmt)

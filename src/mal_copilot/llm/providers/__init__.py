@@ -13,7 +13,7 @@ _preload_lock = threading.Lock()
 
 
 def preload_sdks() -> None:
-    """Import the installed provider SDKs once, in the calling thread (D-079).
+    """Import the installed provider SDKs once, in the calling thread (D-080).
 
     The clients import their SDK on first use. When the first calls of several providers run in
     parallel threads (evaluation judges, concurrent units), the SDKs import ``httpx`` concurrently and

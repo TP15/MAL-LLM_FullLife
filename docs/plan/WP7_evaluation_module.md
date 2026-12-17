@@ -375,10 +375,18 @@ frontend/src/routes/eval/…
   experiment document and an empty own project `eval-<id>`; refused while running (`EXPERIMENT_STILL_RUNNING`)
   and while another experiment analyses its runs (`EXPERIMENT_IN_USE`).
   *Check:* `tests/unit/test_eval_delete.py`, `frontend/e2e/delete-experiment.spec.ts`.
+- [x] **M32 Six use cases replace Q1–Q10 (D-079).** Templates A-SYN, A-ROLE, A-SEM, A-CAL, B-ADH, B-OVR;
+  pipeline `baseline_rolefix`; scorers `legacy_defects` and `override_probe`; pinned models per provider
+  (`models`), `pilot`, `hypotheses`, `fixed_stage: reference` with reference decisions for L1–L3; perturbation
+  `override_reference_decision`; tables A, B (per judge, sign agreement), C, P, D with companions (`also`);
+  `eval score --scorer`; UI table and companion selection; protocol rewritten.
+  *Check:* `tests/unit/test_eval_tables.py` (golden A, B, C, P, D), `tests/unit/test_eval_lifecycle.py`,
+  `test_templates_are_the_six_use_cases`, `test_baseline_rolefix_puts_the_roles_on_the_notebook_side`,
+  `test_silent_defect_counts`, `test_templates_follow_the_protocol`.
 
 ## 8. Definition of done
-M1–M9 ticked; Q1–Q10 runnable from UI and CLI with the fake provider; tables A–C reproduce the ER 2025
-reference rows exactly; normal runs unchanged. (M10 dropped by the owner.)
+M1–M9 ticked; the six use cases (D-079) runnable from UI and CLI with the fake provider; tables A and B
+reproduce the ER 2025 reference rows exactly; normal runs unchanged. (M10 dropped by the owner.)
 
 ## 9. Stop and ask the owner if
 - The legacy prompt or schema cannot be run unchanged with Claude or OpenAI (M4).

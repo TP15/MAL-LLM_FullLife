@@ -779,7 +779,44 @@ dismissal never hides a modelling gap (design rule "flag, never invent"). A dism
 raised again while the gap exists and is superseded when the gap closes (D-039). Answered and superseded
 questions cannot be dismissed. This is a human action in the LCO like an answer, not an LLM claim.
 
-### D-079 No blocking work on the event loop; idle shutdown of the single instance — ACCEPTED (owner report, December 2026)
+### D-079 Six use cases replace the experiments Q1–Q10 — ACCEPTED (owner, December 2026; refines D-044, D-045, D-069, D-070)
+The owner narrowed the evaluation to six use cases and allowed historical problems, such as the role swap of
+the ER 2025 representation, to be fixed. Templates `eval/experiments/A-SYN, A-ROLE, A-SEM, A-CAL, B-ADH, B-OVR`
+replace Q1–Q10; the protocol is rewritten (`docs/evaluation_protocol.md`). The engine keeps the former kinds
+(repair and retrieval ablation, derived analyses, replay) for stored experiments and overrides, without
+templates.
+- **A-SYN** (Q1) keeps the Run2-Prep data; it is not rerun and not reduced to Gemini. The new scorer
+  `legacy_defects` counts silent defects of the baseline answers that no compiler sees (AND → OR, unknown step
+  type, TTC order against the MAL order, variance as standard deviation, dropped TTC parameters); it can be added
+  to stored units with `eval score --scorer legacy_defects` (API: `scorers` in the score body).
+- **A-ROLE:** new pipeline `baseline_rolefix` = the unchanged historical prompt and schema, with the end1/end2
+  role names swapped before the unchanged transpiler. This yields the association line of the ER 2025 notebook
+  (D-044), identical for every model, no invention. Finding during the build: the role fix alone makes the
+  stored ER 2025 MAL-LLM output compile with malc (without it: `MALC_SEMANTIC`). Table A shows baseline / role
+  fix / copilot per provider; companion experiments are passed as `also`.
+- **A-SEM:** Gemini pinned to the stable, non-preview `gemini-4-argon` (Google's model list, checked
+  2 November 2026), through the new ExperimentSpec field `models` (provider → model for factor level "main").
+  `gemini-3.1-pro-preview` remains the default of ordinary runs and the Gemini judge. 3 repetitions. Table B is
+  reported **per judge** (a, b, c, b − a, c − b for F1, precision and recall) with a row "sign agreement" (the
+  sign the other-family judges agree on); no pooled value and no α on aspect level as a quality criterion.
+- **A-CAL** (Q2b) gives a for table B and the re-scored rows of table A; it keeps the deterministic compiler
+  (no model call). Published ER 2025 F1 is calibration only.
+- **B-ADH** (Q6) and **B-OVR** (Q7) use the case's reference language as stage 1 (`fixed_stage: reference`)
+  with six reference decisions per case (`eval/cases/L*/references/decisions.yaml`), persisted as
+  human-directed decisions. Stage-1 probes bind to a reference decision by key (`ref`) instead of names or
+  keywords; the old pilots were noise because stage 1 was generated (L1 8/8 not applicable). The owner approved
+  the reference decisions and probes on 17 December 2026 (`probes_frozen: true`); the pilot (L1–L3 × {full,
+  artifact_only} × 1, field `pilot`) still checks applicability, and a change needs an ADR. Hypotheses are written into the templates (field `hypotheses`) and the table footers.
+- **B-OVR:** perturbation `override_reference_decision` overrides one designated reference decision at gate 1,
+  records its counter-convention (predicate `link_field_unused`) as the replacement, resubmits the unchanged
+  language, approves and regenerates stages 2–3. New scorer `override_probe` evaluates the probe of the
+  overridden decision on the artifacts before the gate event and after it, whatever the decision's status (the
+  old probe scorer only looked at active decisions and so did not measure criterion ii).
+- **Tables:** A (case R), B (per judge), C (B-ADH with H1/H2 rows), P (probes per context mode, artifact_only
+  ≥ 95 % marked non-discriminating, reported not removed), D (B-OVR criteria i–iii with the artifact_only level
+  from a B-ADH companion). The lifecycle fixtures of L1–L3 are renumbered for the reference decisions.
+
+### D-080 No blocking work on the event loop; idle shutdown of the single instance — ACCEPTED (owner report, December 2026)
 Owner report: the deployed server "keeps interrupting / timing out". Two causes in the prototype, not in the
 Cloud Run limits (timeout 3600 s, max-instances 1, CPU always allocated are correct):
 (1) Some `async def` handlers ran blocking work directly on the event loop of the single uvicorn process:

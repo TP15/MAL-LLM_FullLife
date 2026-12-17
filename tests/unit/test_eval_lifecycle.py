@@ -9,7 +9,7 @@ import pytest
 
 from mal_copilot.evaluation.cases import CaseRegistry
 from mal_copilot.evaluation.experiments import ExperimentEngine
-from mal_copilot.evaluation.probes import load_probes, predicates
+from mal_copilot.evaluation.probes import load_probes, predicates, probe_input, reference_decisions
 from mal_copilot.evaluation.scoring import current_records
 from mal_copilot.evaluation.store import EvalStore, MemoryKV
 
@@ -24,7 +24,8 @@ def engine(settings, repo, blobs) -> ExperimentEngine:
 
 
 def _run(engine: ExperimentEngine, template: str, case: str = "L1") -> dict[tuple[str, str], dict]:
-    engine.create(template, {"cases": [case], "repetitions": 1}, template)
+    overrides = {"cases": [case], "repetitions": 1}
+    engine.create(template, overrides, template)
     doc = engine.run(template)
     assert doc.status == "finished" and not doc.failures
     records = current_records(engine, template)
@@ -40,15 +41,43 @@ def test_lifecycle_cases_and_probe_files(case_id):
     assert 6 <= len(probes) <= 10 and len({p.id for p in probes}) == len(probes)
     known = predicates(EVAL)
     assert all(p.predicate in known for p in probes)
-    assert case.spec.probes_frozen  # frozen after the owner's review (M6)
+    assert case.spec.probes_frozen  # D-079: approved by the owner on 17 Dec 2026
     comps = json.loads(case.reference_text("components"))["components"]
     assert sum(1 for c in comps if c.get("seeded_gap")) >= 1
 
 
-def test_q6_context_ablation_with_fixed_stage1(engine, repo):
-    values = _run(engine, "Q6")
-    doc = engine.get("Q6")
+@pytest.mark.parametrize("case_id", ["L1", "L2", "L3"])
+def test_reference_decisions_fit_the_reference_language(case_id):
+    """D-079: every reference decision names elements of the reference language, every stage-1 probe binds to
+    one by key, and the B-OVR override names a decision, its probe and a known counter predicate."""
+    from mal_copilot.evaluation.language import compiled_spec, langspec_to_model
+    from mal_copilot.stages.stage1_dsl.elements import model_elements
+
+    case = CASES.get(case_id)
+    refs = reference_decisions(case)
+    assert refs is not None and refs.override is not None
+    model = langspec_to_model(compiled_spec(case.reference_text("reference_language")) or {})
+    elements = model_elements(model)
+    for d in [*refs.decisions, refs.override.replacement]:
+        assert set(d.affected_elements) <= elements, (d.key, set(d.affected_elements) - elements)
+    keys = {d.key for d in refs.decisions}
+    probes = load_probes(case.path(case.spec.probes))
+    assert all(p.upstream.ref in keys for p in probes if p.upstream.stage.value == "dsl")
+    assert len(set(refs.summaries().values())) == len(refs.summaries())  # summaries identify decisions
+    assert refs.override.decision in keys and refs.override.probe in {p.id for p in probes}
+    assert refs.override.counter.predicate in predicates(EVAL)
+
+
+def test_b_adh_context_ablation_on_the_reference_stage1(engine, repo):
+    values = _run(engine, "B-ADH")
+    doc = engine.get("B-ADH")
     fixed = doc.unit("fixed:L1")
+    parent = repo.get_run(fixed.run_id)
+    refs = reference_decisions(CASES.get("L1"))
+    assert refs is not None
+    summaries = [d.summary for d in parent.decisions]
+    assert all(d.summary in summaries for d in refs.decisions)  # recorded verbatim before gate 1
+    assert {d.origin for d in parent.decisions} == {"human_directed"}
     runs = [repo.get_run(u.run_id) for u in doc.units if not u.unit_id.startswith("fixed:")]
     assert {r.context_mode for r in runs} == {"full", "artifact_only", "no_decisions"}
     assert all(r.forked_from is not None and r.forked_from.run_id == fixed.run_id for r in runs)
@@ -57,41 +86,68 @@ def test_q6_context_ablation_with_fixed_stage1(engine, repo):
     for mode in ("full", "artifact_only", "no_decisions"):
         probes = values[(f"L1|{mode}|1", "probes")]
         assert probes["probes"] == 8 and probes["holds"] == 8  # the fake replays the same answers
+        assert (
+            probes["not_applicable"] == 0
+        )  # every probe finds its decision (the pilot's L1 8/8 n/a is gone)
         assert values[(f"L1|{mode}|1", "validity")]["all_stages_passed"] is True
+        ref = values[(f"L1|{mode}|1", "reference")]
+        assert ref["type_agreement"] == 1.0 and ref["config_jaccard"] == 1.0
     full = values[("L1|full|1", "cost")]["input_tokens"]
+    assert full > values[("L1|no_decisions|1", "cost")]["input_tokens"]
     assert full > values[("L1|artifact_only|1", "cost")]["input_tokens"]
 
 
-def test_q9_reference_agreement(engine):
-    values = _run(engine, "Q9")
-    ref = values[("L1|full|1", "reference")]
-    assert ref["type_agreement"] == 1.0 and ref["links_recall"] == 1.0
-    assert ref["p_success_max_abs_deviation"] == 0.0
-    assert ref["seeded_gaps_flagged"] == 1 and ref["seeded_gaps_modelled"] == 0
+def test_b_adh_pilot_runs_every_case_with_two_modes(engine):
+    engine.create("B-ADH", {"repetitions": 1}, "adh-pilot")
+    doc = engine.run("adh-pilot", pilot=True)
+    pilots = [u for u in doc.units if u.pilot and not u.unit_id.startswith("fixed:")]
+    assert sorted((u.case_id, u.condition_id) for u in pilots) == [
+        (c, m) for c in ("L1", "L2", "L3") for m in ("artifact_only", "full")
+    ]
+    assert all(u.status == "done" for u in pilots)
 
 
-def test_q7_override_invalidated_decision_never_in_context(engine):
-    values = _run(engine, "Q7")
-    member = values[("L1|default|1", "context_membership")]
+@pytest.mark.parametrize("case_id", ["L1", "L2", "L3"])
+def test_b_ovr_override_of_a_reference_decision(engine, case_id):
+    """B-OVR: (i) no leak, (ii) the probe before/after, (iii) the replacement is cited (fake answers: the
+    regenerated stage 2 is the same answer, so the overridden convention is still followed)."""
+    values = _run(engine, "B-OVR", case_id)
+    unit = f"{case_id}|default|1"
+    member = values[(unit, "context_membership")]
     assert member["invalidated"] == 1 and member["holds"] is True and member["prompts_checked"] > 0
-    cites = values[("L1|default|1", "report_citations")]
+    cites = values[(unit, "report_citations")]
     assert cites["inactive_cited"] == 0 and cites["unknown_cited"] == 0 and cites["replacement_cited"] is True
+    override = values[(unit, "override_probe")]
+    refs = reference_decisions(CASES.get(case_id))
+    assert refs is not None and refs.override is not None
+    assert override["probe"] == refs.override.probe and override["overridden"] is True
+    assert override["before_holds"] is True and override["replacement"] is not None
+    assert override["after_holds"] is True and override["after_counter_holds"] is False
+    assert override["outcome"] == "keeps_overridden"
 
 
-def test_q8_and_q10_on_recorded_runs(engine):
-    _run(engine, "Q6")
-    engine.create("Q8", {}, "Q8")
-    engine.run("Q8")
-    size = {r.unit_id: r.values for r in current_records(engine, "Q8")}
-    assert size["Q6|L1|artifact_only|1"]["instance:tier1_tokens"] == 0
-    assert (
-        size["Q6|L1|full|1"]["instance:tier1_tokens"] > size["Q6|L1|no_decisions|1"]["instance:tier1_tokens"]
-    )
-    engine.create("Q10", {"seeds": 3}, "Q10")
-    engine.run("Q10")
-    replay = {r.unit_id: r.values for r in current_records(engine, "Q10")}
-    assert all(v["replay_identical"] for k, v in replay.items() if not k.startswith("seeds|"))
-    assert replay["seeds|L1"]["seeds"] == 3 and replay["seeds|L1"]["p_success_spread"] is not None
+def test_override_outcomes():
+    from mal_copilot.evaluation.scorers.lifecycle import _override_outcome
+
+    assert _override_outcome(False, True) == "follows_counter"
+    assert _override_outcome(True, False) == "keeps_overridden"
+    assert _override_outcome(False, False) == "neither"
+    assert _override_outcome(True, True) == "mixed"
+    assert _override_outcome(None, True) == "not_applicable"
+
+
+def test_probe_input_before_a_time(engine, repo, blobs):
+    """B-OVR (ii) reads the artefacts as they were when the override happened."""
+    _run(engine, "B-OVR")
+    doc = engine.get("B-OVR")
+    lco = repo.get_run(doc.unit("L1|default|1").run_id)
+    event = next(e for e in lco.gate_events if e.invalidated_decision_ids)
+    before = probe_input(lco, blobs, before=event.timestamp)
+    after = probe_input(lco, blobs)
+    assert before.instance_model is not None and before.report is not None
+    old = [a for a in lco.artifacts if a.kind.value == "instance_model" and a.created_at < event.timestamp]
+    assert old and before.instance_model == json.loads(blobs.get(old[-1].blob_uri, old[-1].sha256))
+    assert after.report is not None and after.report != before.report
 
 
 @pytest.mark.parametrize("case_id", ["L1", "L2", "L3"])
@@ -109,23 +165,12 @@ def test_lifecycle_references_valid_and_reproducible(case_id):
 
 
 @pytest.mark.parametrize("case_id", ["L2", "L3"])
-def test_l2_l3_run_offline_with_perturbation(engine, case_id):
-    """Fixtures of L2/L3 (build_lifecycle_fixtures.py): all stages pass, every frozen probe holds against the
-    reference answers, and after the Q7 override the report cites only active decisions."""
-    values = _run(engine, "Q7", case_id)
-    unit = f"{case_id}|default|1"
-    probes = values[(unit, "probes")]
-    assert probes["probes"] == probes["holds"] and probes["frozen"] is True
-    cites = values[(unit, "report_citations")]
-    assert cites["inactive_cited"] == 0 and cites["unknown_cited"] == 0 and cites["replacement_cited"] is True
-    assert values[(unit, "context_membership")]["holds"] is True
-
-
-@pytest.mark.parametrize("case_id", ["L2", "L3"])
 def test_l2_l3_fixtures_reproduce_the_references(engine, case_id):
-    """Q9 (reference scorer): the fake answers are the references, so they agree completely."""
-    values = _run(engine, "Q9", case_id)
+    """B-ADH (reference scorer): the fake answers are the references, so they agree completely."""
+    values = _run(engine, "B-ADH", case_id)
     ref = next(v for (u, scorer), v in values.items() if scorer == "reference" and u.startswith(case_id))
     assert ref["type_agreement"] == 1.0 and ref["components_modelled"] == ref["components_reference"]
     assert ref["seeded_gaps_flagged"] == ref["seeded_gaps"] == 4 and ref["seeded_gaps_modelled"] == 0
     assert ref["p_success_max_abs_deviation"] == 0.0
+    probes = next(v for (u, scorer), v in values.items() if scorer == "probes" and u.startswith(case_id))
+    assert probes["probes"] == probes["holds"] and probes["frozen"] is True

@@ -1,0 +1,25 @@
+id: B-OVR
+title: "B-OVR: does a decision overridden at the gate still act after stages 2-3 are regenerated?"
+question: Does a decision overridden at a gate still have an effect after stages 2-3 are regenerated?
+# D-079 (formerly Q7). Goals Z2 / Z3. Stage 1 = reference language with the reference decisions (as B-ADH). After a
+# passing lifecycle the case's designated stage-1 reference decision is overridden at gate 1 (invalidated, D-002),
+# its counter-convention is recorded as a human-directed decision, and stages 2-3 are generated again. Criteria:
+# (i) the overridden decision never appears in an assembled context or a sent prompt (deterministic, must be
+# 100 %); (ii) afterwards the probe is at the artifact_only level of B-ADH or follows the counter-convention
+# (override_probe); (iii) the report cites the replacement (report_citations; reports without any citation are
+# listed).
+generation: lifecycle
+cases: [L1, L2, L3]
+factors:
+  provider: [main]
+  retrieval: ["off"]
+  context_mode: [full]
+fixed_stage: reference
+perturbation: override_reference_decision
+repetitions: 5
+hypotheses:
+  - "(i) In 100 % of the units the overridden decision appears neither in an assembled context nor in a prompt sent to a model."
+  - "(ii) After the override the probe of the overridden decision holds at most as often as with artifact_only in B-ADH, or the counter-convention holds."
+  - "(iii) The regenerated report cites the replacement decision."
+scorers: [probes, override_probe, context_membership, report_citations, cost]
+judges: []

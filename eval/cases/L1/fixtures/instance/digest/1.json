@@ -1,6 +1,6 @@
 {
   "intent_summary": "The instance model represents Example Shop's office LAN, Alice with her laptop and account, the shared admin account cached on the laptop, and the unpatched database server storing the unencrypted customer database. The external payment provider could not be represented.",
-  "key_decision_ids": ["D-007", "D-008"],
-  "open_question_ids": ["Q-002"],
+  "key_decision_ids": ["D-008", "D-009"],
+  "open_question_ids": ["Q-001"],
   "glossary_elements": ["inst:cred-admin", "inst:db-server"]
 }

@@ -7,18 +7,18 @@
     ]},
     {"title": "Findings", "paragraphs": [
       {"text": "The dominant attack path ({{metric:baseline.inst:customer-db.exfiltrate.path1_frequency}} of the successful iterations) starts with the phishing e-mail to alice, reuses her stolen password on laptop-alice and then uses the administrator credentials cached in the laptop's memory to log in to db-server. The path exists because cached credentials are modelled explicitly and because the admin account is valid on both machines.",
-       "about_target": "inst:customer-db.exfiltrate", "cited_decisions": ["D-003", "D-007", "D-002"]},
+       "about_target": "inst:customer-db.exfiltrate", "cited_decisions": ["D-007", "D-008", "D-002"]},
       {"text": "The remaining successful iterations ({{metric:baseline.inst:customer-db.exfiltrate.path2_frequency}}) bypass the credentials and exploit the unpatched db-server directly from the office LAN, which the attacker is assumed to reach remotely.",
-       "about_target": "inst:customer-db.exfiltrate", "cited_decisions": ["D-008", "D-009"]}
+       "about_target": "inst:customer-db.exfiltrate", "cited_decisions": ["D-009", "D-010"]}
     ]},
     {"title": "Effect of the defense variants", "paragraphs": [
       {"text": "Multi-factor authentication on all accounts (variant mfa_everywhere) changes the success probability by {{metric:mfa_everywhere.inst:customer-db.exfiltrate.delta_p_success}} and the mean time to compromise by {{metric:mfa_everywhere.inst:customer-db.exfiltrate.delta_ttc_mean}}; only the exploitation of db-server remains.",
-       "about_target": "inst:customer-db.exfiltrate", "cited_decisions": ["D-010"]},
+       "about_target": "inst:customer-db.exfiltrate", "cited_decisions": ["D-006", "D-012"]},
       {"text": "Patching db-server promptly (variant patched_db_server) changes the success probability by only {{metric:patched_db_server.inst:customer-db.exfiltrate.delta_p_success}}, because the credential path through laptop-alice stays open. Both measures together would be needed to close the identified paths.",
-       "about_target": "inst:customer-db.exfiltrate", "cited_decisions": ["D-011"]}
+       "about_target": "inst:customer-db.exfiltrate", "cited_decisions": ["D-013"]}
     ]},
     {"title": "Limitations", "paragraphs": [
-      {"text": "The time-to-compromise values are estimates derived from the incident report (Q-001), and the external payment provider is not represented in the instance model (Q-002), so attacks through it are not covered.",
+      {"text": "The time-to-compromise values are estimates derived from the incident report, and the external payment provider is not represented in the instance model (Q-001), so attacks through it are not covered.",
        "about_target": null, "cited_decisions": []}
     ]}
   ]

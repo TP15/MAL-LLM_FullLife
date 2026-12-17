@@ -165,7 +165,7 @@ def _selection(request: Request) -> LLMSelection | None:
 
 
 def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
-    preload_sdks()  # requests run in a thread pool: no concurrent first import of the SDKs (D-079)
+    preload_sdks()  # requests run in a thread pool: no concurrent first import of the SDKs (D-080)
     app = FastAPI(
         title="MAL Copilot",
         version=__version__,
@@ -300,7 +300,7 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
         if api_key:
             log.warning("/generate-mal: the api_key form field is deprecated; use server-side credentials")
             service = _with_request_key(c, api_key).dsl
-        # LLM calls and malc block for minutes: off the event loop, or every other request waits (D-079)
+        # LLM calls and malc block for minutes: off the event loop, or every other request waits (D-080)
         result = await run_in_threadpool(service.generate, prompt, uploads)
         response = service.legacy_response(result)
         if response["status"] != "success":  # no language at all - as in the original backend

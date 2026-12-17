@@ -1,0 +1,18 @@
+id: A-CAL
+title: "A-CAL: the current judges on the original ER 2025 outputs (stage a)"
+question: How do the current judges score the original ER 2025 outputs (stage a of the decomposition)?
+# D-079 (formerly Q2b). Goal Z1. No generation, only judge calls. Gives the values a for table B (per judge) and
+# the re-scored ER 2025 rows of table A. The published ER 2025 F1 is calibration only, never a comparison row.
+# compiler is deterministic (no model call) and fills the syntax column of the re-scored ER 2025 rows.
+generation: none
+cases: [R, T1, T2, T3, T4, T5]
+artefacts:
+  R: [mal_llm, base_llm]
+  T1: [mal_llm_er2025]
+  T2: [mal_llm_er2025]
+  T3: [mal_llm_er2025]
+  T4: [mal_llm_er2025]
+  T5: [mal_llm_er2025]
+repetitions: 1
+scorers: [compiler, requirements, expert]
+judges: [gemini, anthropic, openai]

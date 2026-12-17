@@ -59,7 +59,7 @@ from mal_copilot.evaluation.provenance import (  # noqa: F401 - re-exported for 
 )
 from mal_copilot.evaluation.store import EvalStore
 from mal_copilot.lco.branch import branch_run
-from mal_copilot.lco.models import EvalTag, LifecycleContext, StageId, utcnow
+from mal_copilot.lco.models import DecisionDraft, EvalTag, LifecycleContext, StageId, utcnow
 from mal_copilot.lco.origin import EVAL_ACTOR, gate_origin
 from mal_copilot.llm.base import LLMClient
 from mal_copilot.llm.factory import build_provider
@@ -438,7 +438,7 @@ class ExperimentEngine:
     # ---- deletion (D-077) ---------------------------------------------------------------------------
 
     def dependents(self, experiment_id: str, run_ids: set[str]) -> list[str]:
-        """Other experiments that analyse or replay runs of this one (derived Q8, replay Q10)."""
+        """Other experiments that analyse or replay runs of this one (derived analyses, replays)."""
         users = []
         for other in self.store.list():
             if other.id == experiment_id:
@@ -516,7 +516,7 @@ class ExperimentEngine:
             if spec.generation not in ("stage1", "lifecycle"):
                 continue
             cond = conditions[u.condition_id]
-            kind = "lifecycle" if spec.generation == "lifecycle" else cond.pipeline
+            kind = "lifecycle" if spec.generation == "lifecycle" else cond.pipeline.removesuffix("_rolefix")
             profile = pilot_profile.get((u.case_id, cond.id)) or PRIOR_UNIT_ESTIMATE[kind]
             entry = bucket(cond.provider)
             entry["runs"] += 1
@@ -578,7 +578,11 @@ class ExperimentEngine:
         spec = doc.manifest.spec
         if spec.generation not in ("stage1", "lifecycle") or not spec.cases:
             return [u for u in doc.units if not u.pilot][:1]
-        case_id = spec.cases[0]
+        chosen = spec.pilot
+        cases = [c for c in spec.cases if chosen and c in chosen.cases] or spec.cases[:1]
+        conditions = [
+            c for c in doc.manifest.conditions if chosen and c.id in chosen.conditions
+        ] or doc.manifest.conditions
         return [
             Unit(
                 unit_id=f"pilot|{case_id}|{c.id}|1",
@@ -587,7 +591,8 @@ class ExperimentEngine:
                 repetition=1,
                 pilot=True,
             )
-            for c in doc.manifest.conditions
+            for case_id in cases
+            for c in conditions
         ]
 
     def start(
@@ -650,7 +655,7 @@ class ExperimentEngine:
         keys: dict[str, SecretStr] | None = None,
         score: bool = True,
     ) -> ExperimentDoc:
-        preload_sdks()  # units may run in parallel threads (D-079)
+        preload_sdks()  # units may run in parallel threads (D-080)
         with self._active_lock:
             self._active.add(experiment_id)
         try:
@@ -898,11 +903,14 @@ class ExperimentEngine:
     def _stage1(self, copilots: Copilots, case: Case, cond: Condition, tag: EvalTag) -> tuple[str, str]:
         prompt = case.input_text("prompt")
         run_id = self._new_run(copilots, prompt, cond, tag)
-        if cond.pipeline == "baseline":
+        if cond.pipeline in ("baseline", "baseline_rolefix"):
+            rolefix = cond.pipeline == "baseline_rolefix"
             self._step(
-                tag, f"stage 1: historical MAL-LLM prompt ({cond.provider} {cond.model}), run {run_id[:8]}"
+                tag,
+                f"stage 1: historical MAL-LLM prompt{' with the notebook role fix' if rolefix else ''} "
+                f"({cond.provider} {cond.model}), run {run_id[:8]}",
             )
-            result = baseline.run_baseline(copilots.dsl, run_id, prompt, ACTOR)
+            result = baseline.run_baseline(copilots.dsl, run_id, prompt, ACTOR, rolefix)
             self._step(tag, f"stage 1: validator {'passed' if result.passed else 'failed'}")
             return run_id, "passed" if result.passed else "failed_validation"
         # Stage-1 experiments end at the gate: no later stage needs the approval (FR-12 applies there).
@@ -916,7 +924,7 @@ class ExperimentEngine:
         return run_id, "passed" if res.passed else "failed_validation"
 
     def fixed_stage1_run(self, experiment_id: str, case: Case, keys: dict[str, SecretStr] | None) -> str:
-        """Stage 1 generated once per case and approved; units branch from it (Q6, FR-13)."""
+        """Stage 1 generated once per case and approved; units branch from it (former Q6, FR-13)."""
         key = f"fixed:{case.id}"
         with self._fixed_lock:
             doc = self.get(experiment_id)
@@ -928,7 +936,7 @@ class ExperimentEngine:
                 id="fixed-stage1",
                 provider=provider,
                 model=generator_models(provider, self.settings)["main"],
-                retrieval="off",  # retrieval is off everywhere except Q4 (D-073)
+                retrieval="off",  # retrieval is off in every experiment (D-073, D-079)
             )
             settings = settings_for_condition(self.settings, cond, keys, case.fixtures_dir())
             copilots, _ = self.copilots(settings)
@@ -952,6 +960,73 @@ class ExperimentEngine:
             self.store.update(experiment_id, lambda d: d.units.append(unit))
             return run_id
 
+    def fixed_reference_run(self, experiment_id: str, case: Case, keys: dict[str, SecretStr] | None) -> str:
+        """Stage 1 = the reviewed reference language with the case's reference decisions (D-079).
+
+        Opened once per case, approved by ``eval-auto`` after the stage-1 validator passed (FR-12); every
+        unit branches from it, so all units and conditions start from the same language and the same
+        decisions (B-ADH, B-OVR). Probes bind to these decisions by their exact summary.
+        """
+        from mal_copilot.evaluation.probes import reference_decisions
+        from mal_copilot.evaluation.reference_run import open_reference_stage1, reference_copilots
+
+        key = f"fixed:{case.id}"
+        with self._fixed_lock:
+            doc = self.get(experiment_id)
+            existing = next((u for u in doc.units if u.unit_id == key), None)
+            if existing and existing.run_id and existing.status == "done":
+                return existing.run_id
+            refs = reference_decisions(case)
+            if refs is None:
+                raise ExperimentError(
+                    f"case {case.id} has no reference decisions (references/decisions.yaml)",
+                    "NO_REFERENCE_DECISIONS",
+                )
+            provider = resolve_provider("main", self.settings)
+            cond = Condition(
+                id="fixed-reference",
+                provider=provider,
+                model=generator_models(provider, self.settings)["main"],
+                retrieval="off",
+            )
+            settings = settings_for_condition(self.settings, cond, keys, case.fixtures_dir())
+            copilots, _ = self.copilots(settings)
+            drafts = [
+                DecisionDraft(
+                    stage=StageId.DSL,
+                    summary=d.summary,
+                    rationale=d.rationale,
+                    assumptions=d.assumptions,
+                    affected_elements=d.affected_elements,
+                    origin="human_directed",
+                )
+                for d in refs.decisions
+            ]
+            run_id = open_reference_stage1(
+                reference_copilots(copilots),
+                case,
+                ACTOR,
+                APPROVAL_COMMENT,
+                project_id=self.project_of(experiment_id),
+                name=f"eval {experiment_id} {key} (reference language)",
+                decisions=drafts,
+            )
+            tag = EvalTag(
+                experiment_id=experiment_id, case_id=case.id, condition_id=cond.id, repetition=1, unit_id=key
+            )
+            self.repo.set_eval_settings(run_id, "full", tag)
+            unit = Unit(
+                unit_id=key,
+                case_id=case.id,
+                condition_id=cond.id,
+                status="done",
+                run_id=run_id,
+                outcome="passed",
+                pilot=True,
+            )
+            self.store.update(experiment_id, lambda d: d.units.append(unit))
+            return run_id
+
     def _lifecycle(
         self,
         experiment_id: str,
@@ -962,9 +1037,15 @@ class ExperimentEngine:
         keys: dict[str, SecretStr] | None,
     ) -> tuple[str, str]:
         spec = self.get(experiment_id).manifest.spec
-        if spec.fixed_stage == "dsl":
-            self._step(tag, "stage 1: fixed language of the case (generated once, then branched)")
-            parent = self.fixed_stage1_run(experiment_id, case, keys)
+        if spec.fixed_stage in ("dsl", "reference"):
+            if spec.fixed_stage == "reference":
+                self._step(
+                    tag, "stage 1: reference language with the reference decisions (opened once, branched)"
+                )
+                parent = self.fixed_reference_run(experiment_id, case, keys)
+            else:
+                self._step(tag, "stage 1: fixed language of the case (generated once, then branched)")
+                parent = self.fixed_stage1_run(experiment_id, case, keys)
             run_id = branch_run(
                 self.repo,
                 self.blobs,
@@ -1013,6 +1094,14 @@ class ExperimentEngine:
 
             self._step(tag, "perturbation: overriding a probe decision and regenerating stages 2-3")
             return override_and_regenerate(self, copilots, case, run_id)
+        if spec.perturbation == "override_reference_decision":
+            from mal_copilot.evaluation.perturbation import override_reference_and_regenerate
+
+            self._step(
+                tag,
+                "perturbation: gate-1 override of the reference decision, counter-convention, stages 2-3",
+            )
+            return override_reference_and_regenerate(self, copilots, case, run_id)
         return "passed"
 
     # ---- helpers for scorers ---------------------------------------------------------------------

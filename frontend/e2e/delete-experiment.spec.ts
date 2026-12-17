@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 const FAKE = { factors: { provider: ["fake"], pipeline: ["copilot"] }, repetitions: 1, judges: [] };
 
 async function experiment(request: import("@playwright/test").APIRequestContext, id: string) {
-  const created = await request.post("/v1/eval/experiments", { data: { template: "Q1", experiment_id: id, overrides: FAKE } });
+  const created = await request.post("/v1/eval/experiments", { data: { template: "A-SYN", experiment_id: id, overrides: FAKE } });
   expect(created.ok()).toBeTruthy();
 }
 
