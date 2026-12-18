@@ -655,7 +655,7 @@ class ExperimentEngine:
         keys: dict[str, SecretStr] | None = None,
         score: bool = True,
     ) -> ExperimentDoc:
-        preload_sdks()  # units may run in parallel threads (D-080)
+        preload_sdks()  # units may run in parallel threads (D-084)
         with self._active_lock:
             self._active.add(experiment_id)
         try:

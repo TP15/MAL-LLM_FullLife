@@ -6,7 +6,7 @@ import csv
 import io
 import json
 import zipfile
-from typing import TYPE_CHECKING
+from typing import IO, TYPE_CHECKING
 
 from mal_copilot.evaluation.judges import agreement
 from mal_copilot.evaluation.scoring import current_records, judge_status
@@ -55,10 +55,16 @@ def tables_for(cases: list[str], perturbation: str | None = None) -> list[TableI
 
 
 def export_experiment(engine: ExperimentEngine, experiment_id: str) -> bytes:
+    buf = io.BytesIO()
+    write_experiment_zip(engine, experiment_id, buf)
+    return buf.getvalue()
+
+
+def write_experiment_zip(engine: ExperimentEngine, experiment_id: str, out: IO[bytes]) -> None:
+    """Write the export archive to ``out`` (a file, so a large archive is not held in memory, D-083)."""
     doc = engine.get(experiment_id)
     records = current_records(engine, experiment_id)
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
 
         def put(name: str, data: str | bytes) -> None:
             z.writestr(zipfile.ZipInfo(f"{experiment_id}/{name}", FIXED_DATE), data)
@@ -93,4 +99,3 @@ def export_experiment(engine: ExperimentEngine, experiment_id: str) -> bytes:
         answers = {a["sha256"]: a["uri"] for r in records for a in r.raw_answers}
         for sha, uri in sorted(answers.items()):
             put(f"judge_answers/{sha}.json", engine.blobs.get(uri, sha))
-    return buf.getvalue()
