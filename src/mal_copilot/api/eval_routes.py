@@ -8,16 +8,19 @@ Generator and judge keys are per-request headers ``X-Eval-Key-Gemini`` / ``-Anth
 from __future__ import annotations
 
 import weakref
+from collections.abc import Iterator
 from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, Query, Request
-from fastapi.responses import PlainTextResponse, Response
+from fastapi.responses import PlainTextResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from mal_copilot.evaluation.experiments import ExperimentNotFound
 from mal_copilot.evaluation.models import Budget
 from mal_copilot.evaluation.service import EvaluationService, keys_from_headers
 from mal_copilot.pipeline import Copilots
+
+EXPORT_CHUNK = 1024 * 1024
 
 _SERVICES: weakref.WeakKeyDictionary[Any, EvaluationService] = weakref.WeakKeyDictionary()
 MEDIA = {"csv": "text/csv", "md": "text/markdown", "tex": "application/x-tex"}
@@ -237,10 +240,20 @@ def install(app: FastAPI, copilots_dependency: Any) -> None:
             ) from exc
 
     @app.get("/v1/eval/experiments/{experiment_id}/export")
-    def eval_export(experiment_id: str, s: EvaluationService = S) -> Response:
-        data = s.export(experiment_id)
+    def eval_export(experiment_id: str, s: EvaluationService = S) -> StreamingResponse:
+        # Streamed in chunks without Content-Length (D-083): Cloud Run rejects a buffered HTTP/1 response
+        # above 32 MiB, which the browser shows as "site wasn't available" for large lifecycle experiments.
+        out = s.export_file(experiment_id)
+
+        def chunks() -> Iterator[bytes]:
+            try:
+                while block := out.read(EXPORT_CHUNK):
+                    yield block
+            finally:
+                out.close()
+
         headers = {"Content-Disposition": f'attachment; filename="{experiment_id}.zip"'}
-        return Response(data, media_type="application/zip", headers=headers)
+        return StreamingResponse(chunks(), media_type="application/zip", headers=headers)
 
 
 def _attachment(filename: str, data: bytes) -> Response:

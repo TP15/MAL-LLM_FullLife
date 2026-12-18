@@ -6,8 +6,9 @@ to the engine for one start or scoring call and never stored; they are removed f
 
 from __future__ import annotations
 
+import tempfile
 from collections import Counter
-from typing import Any
+from typing import IO, Any
 
 from pydantic import SecretStr
 
@@ -350,3 +351,16 @@ class EvaluationService:
         from mal_copilot.evaluation.export import export_experiment
 
         return export_experiment(self.engine, experiment_id)
+
+    def export_file(self, experiment_id: str) -> IO[bytes]:
+        """The export archive in a temporary file, rewound (D-083): spills to disk above 8 MiB."""
+        from mal_copilot.evaluation.export import write_experiment_zip
+
+        out = tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024)  # noqa: SIM115 - closed by the caller
+        try:
+            write_experiment_zip(self.engine, experiment_id, out)
+        except BaseException:
+            out.close()
+            raise
+        out.seek(0)
+        return out

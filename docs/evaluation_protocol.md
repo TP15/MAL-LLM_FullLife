@@ -39,7 +39,7 @@ No claim is made on which model is best. Models are varied only where that secur
 | ExPerT alignment | `combined`, once over all matched evidence, as in ER 2025 (D-066) |
 | Unit scheduling | A-SYN and A-ROLE sequential (time per method is reported); elsewhere one unit per provider at a time |
 | Stage 1 in B-ADH / B-OVR | The case's reference language with its reference decisions (`fixed_stage: reference`), so stages 2 and 3 can be compared against the references |
-| Manifest | Must contain the commit. An experiment created without one is not used. |
+| Manifest | Must contain the commit. An experiment created without one is not used (exception after the runs: A-ROLE and A-CAL with a reconstructed commit, D-082). |
 
 ## 4. Counting rules
 

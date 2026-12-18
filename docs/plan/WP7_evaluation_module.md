@@ -387,6 +387,11 @@ frontend/src/routes/eval/…
   selection, pilots only and offline options; `GET /v1/eval/suite`, `POST /v1/eval/suite/start|stop`, CLI
   `eval suite`; protocol order, finished experiments skipped, progress banner with Stop.
   *Check:* `tests/unit/test_eval_suite.py`, `frontend/e2e/paper-suite.spec.ts`.
+- [x] **M34 Commit reconstruction for A-ROLE/A-CAL (D-082); streamed exports (D-083).**
+  `eval/tools/match_manifest_commit.py` lists the commits that match all prompt hashes of a manifest; export
+  zip written to a spooled file and streamed.
+  *Check:* `tests/unit/test_match_manifest_commit.py`, `test_experiment_lifecycle_over_the_api` (no
+  `Content-Length` on the export).
 
 ## 8. Definition of done
 M1–M9 ticked; the six use cases (D-079) runnable from UI and CLI with the fake provider; tables A and B
