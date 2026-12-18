@@ -124,6 +124,10 @@ def test_experiment_lifecycle_over_the_api(client):
     z = client.get("/v1/eval/experiments/api-q1/export")
     assert z.headers["content-type"] == "application/zip"
     assert "api-q1/manifest.json" in zipfile.ZipFile(io.BytesIO(z.content)).namelist()
+    # streamed (D-083): no Content-Length, so Cloud Run's 32 MiB limit for buffered responses does not apply
+    assert "content-length" not in z.headers
+    assert z.headers["content-disposition"] == 'attachment; filename="api-q1.zip"'
+    assert client.get("/v1/eval/experiments/nope/export").status_code == 404
     listed = client.get("/v1/eval/experiments").json()
     assert [e["id"] for e in listed] == ["api-q1"]
     # the evaluation run is an ordinary run with its tag (the UI shows it read-only)

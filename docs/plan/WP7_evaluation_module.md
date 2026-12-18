@@ -383,6 +383,11 @@ frontend/src/routes/eval/…
   *Check:* `tests/unit/test_eval_tables.py` (golden A, B, C, P, D), `tests/unit/test_eval_lifecycle.py`,
   `test_templates_are_the_six_use_cases`, `test_baseline_rolefix_puts_the_roles_on_the_notebook_side`,
   `test_silent_defect_counts`, `test_templates_follow_the_protocol`.
+- [x] **M34 Commit reconstruction for A-ROLE/A-CAL (D-082); streamed exports (D-083).**
+  `eval/tools/match_manifest_commit.py` lists the commits that match all prompt hashes of a manifest; export
+  zip written to a spooled file and streamed.
+  *Check:* `tests/unit/test_match_manifest_commit.py`, `test_experiment_lifecycle_over_the_api` (no
+  `Content-Length` on the export).
 
 ## 8. Definition of done
 M1–M9 ticked; the six use cases (D-079) runnable from UI and CLI with the fake provider; tables A and B
