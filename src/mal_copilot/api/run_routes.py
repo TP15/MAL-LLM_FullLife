@@ -98,11 +98,15 @@ def install(app: FastAPI, C: Any, L: Any) -> None:  # noqa: N803 - the dependenc
         project_id = (project_id or "").strip() or None
         if project_id:
             projects.get(project_id)
-        run_id = import_run(c.repo, c.blobs, data)
-        imported = c.repo.get_run(run_id).project_id
-        if project_id or (imported and not projects.exists(imported)):
-            c.repo.set_project(run_id, project_id)  # the project of another installation is unknown here
-        return {"run_id": run_id}
+
+        def store() -> str:  # blob and run-document writes to the bucket: off the event loop (D-084)
+            run_id = import_run(c.repo, c.blobs, data)
+            imported = c.repo.get_run(run_id).project_id
+            if project_id or (imported and not projects.exists(imported)):
+                c.repo.set_project(run_id, project_id)  # the project of another installation is unknown here
+            return run_id
+
+        return {"run_id": await run_in_threadpool(store)}
 
     @app.delete("/v1/runs/{run_id}", status_code=204)
     def delete_run(run_id: str, c: Copilots = C) -> None:

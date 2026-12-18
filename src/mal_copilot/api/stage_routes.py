@@ -12,6 +12,7 @@ from typing import Any
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import PlainTextResponse, Response
 from pydantic import ValidationError
+from starlette.concurrency import run_in_threadpool
 
 from mal_copilot.analysis.report import AnalysisOptions, analyse_files
 from mal_copilot.api.bodies import (
@@ -150,8 +151,9 @@ def install(app: FastAPI, C: Any, L: Any) -> None:  # noqa: N803 - the dependenc
         language: UploadFile = File(...), model: UploadFile = File(...)
     ) -> dict[str, Any]:
         """Validate any mal-toolbox model file (JSON/YAML) against a language (.mal/.mar/.json/.yml)."""
-        _, report = analyse_files(
-            await language.read(), language.filename or "language.mal", await model.read()
+        # compiling and analysing is CPU-bound: off the event loop (D-084)
+        _, report = await run_in_threadpool(
+            analyse_files, await language.read(), language.filename or "language.mal", await model.read()
         )
         return report.model_dump(mode="json")
 
@@ -163,12 +165,13 @@ def install(app: FastAPI, C: Any, L: Any) -> None:  # noqa: N803 - the dependenc
         c: Copilots = C,
     ) -> dict[str, Any]:
         """Validate, then analyse reachability, defenses, variants and association cuts."""
+        language_bytes, model_bytes = await language.read(), await model.read()
         try:
             request = AnalysisOptions.model_validate(json.loads(options)).to_request(
                 c.settings.analysis_max_cut_size
             )
-            _, report = analyse_files(
-                await language.read(), language.filename or "language.mal", await model.read(), request
+            _, report = await run_in_threadpool(  # CPU-bound: off the event loop (D-084)
+                analyse_files, language_bytes, language.filename or "language.mal", model_bytes, request
             )
         except (json.JSONDecodeError, ValidationError, ValueError, LookupError) as exc:
             raise HTTPException(422, str(exc)) from exc
@@ -279,17 +282,22 @@ def install(app: FastAPI, C: Any, L: Any) -> None:  # noqa: N803 - the dependenc
         c: Copilots = L,
     ) -> dict[str, Any]:
         """Describe an uploaded image (or an image attachment of the user intent) as text."""
-        if file is not None:
-            filename, data = file.filename or "image", await file.read()
-        elif attachment_sha256:
-            intent = c.repo.get_run(run_id).user_intent
-            ref = next((a for a in intent.attachments if a.sha256 == attachment_sha256), None)
-            if ref is None:
-                raise InvalidTransition("UNKNOWN_ATTACHMENT", f"no attachment {attachment_sha256}")
-            filename, data = ref.filename, c.blobs.get(ref.blob_uri, ref.sha256)
-        else:
-            raise InvalidTransition("NO_IMAGE", "send a file or an attachment_sha256")
-        return c.service(stage).describe_image(run_id, filename, data).model_dump(mode="json")
+        upload = (file.filename or "image", await file.read()) if file is not None else None
+
+        def describe() -> dict[str, Any]:  # bucket reads and a vision LLM call: off the event loop (D-084)
+            if upload is not None:
+                filename, data = upload
+            elif attachment_sha256:
+                intent = c.repo.get_run(run_id).user_intent
+                ref = next((a for a in intent.attachments if a.sha256 == attachment_sha256), None)
+                if ref is None:
+                    raise InvalidTransition("UNKNOWN_ATTACHMENT", f"no attachment {attachment_sha256}")
+                filename, data = ref.filename, c.blobs.get(ref.blob_uri, ref.sha256)
+            else:
+                raise InvalidTransition("NO_IMAGE", "send a file or an attachment_sha256")
+            return c.service(stage).describe_image(run_id, filename, data).model_dump(mode="json")
+
+        return await run_in_threadpool(describe)
 
     @app.post("/v1/runs/{run_id}/images/{image_id}/correct")
     def image_correct(run_id: str, image_id: str, body: CorrectionBody, c: Copilots = C) -> dict[str, Any]:

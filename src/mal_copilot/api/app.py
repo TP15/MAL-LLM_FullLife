@@ -61,6 +61,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import SecretStr
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from mal_copilot import __version__
@@ -98,6 +99,7 @@ from mal_copilot.evaluation.experiments import ExperimentConflict, ExperimentErr
 from mal_copilot.lco.origin import ApiOriginMiddleware
 from mal_copilot.llm.base import CallContext
 from mal_copilot.llm.factory import LLMNotConfigured
+from mal_copilot.llm.providers import preload_sdks
 from mal_copilot.pipeline import (
     Copilots,
     build_copilots,
@@ -163,6 +165,7 @@ def _selection(request: Request) -> LLMSelection | None:
 
 
 def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
+    preload_sdks()  # requests run in a thread pool: no concurrent first import of the SDKs (D-084)
     app = FastAPI(
         title="MAL Copilot",
         version=__version__,
@@ -297,7 +300,8 @@ def create_app(copilots_dependency: Any = get_copilots) -> FastAPI:
         if api_key:
             log.warning("/generate-mal: the api_key form field is deprecated; use server-side credentials")
             service = _with_request_key(c, api_key).dsl
-        result = service.generate(prompt, uploads)
+        # LLM calls and malc block for minutes: off the event loop, or every other request waits (D-084)
+        result = await run_in_threadpool(service.generate, prompt, uploads)
         response = service.legacy_response(result)
         if response["status"] != "success":  # no language at all - as in the original backend
             return JSONResponse(status_code=500, content={**response, "error": response["compiler_status"]})

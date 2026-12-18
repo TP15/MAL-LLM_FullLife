@@ -124,6 +124,11 @@ and deploys it with:
   thread, which request-based CPU would starve between requests (D-048). An experiment whose worker
   disappears (new revision, instance shutdown) is shown as *interrupted* and resumes with Start,
   because finished units are kept,
+* `--min-instances 0` by default (`MIN_INSTANCES`). Cloud Run may stop an instance after up to 15
+  minutes without requests even with instance-based billing, which interrupts a running experiment
+  when nobody has its page open. For evaluation campaigns deploy with `MIN_INSTANCES=1` (the instance
+  then runs and is billed around the clock) or set it in the console, and back to 0 afterwards (D-084),
+* `--memory 2Gi` by default (`MEMORY`); if the logs show *Memory limit exceeded*, use `MEMORY=4Gi`,
 * `ACCESS=token` (default): `--allow-unauthenticated` plus the secret `mal-copilot-access-token`
   as `MALC_ACCESS_TOKEN`. The UI asks for the code once and keeps an HttpOnly session cookie for 30
   days; scripts send `X-Access-Token: <code>` (D-033).
