@@ -855,11 +855,25 @@ selected by outcome.
   The pipeline `baseline_rolefix`, the scorer `legacy_defects` and the templates A-ROLE/A-CAL exist only from
   1618c43 on, which leaves 1618c43 … 5e386ff. Between these commits nothing that shapes A-ROLE or A-CAL changed
   (`src/mal_copilot/evaluation`: only `service.py`/`suite.py` of the one-button suite; `eval/experiments`: only
-  the B-ADH and A-SEM templates). The results are therefore cited with **commit 168f143 (reconstructed, D-082)**;
+  the B-ADH and A-SEM templates). The results are therefore cited with **commit 168f143 (reconstructed and
+  confirmed by replay, D-082)**;
   the tool output is kept in `docs/notes/commit_reconstruction_A-ROLE_A-CAL.md`.
-- **Limits, reported in the paper's validity section:** the prompt hashes do not cover the evaluation code
-  itself; the bound on it comes from the git history above, not from the manifest. Models are recorded in the
-  manifest as before (`gemini-3.1-pro-preview`, `claude-opus-5-5`, `gpt-5.5-2026-04-23`).
+- **Confirmation by offline replay (owner's addition, 18 December 2026):** `eval/tools/replay_export.py`, run
+  in a checkout of 168f143 on the unpacked exports, writes the recorded model answers back as fixtures, runs
+  every unit again with the `fake` provider under its condition, and re-scores with the stored judge answers
+  (no model call). Result: **A-ROLE** 15/15 units with the same sha256 of the final MAL source and the same
+  validator outcome, 90/90 score records identical (values, decisions, answer hashes) with all 45 judge call
+  records byte-identical (system prompt, prompt, schema, model, temperature, answer); **A-CAL** 30/30 score
+  records identical, 81/81 judge call records byte-identical; validator `maltoolbox-2.11.0+malc 0.2.0` as in
+  the runs. Not replayable: the scorer `cost` (live latency and tokens). A negative control (one space added to
+  the requirements prompt and the role swap removed) makes 15/15 units and 75/90 records differ, so the check
+  detects such changes. This closes the gap of the prompt hashes for the evaluation code (transpiler, role
+  fix, validator, scorers). The runs started at 18:11 UTC on 17 December; 168f143 was the head of main then
+  (no later commit on main until 18 December). Paper wording: "commit determined post hoc and confirmed by
+  offline replay". Output in `docs/notes/commit_reconstruction_A-ROLE_A-CAL.md`.
+- **Limits, reported in the paper's validity section:** the replay reproduces processing and scoring of the
+  recorded answers; it cannot reproduce the model calls themselves (they are the recorded data). Models are
+  recorded in the manifest as before (`gemini-3.1-pro-preview`, `claude-opus-5-5`, `gpt-5.5-2026-04-23`).
 - **From now on** the rule of §3 stands: deploy only with `deploy/deploy.sh` (sets `GIT_COMMIT`); the pilot
   check of §5 looks at `commit` before the full run. A further experiment without commit needs its own ADR.
 

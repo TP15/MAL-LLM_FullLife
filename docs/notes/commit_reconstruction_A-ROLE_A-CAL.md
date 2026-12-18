@@ -31,3 +31,78 @@ Changes between 1618c43 and 5e386ff: only files that do not shape A-ROLE or A-CA
  src/mal_copilot/evaluation/suite.py   | 264 ++++++++++++++++++++++++++++++++++
  4 files changed, 305 insertions(+), 2 deletions(-)
 ```
+
+## Confirmation by offline replay (18 December 2026)
+
+`git worktree add /tmp/wt168 168f143`, then in `/tmp/wt168`: `uv sync --all-extras` and
+`uv run python <repo>/eval/tools/replay_export.py <unpacked export> --malc <copy of the bundled malc>`.
+Inputs: the export archives A-ROLE.zip (sha256 77c6640d355e…c1d7) and A-CAL.zip (sha256 160e7c89db7c…4fb981)
+as downloaded on 17 December 2026. Exit code 0 for both (everything identical).
+
+### A-ROLE
+
+```json
+{
+ "experiment_id": "A-ROLE",
+ "generation_identical": 15,
+ "generation_units": 15,
+ "judge_answers_unused": 0,
+ "judge_calls_replayed": 45,
+ "manifest_hash": "3d1fc2cbf0dbd6c2c7019580d812121ad715860f30c785d5667d76551efd9898",
+ "score_records_differing": [],
+ "score_records_extra": [],
+ "score_records_identical": 90,
+ "score_records_missing": [],
+ "score_records_replayed": 90,
+ "score_records_stored": 90,
+ "skipped_scorers": [
+  "cost"
+ ]
+}
+```
+
+### A-CAL
+
+```json
+{
+ "experiment_id": "A-CAL",
+ "generation_identical": 0,
+ "generation_units": 0,
+ "judge_answers_unused": 0,
+ "judge_calls_replayed": 81,
+ "manifest_hash": "0fde16a1c31f8f8af9789152c8843b3d1c274212ed5090e03fe70866c28dae4a",
+ "score_records_differing": [],
+ "score_records_extra": [],
+ "score_records_identical": 30,
+ "score_records_missing": [],
+ "score_records_replayed": 30,
+ "score_records_stored": 30,
+ "skipped_scorers": []
+}
+```
+
+Per unit (A-ROLE): recorded and replayed sha256 of the final `mal_source` and the validator outcome.
+
+| Unit | sha256 (recorded = replayed) | Outcome |
+|---|---|---|
+| R\|gemini\|1 | 3f2de8c3fa0bad4c… = | failed_validation / failed_validation |
+| R\|gemini\|2 | 4617aea54711d98a… = | passed / passed |
+| R\|gemini\|3 | c248cd7c89f96db0… = | failed_validation / failed_validation |
+| R\|gemini\|4 | 1fbbb3bc2ff8fd2b… = | failed_validation / failed_validation |
+| R\|gemini\|5 | be0634a6e77ac364… = | failed_validation / failed_validation |
+| R\|anthropic\|1 | 0d91f2f7d2c033e6… = | passed / passed |
+| R\|anthropic\|2 | e14f226d07ed9d5b… = | failed_validation / failed_validation |
+| R\|anthropic\|3 | 65e64c00acee43c1… = | passed / passed |
+| R\|anthropic\|4 | b2c09e5a99f7a4a5… = | passed / passed |
+| R\|anthropic\|5 | 77ccab407d73ac3c… = | passed / passed |
+| R\|openai\|1 | 278d2d4e4c56c248… = | passed / passed |
+| R\|openai\|2 | efe980208a0e546c… = | passed / passed |
+| R\|openai\|3 | 5193d4a1615964fb… = | passed / passed |
+| R\|openai\|4 | b9458bfc659d05f2… = | passed / passed |
+| R\|openai\|5 | 1f63506c5e297674… = | passed / passed |
+
+**Negative control** (same command, after adding one space to `eval/prompts/requirements/prompt.txt` and
+removing the role swap in `evaluation/baseline.py` of the worktree, then restoring both): 0/15 units
+identical, 75/90 score records differ (60 `requirements`, 15 `compiler`; the 15 `legacy_defects` records read the raw
+answer before the role swap and stay equal). The replay
+therefore detects a change of prompt or processing.
