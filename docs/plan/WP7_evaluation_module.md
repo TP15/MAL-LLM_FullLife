@@ -388,6 +388,11 @@ frontend/src/routes/eval/…
   zip written to a spooled file and streamed.
   *Check:* `tests/unit/test_match_manifest_commit.py`, `test_experiment_lifecycle_over_the_api` (no
   `Content-Length` on the export).
+- [x] **M35 Offline replay confirms the commit of A-ROLE/A-CAL (D-082).** `eval/tools/replay_export.py`
+  replays an unpacked export on the checked-out code (recorded answers as fixtures, stored judge answers) and
+  compares artifact sha256, score records and judge call records; result for 168f143 in
+  `docs/notes/commit_reconstruction_A-ROLE_A-CAL.md`.
+  *Check:* `tests/unit/test_replay_export.py` (identical replay; a changed judge prompt is detected).
 
 ## 8. Definition of done
 M1–M9 ticked; the six use cases (D-079) runnable from UI and CLI with the fake provider; tables A and B
