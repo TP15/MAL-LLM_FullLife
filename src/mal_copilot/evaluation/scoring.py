@@ -23,6 +23,7 @@ from mal_copilot.evaluation.judges import JudgeCaller, judge_family
 from mal_copilot.evaluation.models import ExperimentDoc, ScoreRecord, Unit
 from mal_copilot.evaluation.scorers import SCORERS, JudgeSession, ScoreOutput, Scorer, ScoringEnv, Target
 from mal_copilot.lco.models import ArtifactKind, StageId
+from mal_copilot.llm.providers import preload_sdks
 
 if TYPE_CHECKING:
     from mal_copilot.evaluation.experiments import ExperimentEngine
@@ -106,6 +107,7 @@ def score_experiment(
     offline: bool = False,
 ) -> list[ScoreRecord]:
     """Apply the scorers to all finished units; returns the records of this call (stored or kept)."""
+    preload_sdks()  # judges run in parallel threads: no concurrent first import of the SDKs (D-084)
     doc = engine.get(experiment_id)
     spec = doc.manifest.spec
     judge_ids = judges if judges is not None else spec.judges

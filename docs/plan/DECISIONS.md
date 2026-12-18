@@ -842,3 +842,23 @@ Cloud Run rejects a buffered HTTP/1 response above 32 MiB, which the browser rep
 the lifecycle experiments (B-ADH: 45 runs with all blobs) exceed that. The archive is now written to a spooled
 temporary file (memory up to 8 MiB, then disk) and streamed in 1 MiB chunks without `Content-Length`. The
 content and the byte-identical determinism of the archive are unchanged.
+
+### D-084 No blocking work on the event loop; idle shutdown of the single instance — ACCEPTED (owner report, December 2026)
+Owner report: the deployed server "keeps interrupting / timing out". Two causes in the prototype, not in the
+Cloud Run limits (timeout 3600 s, max-instances 1, CPU always allocated are correct):
+(1) Some `async def` handlers ran blocking work directly on the event loop of the single uvicorn process:
+the legacy `/generate-mal` (LLM calls and malc, minutes), `/v1/runs/{id}/images` (vision LLM call),
+`/v1/toolbox/validate|analyze` (CPU-bound analysis) and `/v1/runs/import` (bucket writes). While one of them
+ran, every other request of every user, including UI polling, waited and could time out in the browser.
+Decision: such work runs in the thread pool (`run_in_threadpool`), as the `def` handlers already do.
+(2) With `--min-instances 0` Cloud Run may shut down an instance after up to 15 minutes without requests,
+even with instance-based billing; an experiment in the background worker (D-048) then becomes `interrupted`
+when nobody keeps the experiment page open. Decision: `deploy/deploy.sh` takes `MIN_INSTANCES` (default 0,
+no idle cost) and `MEMORY` (default 2Gi); set `MIN_INSTANCES=1` for evaluation campaigns. A durable job queue
+remains out of scope (D-048).
+(3) The owner's logs also showed `scorer requirements failed ...: partially initialized module 'httpx' has no
+attribute 'TimeoutException' (most likely due to a circular import)`: the judges run in parallel threads and
+each provider client imports its SDK lazily, so the first calls imported `httpx` concurrently and Python's
+import-deadlock detection handed one thread a half-initialised module. Decision: `preload_sdks()` imports the
+installed SDKs once in the calling thread; the API calls it at start, the experiment run and the scoring
+before they start threads.
