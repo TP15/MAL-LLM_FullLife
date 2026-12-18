@@ -15,7 +15,7 @@ factors:
   pipeline: [copilot, baseline]
   retrieval: ["off"]
 models:
-  gemini: gemini-4-argon
+  gemini: gemini-4-carbon  # D-081: gemini-4-argon is closed to new users (404)
 repetitions: 3
 scorers: [compiler, expert, cost]
 judges: [gemini, anthropic, openai]

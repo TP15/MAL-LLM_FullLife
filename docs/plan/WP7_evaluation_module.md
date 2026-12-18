@@ -383,6 +383,10 @@ frontend/src/routes/eval/…
   *Check:* `tests/unit/test_eval_tables.py` (golden A, B, C, P, D), `tests/unit/test_eval_lifecycle.py`,
   `test_templates_are_the_six_use_cases`, `test_baseline_rolefix_puts_the_roles_on_the_notebook_side`,
   `test_silent_defect_counts`, `test_templates_follow_the_protocol`.
+- [x] **M33 Paper evaluation with one button (D-080).** **Run paper evaluation** on `/eval` with use-case
+  selection, pilots only and offline options; `GET /v1/eval/suite`, `POST /v1/eval/suite/start|stop`, CLI
+  `eval suite`; protocol order, finished experiments skipped, progress banner with Stop.
+  *Check:* `tests/unit/test_eval_suite.py`, `frontend/e2e/paper-suite.spec.ts`.
 - [x] **M34 Commit reconstruction for A-ROLE/A-CAL (D-082); streamed exports (D-083).**
   `eval/tools/match_manifest_commit.py` lists the commits that match all prompt hashes of a manifest; export
   zip written to a spooled file and streamed.

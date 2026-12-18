@@ -237,6 +237,14 @@ The **project switcher** at the top of every page (D-053) scopes the evaluation:
 lists only its experiments and a new experiment puts all its runs into that project; with "All projects" every
 experiment is listed and a new one gets its own project `eval-<id>` as before.
 
+**Run paper evaluation** (above the list, D-080) runs the use cases of the paper in one go, one after the other
+in the order of the protocol (A-CAL, A-SYN, A-ROLE, A-SEM, B-ADH, B-OVR). The dialog selects the use cases
+(all by default), **Pilots only** and **Offline** (fake generators and judges). Each use case uses the
+experiment with its own ID: missing ones are created from the template, finished ones are skipped, others are
+resumed. A banner above the list shows the progress per use case and a **Stop** button (pauses the current
+experiment). The suite stops at the first experiment that does not finish; start it again to continue. The
+protocol's checks after each pilot are not automated: read them before starting the full batch.
+
 **Evaluation** lists the experiments with status and progress; a row opens the experiment's own page
 (`/eval/<id>?tab=<tab>&unit=<unit>`), so a bookmark, a reload or the way back from a run keeps it (D-075). Its
 header shows status, cases, conditions and judges, a link to all its runs, the progress (finished units out of
@@ -290,6 +298,8 @@ uv run mal-copilot eval run A-ROLE --budget-tokens 2000000     # full batch with
 uv run mal-copilot eval table A-SYN --table A --also A-ROLE --rescored A-CAL --format tex   # table
 uv run mal-copilot eval export A-SYN                           # zip
 uv run mal-copilot eval run B-ADH --fake                       # offline with the recorded fixtures
+uv run mal-copilot eval suite --pilot                          # pilots of all six use cases, protocol order
+uv run mal-copilot eval suite                                  # the paper's evaluation, finished ones skipped
 ```
 
 Deployment note: on Cloud Run the service must run with `--no-cpu-throttling` (set in `deploy/deploy.sh`),

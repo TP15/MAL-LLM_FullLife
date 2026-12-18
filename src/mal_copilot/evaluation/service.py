@@ -19,6 +19,7 @@ from mal_copilot.evaluation.judges import agreement
 from mal_copilot.evaluation.models import Budget, ExperimentDoc
 from mal_copilot.evaluation.scoring import current_records, score_experiment
 from mal_copilot.evaluation.store import EvalStore, build_kv
+from mal_copilot.evaluation.suite import PaperSuite
 from mal_copilot.evaluation.tables import Format, TableId, build_table
 from mal_copilot.llm.call_record import read_record
 from mal_copilot.llm.factory import has_credentials
@@ -49,6 +50,7 @@ class EvaluationService:
         self, settings: Settings, repo: LCORepository, blobs: BlobStore, store: EvalStore | None = None
     ):
         self.engine = ExperimentEngine(settings, repo, blobs, store or EvalStore(build_kv(settings)))
+        self.suite = PaperSuite(self.engine)
 
     @property
     def settings(self) -> Settings:
@@ -138,6 +140,43 @@ class EvaluationService:
         needed |= {"fake" if j.startswith("fake") else j for j in doc.manifest.spec.judges}
         available = self.providers(keys)
         return sorted(p for p in needed if not available.get(p, False))
+
+    # ---- the paper's evaluation in one go (D-080) ------------------------------------------------------
+
+    def suite_status(self) -> dict[str, Any]:
+        doc = self.suite.status()
+        out = doc.model_dump(mode="json", exclude={"worker"})
+        templates = {t.id: t for t in self.engine.templates()}
+        for step in out["steps"]:
+            t = templates.get(step["template"])
+            step["title"] = t.title if t else step["template"]
+        return out
+
+    def suite_start(
+        self,
+        templates: list[str] | None = None,
+        pilot: bool = False,
+        fake: bool = False,
+        project_id: str | None = None,
+        keys: dict[str, SecretStr] | None = None,
+        background: bool = True,
+    ) -> dict[str, Any]:
+        """Run the selected use cases (default: all six) in protocol order; finished ones are skipped."""
+        chosen = self.suite.plan(templates)
+        if project_id:
+            self.engine.projects.get(project_id)  # unknown project fails before anything starts
+        available = self.providers(keys)
+        missing = sorted(p for p in self.suite.needed_providers(chosen, fake) if not available.get(p, False))
+        if missing:
+            from mal_copilot.evaluation.experiments import ExperimentError
+
+            raise ExperimentError(f"no credentials for {', '.join(missing)}", "PROVIDER_NOT_CONFIGURED")
+        self.suite.start(chosen, pilot, fake, project_id, keys, background)
+        return self.suite_status()
+
+    def suite_stop(self) -> dict[str, Any]:
+        self.suite.stop()
+        return self.suite_status()
 
     def pause(self, experiment_id: str) -> dict[str, Any]:
         return self.status_of(self.engine.pause(experiment_id))

@@ -606,6 +606,29 @@ export interface EvalLogEntry {
   message: string;
 }
 
+/** One use case of the paper's evaluation run (D-080). */
+export interface EvalSuiteStep {
+  template: string;
+  experiment_id: string;
+  title: string;
+  outcome: "pending" | "running" | "finished" | "skipped" | "stopped" | "failed";
+  message: string;
+}
+
+/** The paper's evaluation in one go: every use case in protocol order (GET /v1/eval/suite, D-080). */
+export interface EvalSuite {
+  status: "idle" | "running" | "finished" | "stopped" | "interrupted";
+  pilot: boolean;
+  fake: boolean;
+  project_id: string | null;
+  message: string;
+  current: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  stop_requested: boolean;
+  steps: EvalSuiteStep[];
+}
+
 export interface EvalExperiment {
   id: string;
   /** Project that holds the runs of this experiment (D-049). */

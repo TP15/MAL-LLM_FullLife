@@ -816,6 +816,33 @@ templates.
   ≥ 95 % marked non-discriminating, reported not removed), D (B-OVR criteria i–iii with the artifact_only level
   from a B-ADH companion). The lifecycle fixtures of L1–L3 are renumbered for the reference decisions.
 
+### D-080 The paper's evaluation starts with one button — ACCEPTED (owner, December 2026; refines D-075, D-079)
+- **Context:** the six use cases (D-079) had to be created and started one by one, each waiting for the
+  previous one. The owner asked for one button that runs the whole evaluation of the paper.
+- **Decision:** **Run paper evaluation** on the experiment list (`POST /v1/eval/suite/start`, CLI
+  `eval suite`) runs the selected use cases (default all six) one after the other in the order of the protocol
+  §5: A-CAL, A-SYN, A-ROLE, A-SEM, B-ADH, B-OVR. Each uses the experiment with the template's ID: it is created
+  from the unchanged template if missing, skipped if `finished`, otherwise run (or resumed) exactly like
+  Start, scorers and judges included. Options: pilots only; offline (fake generators and judges for
+  experiments the suite creates). Credentials of all selected use cases are checked before anything starts.
+  The suite stops at the first experiment that does not finish (paused, cancelled, error); **Stop** pauses the
+  current experiment. Starting again continues, because finished units are not run again. The state is one
+  document `eval_suite.json`; a suite whose worker is gone shows `interrupted`. No template, probe or counting
+  rule changes; the protocol's human checks after each pilot stay with the owner, the suite only saves the
+  clicks between them.
+
+### D-081 A-SEM generates with gemini-4-carbon instead of gemini-4-argon — ACCEPTED (owner, December 2026; refines D-079)
+- **Context:** the first full A-SEM run (17 December 2026) failed on every unit: Google answers
+  `404 NOT_FOUND` for `gemini-4-argon` ("no longer available to new users") and names `gemini-4-carbon` as the
+  replacement. No A-SEM unit produced an artefact, so no result is known when the model changes.
+- **Decision:** A-SEM pins `gemini-4-carbon` (stable, non-preview; selectable since D-056) for both pipelines,
+  copilot and historical baseline. Everything else in A-SEM is unchanged.
+- **Comparability:** A-SEM compares copilot and baseline with the same model inside the experiment, so its
+  claim is unaffected. A-SYN and A-ROLE (Run2-Prep) use the main model of each provider family, never argon,
+  so they stay as they are. The published ER 2025 F1 values were calibration only (A-CAL) and are not compared
+  model for model. An A-SEM experiment created before this change keeps `gemini-4-argon` in its stored spec and
+  must be deleted and created again from the template.
+
 ### D-082 A-ROLE and A-CAL kept with a commit reconstructed from the prompt hashes — ACCEPTED (owner, 18 December 2026; deviation from the protocol §3)
 The final A-ROLE and A-CAL experiments (both finished on 17 December 2026) were created by an image built
 without `GIT_COMMIT`, so their manifests say `commit: null`. The protocol (§3, written before the runs) says such

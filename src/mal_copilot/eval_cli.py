@@ -175,3 +175,14 @@ def eval_delete(
     if not yes:
         typer.confirm(f"Delete experiment {experiment} with all its runs and scores?", abort=True)
     _echo(_service().delete(experiment))
+
+
+@eval_app.command("suite")
+def eval_suite(
+    templates: list[str] | None = typer.Argument(None, help="use cases (default: all six, protocol order)"),
+    pilot: bool = typer.Option(False, "--pilot", help="only the pilot of every use case"),
+    fake: bool = FAKE,
+) -> None:
+    """Run the paper's evaluation: every use case in protocol order, finished ones skipped (D-080)."""
+    s = _service("fake" if fake else None)
+    _echo(s.suite_start(templates or None, pilot=pilot, fake=fake, background=False))

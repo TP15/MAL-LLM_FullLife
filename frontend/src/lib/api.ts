@@ -10,6 +10,7 @@ import type {
   EvalDryRun,
   EvalExperiment,
   EvalJudges,
+  EvalSuite,
   EvalTable,
   EvalTemplate,
   BaseLanguagePreview,
@@ -185,6 +186,11 @@ export const evalApi = {
     request<EvalExperiment[]>(project ? `/v1/eval/experiments?project=${encodeURIComponent(project)}` : "/v1/eval/experiments"),
   create: (template: string, experimentId: string | null, overrides: Record<string, unknown>, projectId: string | null = null) =>
     request<EvalExperiment>("/v1/eval/experiments", { json: { template, experiment_id: experimentId, overrides, project_id: projectId } }),
+  /** The paper's evaluation: all use cases in protocol order, finished ones skipped (D-080). */
+  suite: () => request<EvalSuite>("/v1/eval/suite"),
+  startSuite: (body: { templates: string[]; pilot: boolean; fake: boolean; project_id: string | null }, headers: Record<string, string>) =>
+    request<EvalSuite>("/v1/eval/suite/start", { json: body, headers }),
+  stopSuite: () => request<EvalSuite>("/v1/eval/suite/stop", { method: "POST" }),
   logUrl: (id: string) => `${exp(id)}/log`,
   dryRun: (id: string, pilot: boolean) => request<EvalDryRun>(`${exp(id)}/dry-run`, { json: { pilot } }),
   start: (id: string, pilot: boolean, budget: { tokens: number | null; currency: number | null } | null, headers: Record<string, string>) =>
