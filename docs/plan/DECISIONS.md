@@ -815,3 +815,30 @@ templates.
 - **Tables:** A (case R), B (per judge), C (B-ADH with H1/H2 rows), P (probes per context mode, artifact_only
   ≥ 95 % marked non-discriminating, reported not removed), D (B-OVR criteria i–iii with the artifact_only level
   from a B-ADH companion). The lifecycle fixtures of L1–L3 are renumbered for the reference decisions.
+
+### D-082 A-ROLE and A-CAL kept with a commit reconstructed from the prompt hashes — ACCEPTED (owner, 18 December 2026; deviation from the protocol §3)
+The final A-ROLE and A-CAL experiments (both finished on 17 December 2026) were created by an image built
+without `GIT_COMMIT`, so their manifests say `commit: null`. The protocol (§3, written before the runs) says such
+an experiment is not used. The owner decided to keep both instead of rerunning them, because the commit can be
+reconstructed deterministically and the results were reviewed before this decision only for plausibility, not
+selected by outcome.
+- **Reconstruction:** `eval/tools/match_manifest_commit.py` compares the 45 `prompt_hashes` of a manifest with
+  every commit of a range (`git show` + sha256, no model). Both manifests match exactly the same commits:
+  e195654, b4815de, 1618c43, 34976ec, 168f143 on main and ebf9010, 5e386ff on the branch of D-080/D-081.
+  The pipeline `baseline_rolefix`, the scorer `legacy_defects` and the templates A-ROLE/A-CAL exist only from
+  1618c43 on, which leaves 1618c43 … 5e386ff. Between these commits nothing that shapes A-ROLE or A-CAL changed
+  (`src/mal_copilot/evaluation`: only `service.py`/`suite.py` of the one-button suite; `eval/experiments`: only
+  the B-ADH and A-SEM templates). The results are therefore cited with **commit 168f143 (reconstructed, D-082)**;
+  the tool output is kept in `docs/notes/commit_reconstruction_A-ROLE_A-CAL.md`.
+- **Limits, reported in the paper's validity section:** the prompt hashes do not cover the evaluation code
+  itself; the bound on it comes from the git history above, not from the manifest. Models are recorded in the
+  manifest as before (`gemini-3.1-pro-preview`, `claude-opus-5-5`, `gpt-5.5-2026-04-23`).
+- **From now on** the rule of §3 stands: deploy only with `deploy/deploy.sh` (sets `GIT_COMMIT`); the pilot
+  check of §5 looks at `commit` before the full run. A further experiment without commit needs its own ADR.
+
+### D-083 Experiment exports are streamed — ACCEPTED (December 2026; refines FR-14)
+`GET /v1/eval/experiments/{id}/export` built the whole zip in memory and returned it with a `Content-Length`.
+Cloud Run rejects a buffered HTTP/1 response above 32 MiB, which the browser reports as "site wasn't available";
+the lifecycle experiments (B-ADH: 45 runs with all blobs) exceed that. The archive is now written to a spooled
+temporary file (memory up to 8 MiB, then disk) and streamed in 1 MiB chunks without `Content-Length`. The
+content and the byte-identical determinism of the archive are unchanged.
