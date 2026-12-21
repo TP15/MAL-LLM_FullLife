@@ -15,6 +15,12 @@ after results are known needs a new ADR that says why. Decisions: D-043, D-066 t
 | **A-CAL** (Q2b) | Z1 | How do the current judges score the original ER 2025 outputs (stage a)? | R, T1–T5 | 7 (R: Base-LLM and MAL-LLM output; T1–T5), no generation |
 | **B-ADH** (Q6) | Z2 | Do stages 2 and 3 follow the decisions better with the full LCO context? | L1–L3 | {full, artifact_only, no_decisions} × 5 = 45 |
 | **B-OVR** (Q7) | Z2, Z3 | Does a decision overridden at the gate still act after stages 2–3 are regenerated? | L1–L3 | full + override × 5 = 15 |
+| **B-DOC** (follow-up, D-085) | Z2 | Does the LCO context help once the language no longer documents itself? | L1–L3 | {full, artifact_only, no_decisions} × 3 = 27 |
+| **B-DOC-OVR** (follow-up, D-085) | Z2, Z3 | Does a gate override act when the language no longer documents itself? | L1–L3 | full + override × 3 = 9 |
+
+B-DOC and B-DOC-OVR were added **after** the results of B-ADH and B-OVR were known (D-085). They are a
+follow-up that tests one explanation of those results, not part of the protocol fixed before them; the paper
+labels them as such. Their hypotheses are fixed in the templates before their first run.
 
 No claim is made on which model is best. Models are varied only where that secures a claim: A-SYN and A-ROLE
 (three families, because the result of the old representation depends on the model).
@@ -39,6 +45,7 @@ No claim is made on which model is best. Models are varied only where that secur
 | ExPerT alignment | `combined`, once over all matched evidence, as in ER 2025 (D-066) |
 | Unit scheduling | A-SYN and A-ROLE sequential (time per method is reported); elsewhere one unit per provider at a time |
 | Stage 1 in B-ADH / B-OVR | The case's reference language with its reference decisions (`fixed_stage: reference`), so stages 2 and 3 can be compared against the references |
+| Stage 1 in B-DOC / B-DOC-OVR | The same, with every `user info` of the language removed (`reference_documentation: stripped`, D-085); repetitions 3 |
 | Manifest | Must contain the commit. An experiment created without one is not used (exception after the runs: A-ROLE and A-CAL with a reconstructed commit confirmed by offline replay, D-082). |
 
 ## 4. Counting rules
@@ -94,6 +101,26 @@ No claim is made on which model is best. Models are varied only where that secur
   same probe in B-ADH.
 - (iii) The regenerated report cites the replacement; reports without any citation are counted.
 
+### B-DOC and B-DOC-OVR (follow-up, D-085; tables C, P and D)
+- Identical to B-ADH and B-OVR (cases, frozen probes, reference decisions, context modes, main model) except
+  that the shared stage 1 is the reference language with every `user info` removed. Element names, steps,
+  distributions, defenses and associations are unchanged (checked by test).
+- Without user info the stage-1 approval asks the cheap model for a glossary of every element (D-019). It is
+  in the context of full and no_decisions, not of artifact_only. So full − no_decisions is the contribution of
+  the recorded decisions and no_decisions − artifact_only that of the model-written glossary and digest.
+- **Pre-registered** (template and table footer): H-DOC1, in at least one case full exceeds artifact_only by
+  more than the range of both conditions; H-DOC2, per case the artifact_only adherence of B-DOC is below that
+  of B-ADH; H-DOC3, no_decisions lies between. B-DOC-OVR: (i) as B-OVR; (ii) per case the counter-convention
+  holds at least as often as in B-OVR; (iii) as B-OVR. A null result is reported as a result.
+- Read B-DOC next to B-ADH (same table layout) and B-DOC-OVR next to B-OVR, with B-DOC as companion of table D.
+
+### Descriptive measurement: info fields of MAL languages (D-085)
+- `eval/tools/measure_info_fields.py` counts, per language, the assets, attack steps, defenses and associations
+  with a non-empty `user info`, `developer info` or `modeler info` (compiled with mal-toolbox; public languages
+  pinned to a commit; languages that include coreLang are counted without the coreLang elements). Output:
+  `eval/measurements/info_fields.json`, discussed in `docs/notes/info_fields.md`. It counts presence, not
+  whether an info field states a design rationale.
+
 ### All use cases
 - **Failed generation:** a harness failure (HTTP, rejected parameter, exhausted budget) is repeated after the
   cause is fixed; anything the model returned counts.
@@ -110,6 +137,9 @@ No claim is made on which model is best. Models are varied only where that secur
    (no `not_applicable`) and look at their discrimination (the probes are frozen; a probe that turns out not
    applicable is a defect and needs an ADR to change). Then B-ADH in full.
 6. **B-OVR** in full, table D with B-ADH as companion; check the L3 reports for citations.
+7. **B-DOC** pilot (L1–L3 × {full, artifact_only} × 1): check that the stage-1 run of each case has no
+   `user info` and a glossary from the cheap model; then B-DOC in full. **B-DOC-OVR** in full, table D with
+   B-DOC as companion.
 
 ## 6. Validity threats
 

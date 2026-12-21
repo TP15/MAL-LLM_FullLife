@@ -6,7 +6,7 @@ test("run the paper evaluation from the experiment list", async ({ page }) => {
   await page.goto("/eval");
   await page.getByRole("button", { name: "Run paper evaluation" }).click();
   const dialog = page.getByRole("dialog");
-  for (const id of ["A-ROLE", "A-SEM", "B-ADH", "B-OVR"]) await dialog.getByRole("checkbox", { name: id, exact: true }).uncheck();
+  for (const id of ["A-ROLE", "A-SEM", "B-ADH", "B-OVR", "B-DOC", "B-DOC-OVR"]) await dialog.getByRole("checkbox", { name: id, exact: true }).uncheck();
   await dialog.getByLabel(/Pilots only/).check();
   await dialog.getByLabel(/Offline: fake generators/).check();
   await dialog.getByRole("button", { name: "Start pilots (2)" }).click();

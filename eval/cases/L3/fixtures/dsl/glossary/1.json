@@ -1,0 +1,168 @@
+{
+ "definitions": [
+  {
+   "element": "AccessToken",
+   "definition": "Offline placeholder definition of AccessToken (fake provider)."
+  },
+  {
+   "element": "AccessToken.steal",
+   "definition": "Offline placeholder definition of AccessToken.steal (fake provider)."
+  },
+  {
+   "element": "AccessToken.use",
+   "definition": "Offline placeholder definition of AccessToken.use (fake provider)."
+  },
+  {
+   "element": "Branch",
+   "definition": "Offline placeholder definition of Branch (fake provider)."
+  },
+  {
+   "element": "Branch.#branchProtection",
+   "definition": "Offline placeholder definition of Branch.#branchProtection (fake provider)."
+  },
+  {
+   "element": "Branch.push",
+   "definition": "Offline placeholder definition of Branch.push (fake provider)."
+  },
+  {
+   "element": "Branch.pushBuildScript",
+   "definition": "Offline placeholder definition of Branch.pushBuildScript (fake provider)."
+  },
+  {
+   "element": "BuildScript",
+   "definition": "Offline placeholder definition of BuildScript (fake provider)."
+  },
+  {
+   "element": "BuildScript.modify",
+   "definition": "Offline placeholder definition of BuildScript.modify (fake provider)."
+  },
+  {
+   "element": "CiRunner",
+   "definition": "Offline placeholder definition of CiRunner (fake provider)."
+  },
+  {
+   "element": "CiRunner.executeCode",
+   "definition": "Offline placeholder definition of CiRunner.executeCode (fake provider)."
+  },
+  {
+   "element": "CustomerAgent",
+   "definition": "Offline placeholder definition of CustomerAgent (fake provider)."
+  },
+  {
+   "element": "CustomerAgent.installUpdate",
+   "definition": "Offline placeholder definition of CustomerAgent.installUpdate (fake provider)."
+  },
+  {
+   "element": "Developer",
+   "definition": "Offline placeholder definition of Developer (fake provider)."
+  },
+  {
+   "element": "Developer.targeted",
+   "definition": "Offline placeholder definition of Developer.targeted (fake provider)."
+  },
+  {
+   "element": "ServiceAccount",
+   "definition": "Offline placeholder definition of ServiceAccount (fake provider)."
+  },
+  {
+   "element": "ServiceAccount.abuse",
+   "definition": "Offline placeholder definition of ServiceAccount.abuse (fake provider)."
+  },
+  {
+   "element": "SigningKey",
+   "definition": "Offline placeholder definition of SigningKey (fake provider)."
+  },
+  {
+   "element": "SigningKey.#hsm",
+   "definition": "Offline placeholder definition of SigningKey.#hsm (fake provider)."
+  },
+  {
+   "element": "SigningKey.read",
+   "definition": "Offline placeholder definition of SigningKey.read (fake provider)."
+  },
+  {
+   "element": "SourceCodePlatform",
+   "definition": "Offline placeholder definition of SourceCodePlatform (fake provider)."
+  },
+  {
+   "element": "SourceCodePlatform.authenticate",
+   "definition": "Offline placeholder definition of SourceCodePlatform.authenticate (fake provider)."
+  },
+  {
+   "element": "UpdateServer",
+   "definition": "Offline placeholder definition of UpdateServer (fake provider)."
+  },
+  {
+   "element": "UpdateServer.publishMaliciousUpdate",
+   "definition": "Offline placeholder definition of UpdateServer.publishMaliciousUpdate (fake provider)."
+  },
+  {
+   "element": "UpdateServer.signMaliciousRelease",
+   "definition": "Offline placeholder definition of UpdateServer.signMaliciousRelease (fake provider)."
+  },
+  {
+   "element": "UpdateServer.uploadRelease",
+   "definition": "Offline placeholder definition of UpdateServer.uploadRelease (fake provider)."
+  },
+  {
+   "element": "Workstation",
+   "definition": "Offline placeholder definition of Workstation (fake provider)."
+  },
+  {
+   "element": "Workstation.compromise",
+   "definition": "Offline placeholder definition of Workstation.compromise (fake provider)."
+  },
+  {
+   "element": "Workstation.installExtension",
+   "definition": "Offline placeholder definition of Workstation.installExtension (fake provider)."
+  },
+  {
+   "element": "assoc:BranchContent",
+   "definition": "Offline placeholder definition of assoc:BranchContent (fake provider)."
+  },
+  {
+   "element": "assoc:EnvironmentSecret",
+   "definition": "Offline placeholder definition of assoc:EnvironmentSecret (fake provider)."
+  },
+  {
+   "element": "assoc:Execution",
+   "definition": "Offline placeholder definition of assoc:Execution (fake provider)."
+  },
+  {
+   "element": "assoc:Hosting",
+   "definition": "Offline placeholder definition of assoc:Hosting (fake provider)."
+  },
+  {
+   "element": "assoc:ReleaseSigning",
+   "definition": "Offline placeholder definition of assoc:ReleaseSigning (fake provider)."
+  },
+  {
+   "element": "assoc:RunsAs",
+   "definition": "Offline placeholder definition of assoc:RunsAs (fake provider)."
+  },
+  {
+   "element": "assoc:TokenAccess",
+   "definition": "Offline placeholder definition of assoc:TokenAccess (fake provider)."
+  },
+  {
+   "element": "assoc:TokenOwnership",
+   "definition": "Offline placeholder definition of assoc:TokenOwnership (fake provider)."
+  },
+  {
+   "element": "assoc:TokenStorage",
+   "definition": "Offline placeholder definition of assoc:TokenStorage (fake provider)."
+  },
+  {
+   "element": "assoc:UpdateChannel",
+   "definition": "Offline placeholder definition of assoc:UpdateChannel (fake provider)."
+  },
+  {
+   "element": "assoc:UploadPermission",
+   "definition": "Offline placeholder definition of assoc:UploadPermission (fake provider)."
+  },
+  {
+   "element": "assoc:Usage",
+   "definition": "Offline placeholder definition of assoc:Usage (fake provider)."
+  }
+ ]
+}

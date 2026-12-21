@@ -35,10 +35,10 @@ def q1(engine):
     return engine.run("q1-test")
 
 
-def test_templates_are_the_six_use_cases(engine):
-    """D-079: the evaluation is rebuilt around six use cases; the Q templates are gone."""
+def test_templates_are_the_use_cases(engine):
+    """D-079: six use cases replace the Q templates; B-DOC and B-DOC-OVR are their ablations (D-085)."""
     ids = [t.id for t in engine.templates()]
-    assert ids == ["A-CAL", "A-ROLE", "A-SEM", "A-SYN", "B-ADH", "B-OVR"]
+    assert ids == ["A-CAL", "A-ROLE", "A-SEM", "A-SYN", "B-ADH", "B-DOC-OVR", "B-DOC", "B-OVR"]
     spec = {t.id: t for t in engine.templates()}
     assert spec["A-SYN"].factors.provider == ["gemini", "anthropic", "openai"]
     assert spec["A-ROLE"].factors.pipeline == ["baseline_rolefix"]
@@ -50,6 +50,15 @@ def test_templates_are_the_six_use_cases(engine):
     ]
     assert spec["B-ADH"].fixed_stage == spec["B-OVR"].fixed_stage == "reference"
     assert spec["B-ADH"].hypotheses and spec["B-OVR"].perturbation == "override_reference_decision"
+    # D-085: B-DOC / B-DOC-OVR = B-ADH / B-OVR on the reference language without user info
+    for doc, base in (("B-DOC", "B-ADH"), ("B-DOC-OVR", "B-OVR")):
+        assert (
+            spec[doc].reference_documentation == "stripped" and spec[base].reference_documentation == "as_is"
+        )
+        assert spec[doc].factors == spec[base].factors and spec[doc].perturbation == spec[base].perturbation
+        assert spec[doc].cases == spec[base].cases and spec[doc].hypotheses
+    stripped = spec["B-ADH"].model_copy(update={"reference_documentation": "stripped"})
+    assert engine.manifest(stripped, "x").hash != engine.manifest(spec["B-ADH"], "x").hash
     assert all(t.factors.retrieval == ["off"] for t in engine.templates() if t.generation == "stage1")
 
 

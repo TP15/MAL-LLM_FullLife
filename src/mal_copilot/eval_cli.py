@@ -18,7 +18,7 @@ from mal_copilot.evaluation.service import EvaluationService
 from mal_copilot.pipeline import build_storage
 
 eval_app = typer.Typer(
-    help="Evaluation: use cases A-SYN, A-ROLE, A-SEM, A-CAL, B-ADH, B-OVR; scoring, tables (WP7).",
+    help="Evaluation: use cases A-SYN, A-ROLE, A-SEM, A-CAL, B-ADH, B-OVR, B-DOC, B-DOC-OVR; tables (WP7).",
     no_args_is_help=True,
 )
 

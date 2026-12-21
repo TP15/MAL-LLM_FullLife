@@ -49,7 +49,9 @@ def test_cases_templates_and_providers(client):
     text = client.get("/v1/eval/cases/R/files/prompt").text
     assert "IR-2025-0427" in text or len(text) > 100
     assert client.get("/v1/eval/cases/NOPE").json()["code"] == "UNKNOWN_CASE"
-    assert len(client.get("/v1/eval/templates").json()) == 6  # the six use cases (D-079)
+    assert (
+        len(client.get("/v1/eval/templates").json()) == 8
+    )  # six use cases (D-079) + B-DOC, B-DOC-OVR (D-085)
     providers = client.get("/v1/eval/providers", headers={"X-Eval-Key-Openai": "sk-test"}).json()
     assert providers["fake"] is True and providers["openai"] is True
 

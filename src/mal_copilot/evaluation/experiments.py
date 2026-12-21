@@ -167,9 +167,12 @@ class ExperimentEngine:
         conditions = expand_conditions(spec, self.settings)
         providers = sorted({c.provider for c in conditions})
         judge_models = {j: self.judge_model(j) for j in spec.judges}
+        spec_body = spec.model_dump(mode="json")
+        if spec.reference_documentation == "as_is":  # D-085: hashes of earlier experiments stay the same
+            del spec_body["reference_documentation"]
         body: dict[str, Any] = {
             "experiment_id": experiment_id,
-            "spec": spec.model_dump(mode="json"),
+            "spec": spec_body,
             "conditions": [c.model_dump(mode="json") for c in conditions],
             "generator_models": {p: generator_models(p, self.settings) for p in providers},
             "judge_models": judge_models,
@@ -1002,14 +1005,16 @@ class ExperimentEngine:
                 )
                 for d in refs.decisions
             ]
+            stripped = self.get(experiment_id).manifest.spec.reference_documentation == "stripped"
             run_id = open_reference_stage1(
-                reference_copilots(copilots),
+                reference_copilots(copilots, case.id if stripped else None),
                 case,
                 ACTOR,
                 APPROVAL_COMMENT,
                 project_id=self.project_of(experiment_id),
-                name=f"eval {experiment_id} {key} (reference language)",
+                name=f"eval {experiment_id} {key} (reference language{', no user info' if stripped else ''})",
                 decisions=drafts,
+                strip_documentation=stripped,
             )
             tag = EvalTag(
                 experiment_id=experiment_id, case_id=case.id, condition_id=cond.id, repetition=1, unit_id=key

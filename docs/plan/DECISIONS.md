@@ -903,3 +903,37 @@ each provider client imports its SDK lazily, so the first calls imported `httpx`
 import-deadlock detection handed one thread a half-initialised module. Decision: `preload_sdks()` imports the
 installed SDKs once in the calling thread; the API calls it at start, the experiment run and the scoring
 before they start threads.
+
+### D-085 Documentation ablation B-DOC / B-DOC-OVR and info-field measurement — PROPOSED (owner request, 21 December 2026; follow-up after B-ADH and B-OVR)
+B-ADH refuted H1: every probe held in every context mode. The discussion explained this with "the artefact
+carries its own rationale" (the reference languages document every element with `user info`), which was
+untested. Owner request: test this explanation cheaply and measure how much MAL languages document themselves.
+- **B-DOC** = B-ADH and **B-DOC-OVR** = B-OVR with one change: the shared stage 1 is the reference language
+  with every description emptied (`ExperimentSpec.reference_documentation: stripped`; `strip_documentation` in
+  `evaluation/documentation.py`). Element names, steps, distributions, defenses and associations are
+  unchanged (test). Cases, frozen probes, reference decisions, context modes and main model are those of
+  B-ADH / B-OVR. Repetitions 3 (27 + 9 units) instead of 5, to stay near the requested 15–30 units; no_decisions
+  is kept because it separates the decisions from the glossary (next point).
+- **Glossary.** Without user info the stage-1 approval asks the cheap model for a glossary of every element
+  (D-019, normal behaviour for undocumented languages). It is part of the context of full and no_decisions,
+  not of artifact_only. full − no_decisions is therefore the contribution of the recorded decisions,
+  no_decisions − artifact_only that of the model-written glossary and digest. Offline answers:
+  `eval/fixtures/reference_run_undocumented/<case>` and `eval/cases/<case>/fixtures/dsl/glossary/1.json`
+  (placeholders, `eval/tools/build_undocumented_fixtures.py`; the latter is asked for only after the gate-1
+  override of B-DOC-OVR re-approves stage 1).
+- **Status in the paper.** B-DOC and B-DOC-OVR were defined after the B-ADH / B-OVR results were known. They are
+  reported as a follow-up that tests one explanation, not as part of the protocol fixed before the runs; their
+  hypotheses (H-DOC1–3, B-DOC-OVR i–iii) are fixed in the templates before their first run and a null result
+  is reported as a result.
+- **Manifest hashes.** The new spec field is left out of the manifest body when it has its default (`as_is`),
+  so the manifest hashes of existing experiments (B-ADH, B-OVR) do not change and their done units are not
+  rerun.
+- **Info-field measurement.** `eval/tools/measure_info_fields.py` counts assets, attack steps, defenses and
+  associations with a non-empty info field in pinned public MAL languages (coreLang, enterpriseLang,
+  vehicleLang, icsLang, tyrLang, exampleLang; languages that include coreLang without its elements), in the
+  reference languages L1–L3 and in the MAL-LLM outputs of ER 2025. Result and reading in
+  `docs/notes/info_fields.md`: the public languages document 77–100 % of their steps (coreLang mostly with
+  developer info); the MAL-LLM outputs and exampleLang document none. The measurement counts presence, not
+  whether an info field states a rationale.
+- **Paper claims.** None changes before B-DOC has run. The measurement already contradicts the assumption that
+  historical public languages leave info fields empty; the owner decides how the discussion uses it.
