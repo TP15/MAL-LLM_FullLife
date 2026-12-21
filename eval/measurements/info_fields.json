@@ -1,0 +1,701 @@
+{
+  "counted": [
+    "assets",
+    "attack_steps",
+    "defenses",
+    "associations"
+  ],
+  "description": "Elements with a non-empty info field per MAL language (D-085); eval/tools/measure_info_fields.py",
+  "element_kinds": [
+    "assets",
+    "attack_steps",
+    "defenses",
+    "associations",
+    "categories"
+  ],
+  "info_kinds": [
+    "user",
+    "developer",
+    "modeler"
+  ],
+  "languages": [
+    {
+      "comment_lines": 216,
+      "coverage": {
+        "assets": {
+          "any": 19,
+          "developer": 5,
+          "modeler": 4,
+          "total": 19,
+          "user": 19
+        },
+        "associations": {
+          "any": 42,
+          "developer": 1,
+          "modeler": 2,
+          "total": 48,
+          "user": 42
+        },
+        "attack_steps": {
+          "any": 279,
+          "developer": 201,
+          "modeler": 13,
+          "total": 279,
+          "user": 87
+        },
+        "categories": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 6,
+          "user": 0
+        },
+        "defenses": {
+          "any": 38,
+          "developer": 7,
+          "modeler": 18,
+          "total": 38,
+          "user": 37
+        }
+      },
+      "language": "coreLang",
+      "sha256_mal_files": "540d00016a6df8b3934dde90f45325d2e7972c98dbf0fd918c39507c1d5a8b10",
+      "source": "github.com/mal-lang/coreLang@63df37bc8105945e3e5d024d3871052613d8f4a6"
+    },
+    {
+      "comment_lines": 450,
+      "coverage": {
+        "assets": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 24,
+          "user": 0
+        },
+        "associations": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 13,
+          "user": 0
+        },
+        "attack_steps": {
+          "any": 742,
+          "developer": 378,
+          "modeler": 0,
+          "total": 1007,
+          "user": 680
+        },
+        "categories": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 4,
+          "user": 0
+        },
+        "defenses": {
+          "any": 134,
+          "developer": 37,
+          "modeler": 0,
+          "total": 136,
+          "user": 129
+        }
+      },
+      "language": "enterpriseLang",
+      "sha256_mal_files": "b6b7dc59fc7b576d8f00be8aab31b9af0c38716209614c1a19f94bc0d389ba27",
+      "source": "github.com/mal-lang/enterpriseLang@f49c114f8a05cc72b5eb3f0f81b1e70dc01cee3a"
+    },
+    {
+      "comment_lines": 64,
+      "coverage": {
+        "assets": {
+          "any": 31,
+          "developer": 10,
+          "modeler": 0,
+          "total": 35,
+          "user": 28
+        },
+        "associations": {
+          "any": 16,
+          "developer": 1,
+          "modeler": 0,
+          "total": 29,
+          "user": 16
+        },
+        "attack_steps": {
+          "any": 121,
+          "developer": 35,
+          "modeler": 0,
+          "total": 151,
+          "user": 103
+        },
+        "categories": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 0,
+          "user": 0
+        },
+        "defenses": {
+          "any": 14,
+          "developer": 11,
+          "modeler": 0,
+          "total": 16,
+          "user": 14
+        }
+      },
+      "coverage_with_dependency": {
+        "assets": {
+          "any": 50,
+          "developer": 15,
+          "modeler": 4,
+          "total": 54,
+          "user": 47
+        },
+        "associations": {
+          "any": 58,
+          "developer": 2,
+          "modeler": 2,
+          "total": 77,
+          "user": 58
+        },
+        "attack_steps": {
+          "any": 394,
+          "developer": 232,
+          "modeler": 13,
+          "total": 424,
+          "user": 188
+        },
+        "categories": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 9,
+          "user": 0
+        },
+        "defenses": {
+          "any": 49,
+          "developer": 18,
+          "modeler": 17,
+          "total": 51,
+          "user": 48
+        }
+      },
+      "dependency": "coreLang v0.8.0 (3c993a0f7ea85942ec3e71866d48e94102ded2b3)",
+      "language": "vehicleLang",
+      "sha256_mal_files": "ea38d91608e849c8555b891a375772a8fc49578a0dfb30119026b6529d732e81",
+      "source": "github.com/mal-lang/vehicleLang@1eff11ea7b171b76e9d101b79465e13454d613ef"
+    },
+    {
+      "comment_lines": 41,
+      "coverage": {
+        "assets": {
+          "any": 16,
+          "developer": 9,
+          "modeler": 5,
+          "total": 16,
+          "user": 16
+        },
+        "associations": {
+          "any": 18,
+          "developer": 0,
+          "modeler": 0,
+          "total": 18,
+          "user": 18
+        },
+        "attack_steps": {
+          "any": 68,
+          "developer": 24,
+          "modeler": 1,
+          "total": 88,
+          "user": 63
+        },
+        "categories": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 0,
+          "user": 0
+        },
+        "defenses": {
+          "any": 8,
+          "developer": 6,
+          "modeler": 2,
+          "total": 8,
+          "user": 6
+        }
+      },
+      "coverage_with_dependency": {
+        "assets": {
+          "any": 35,
+          "developer": 14,
+          "modeler": 9,
+          "total": 35,
+          "user": 35
+        },
+        "associations": {
+          "any": 60,
+          "developer": 1,
+          "modeler": 2,
+          "total": 66,
+          "user": 60
+        },
+        "attack_steps": {
+          "any": 347,
+          "developer": 225,
+          "modeler": 14,
+          "total": 367,
+          "user": 150
+        },
+        "categories": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 8,
+          "user": 0
+        },
+        "defenses": {
+          "any": 46,
+          "developer": 13,
+          "modeler": 20,
+          "total": 46,
+          "user": 43
+        }
+      },
+      "dependency": "coreLang v1.0.0 (3d783d28784c628b1d0a11f2416e556db5123bc8)",
+      "language": "icsLang",
+      "sha256_mal_files": "1320ebe6747efc4d14f989ee9abcf18361e92490c66ee7ed5a79d321c9826d11",
+      "source": "github.com/mal-lang/icsLang@4f73086b1ca30212817763a017af0392f29abccc"
+    },
+    {
+      "comment_lines": 137,
+      "coverage": {
+        "assets": {
+          "any": 8,
+          "developer": 3,
+          "modeler": 2,
+          "total": 10,
+          "user": 8
+        },
+        "associations": {
+          "any": 26,
+          "developer": 1,
+          "modeler": 2,
+          "total": 30,
+          "user": 26
+        },
+        "attack_steps": {
+          "any": 86,
+          "developer": 61,
+          "modeler": 2,
+          "total": 87,
+          "user": 27
+        },
+        "categories": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 5,
+          "user": 0
+        },
+        "defenses": {
+          "any": 6,
+          "developer": 4,
+          "modeler": 0,
+          "total": 6,
+          "user": 6
+        }
+      },
+      "language": "tyrLang",
+      "sha256_mal_files": "0ba09905c87d9632657b49fd78eac696848097c51d7e1ebdc0801df8ac19a0ef",
+      "source": "github.com/mal-lang/tyrLang@439091ccda73c6c43e3e0a5a4783fa2df93cf59a"
+    },
+    {
+      "comment_lines": 15,
+      "coverage": {
+        "assets": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 3,
+          "user": 0
+        },
+        "associations": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 3,
+          "user": 0
+        },
+        "attack_steps": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 9,
+          "user": 0
+        },
+        "categories": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 1,
+          "user": 0
+        },
+        "defenses": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 1,
+          "user": 0
+        }
+      },
+      "language": "exampleLang",
+      "sha256_mal_files": "f4e3d9664f371c1240727beaa6333ddd970bb28e8850baca3fc1bd1ebbe92a2f",
+      "source": "github.com/mal-lang/exampleLang@3c773b42af67b39c6962245bb05e46ccb5e8b153"
+    },
+    {
+      "comment_lines": 0,
+      "coverage": {
+        "assets": {
+          "any": 8,
+          "developer": 0,
+          "modeler": 0,
+          "total": 8,
+          "user": 8
+        },
+        "associations": {
+          "any": 6,
+          "developer": 0,
+          "modeler": 0,
+          "total": 6,
+          "user": 6
+        },
+        "attack_steps": {
+          "any": 12,
+          "developer": 0,
+          "modeler": 0,
+          "total": 12,
+          "user": 12
+        },
+        "categories": {
+          "any": 3,
+          "developer": 0,
+          "modeler": 0,
+          "total": 3,
+          "user": 3
+        },
+        "defenses": {
+          "any": 4,
+          "developer": 0,
+          "modeler": 0,
+          "total": 4,
+          "user": 4
+        }
+      },
+      "language": "reference L1",
+      "sha256_mal_files": "caf93325332d2c761eff8c22f17cc4dcc407534534b26b2a3196e263036adb13",
+      "source": "eval/cases/L1/references/language.mal"
+    },
+    {
+      "comment_lines": 0,
+      "coverage": {
+        "assets": {
+          "any": 8,
+          "developer": 0,
+          "modeler": 0,
+          "total": 8,
+          "user": 8
+        },
+        "associations": {
+          "any": 7,
+          "developer": 0,
+          "modeler": 0,
+          "total": 7,
+          "user": 7
+        },
+        "attack_steps": {
+          "any": 13,
+          "developer": 0,
+          "modeler": 0,
+          "total": 13,
+          "user": 13
+        },
+        "categories": {
+          "any": 4,
+          "developer": 0,
+          "modeler": 0,
+          "total": 4,
+          "user": 4
+        },
+        "defenses": {
+          "any": 4,
+          "developer": 0,
+          "modeler": 0,
+          "total": 4,
+          "user": 4
+        }
+      },
+      "language": "reference L2",
+      "sha256_mal_files": "f731bc938fdaee173a85b471be7562bea549dbe836ed833a6fe2f43aa5b54dde",
+      "source": "eval/cases/L2/references/language.mal"
+    },
+    {
+      "comment_lines": 0,
+      "coverage": {
+        "assets": {
+          "any": 11,
+          "developer": 0,
+          "modeler": 0,
+          "total": 11,
+          "user": 11
+        },
+        "associations": {
+          "any": 12,
+          "developer": 0,
+          "modeler": 0,
+          "total": 12,
+          "user": 12
+        },
+        "attack_steps": {
+          "any": 16,
+          "developer": 0,
+          "modeler": 0,
+          "total": 16,
+          "user": 16
+        },
+        "categories": {
+          "any": 3,
+          "developer": 0,
+          "modeler": 0,
+          "total": 3,
+          "user": 3
+        },
+        "defenses": {
+          "any": 2,
+          "developer": 0,
+          "modeler": 0,
+          "total": 2,
+          "user": 2
+        }
+      },
+      "language": "reference L3",
+      "sha256_mal_files": "a03f1e829141e67604a4dae344a3c178beca96a2146bf0eedf7c279a70aa33ba",
+      "source": "eval/cases/L3/references/language.mal"
+    },
+    {
+      "comment_lines": 0,
+      "coverage": {
+        "assets": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 5,
+          "user": 0
+        },
+        "associations": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 4,
+          "user": 0
+        },
+        "attack_steps": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 20,
+          "user": 0
+        },
+        "categories": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 2,
+          "user": 0
+        },
+        "defenses": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 12,
+          "user": 0
+        }
+      },
+      "language": "MAL-LLM ER 2025 T1",
+      "sha256_mal_files": "a75964816bf495d9e4dfc334e284d31c5d9ed3e1e2f1d0c733bf8f1c6368dace",
+      "source": "eval/cases/T1/references/mal_llm_er2025.mal"
+    },
+    {
+      "comment_lines": 0,
+      "coverage": {
+        "assets": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 4,
+          "user": 0
+        },
+        "associations": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 4,
+          "user": 0
+        },
+        "attack_steps": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 15,
+          "user": 0
+        },
+        "categories": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 2,
+          "user": 0
+        },
+        "defenses": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 11,
+          "user": 0
+        }
+      },
+      "language": "MAL-LLM ER 2025 T2",
+      "sha256_mal_files": "04a28a53e7bc85bb4b3022903149a53325df6104690fef41ad37f4e9ef083a7c",
+      "source": "eval/cases/T2/references/mal_llm_er2025.mal"
+    },
+    {
+      "comment_lines": 0,
+      "coverage": {
+        "assets": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 19,
+          "user": 0
+        },
+        "associations": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 7,
+          "user": 0
+        },
+        "attack_steps": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 23,
+          "user": 0
+        },
+        "categories": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 3,
+          "user": 0
+        },
+        "defenses": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 9,
+          "user": 0
+        }
+      },
+      "language": "MAL-LLM ER 2025 T3",
+      "sha256_mal_files": "94c115efdaaf849c7b5537a112085c3fbd0992eace7c5087f8220f4627903ade",
+      "source": "eval/cases/T3/references/mal_llm_er2025.mal"
+    },
+    {
+      "comment_lines": 0,
+      "coverage": {
+        "assets": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 6,
+          "user": 0
+        },
+        "associations": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 5,
+          "user": 0
+        },
+        "attack_steps": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 13,
+          "user": 0
+        },
+        "categories": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 4,
+          "user": 0
+        },
+        "defenses": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 6,
+          "user": 0
+        }
+      },
+      "language": "MAL-LLM ER 2025 T4",
+      "sha256_mal_files": "4b622213648f12769672c69cd7852f28ae277a00dce2b5355b760798ed23777a",
+      "source": "eval/cases/T4/references/mal_llm_er2025.mal"
+    },
+    {
+      "comment_lines": 0,
+      "coverage": {
+        "assets": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 3,
+          "user": 0
+        },
+        "associations": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 2,
+          "user": 0
+        },
+        "attack_steps": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 13,
+          "user": 0
+        },
+        "categories": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 3,
+          "user": 0
+        },
+        "defenses": {
+          "any": 0,
+          "developer": 0,
+          "modeler": 0,
+          "total": 6,
+          "user": 0
+        }
+      },
+      "language": "MAL-LLM ER 2025 T5",
+      "sha256_mal_files": "ddde7b768105f1664ced7229d946b735eaa853804dd774c388e52ae628b3ae9b",
+      "source": "eval/cases/T5/references/mal_llm_er2025.mal"
+    }
+  ]
+}

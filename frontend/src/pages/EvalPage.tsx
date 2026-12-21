@@ -49,7 +49,7 @@ export default function EvalPage() {
       <PageHeader
         crumb={project ? `Project · ${project.name}` : "All projects"}
         title="Evaluation"
-        description="Six use cases: A-SYN, A-ROLE, A-SEM, A-CAL (stage 1 against the historical MAL-LLM) and B-ADH, B-OVR (decisions across stages 2 and 3)."
+        description="Six use cases: A-SYN, A-ROLE, A-SEM, A-CAL (stage 1 against the historical MAL-LLM) and B-ADH, B-OVR (decisions across stages 2 and 3), repeated as B-DOC, B-DOC-OVR on the language without user info."
         actions={
           <>
             <RunPaperEvaluationButton experiments={list} projectId={project?.project_id ?? null} />

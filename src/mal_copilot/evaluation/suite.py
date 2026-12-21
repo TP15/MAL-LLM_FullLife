@@ -27,8 +27,9 @@ from mal_copilot.lco.models import utcnow
 
 log = logging.getLogger(__name__)
 
-#: Run order of the protocol (§5): A-CAL needs no generation, B-OVR is read with B-ADH as companion.
-PAPER_ORDER = ("A-CAL", "A-SYN", "A-ROLE", "A-SEM", "B-ADH", "B-OVR")
+#: Run order of the protocol (§5): A-CAL needs no generation, B-OVR is read with B-ADH as companion; B-DOC and
+#: B-DOC-OVR (D-085) repeat B-ADH and B-OVR with the reference language without user info.
+PAPER_ORDER = ("A-CAL", "A-SYN", "A-ROLE", "A-SEM", "B-ADH", "B-OVR", "B-DOC", "B-DOC-OVR")
 SUITE_KEY = "eval_suite.json"
 FAKE_JUDGES = ["fake-a", "fake-b", "fake-c"]
 

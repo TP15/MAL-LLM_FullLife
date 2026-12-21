@@ -1,0 +1,132 @@
+{
+ "definitions": [
+  {
+   "element": "Credentials",
+   "definition": "Offline placeholder definition of Credentials (fake provider)."
+  },
+  {
+   "element": "Credentials.steal",
+   "definition": "Offline placeholder definition of Credentials.steal (fake provider)."
+  },
+  {
+   "element": "Credentials.use",
+   "definition": "Offline placeholder definition of Credentials.use (fake provider)."
+  },
+  {
+   "element": "Data",
+   "definition": "Offline placeholder definition of Data (fake provider)."
+  },
+  {
+   "element": "Data.#encrypted",
+   "definition": "Offline placeholder definition of Data.#encrypted (fake provider)."
+  },
+  {
+   "element": "Data.exfiltrate",
+   "definition": "Offline placeholder definition of Data.exfiltrate (fake provider)."
+  },
+  {
+   "element": "Data.read",
+   "definition": "Offline placeholder definition of Data.read (fake provider)."
+  },
+  {
+   "element": "DomainController",
+   "definition": "Offline placeholder definition of DomainController (fake provider)."
+  },
+  {
+   "element": "Machine",
+   "definition": "Offline placeholder definition of Machine (fake provider)."
+  },
+  {
+   "element": "Machine.#patched",
+   "definition": "Offline placeholder definition of Machine.#patched (fake provider)."
+  },
+  {
+   "element": "Machine.authenticate",
+   "definition": "Offline placeholder definition of Machine.authenticate (fake provider)."
+  },
+  {
+   "element": "Machine.compromise",
+   "definition": "Offline placeholder definition of Machine.compromise (fake provider)."
+  },
+  {
+   "element": "Machine.connect",
+   "definition": "Offline placeholder definition of Machine.connect (fake provider)."
+  },
+  {
+   "element": "Machine.exploitVulnerability",
+   "definition": "Offline placeholder definition of Machine.exploitVulnerability (fake provider)."
+  },
+  {
+   "element": "Machine.login",
+   "definition": "Offline placeholder definition of Machine.login (fake provider)."
+  },
+  {
+   "element": "Network",
+   "definition": "Offline placeholder definition of Network (fake provider)."
+  },
+  {
+   "element": "Network.#segmented",
+   "definition": "Offline placeholder definition of Network.#segmented (fake provider)."
+  },
+  {
+   "element": "Network.access",
+   "definition": "Offline placeholder definition of Network.access (fake provider)."
+  },
+  {
+   "element": "Network.receiveRoutedTraffic",
+   "definition": "Offline placeholder definition of Network.receiveRoutedTraffic (fake provider)."
+  },
+  {
+   "element": "Server",
+   "definition": "Offline placeholder definition of Server (fake provider)."
+  },
+  {
+   "element": "VpnGateway",
+   "definition": "Offline placeholder definition of VpnGateway (fake provider)."
+  },
+  {
+   "element": "VpnGateway.#mfa",
+   "definition": "Offline placeholder definition of VpnGateway.#mfa (fake provider)."
+  },
+  {
+   "element": "VpnGateway.authenticate",
+   "definition": "Offline placeholder definition of VpnGateway.authenticate (fake provider)."
+  },
+  {
+   "element": "VpnGateway.login",
+   "definition": "Offline placeholder definition of VpnGateway.login (fake provider)."
+  },
+  {
+   "element": "Workstation",
+   "definition": "Offline placeholder definition of Workstation (fake provider)."
+  },
+  {
+   "element": "assoc:CredentialAccess",
+   "definition": "Offline placeholder definition of assoc:CredentialAccess (fake provider)."
+  },
+  {
+   "element": "assoc:DataStorage",
+   "definition": "Offline placeholder definition of assoc:DataStorage (fake provider)."
+  },
+  {
+   "element": "assoc:EmbeddedCredentials",
+   "definition": "Offline placeholder definition of assoc:EmbeddedCredentials (fake provider)."
+  },
+  {
+   "element": "assoc:NetworkAccess",
+   "definition": "Offline placeholder definition of assoc:NetworkAccess (fake provider)."
+  },
+  {
+   "element": "assoc:Routing",
+   "definition": "Offline placeholder definition of assoc:Routing (fake provider)."
+  },
+  {
+   "element": "assoc:VpnAccount",
+   "definition": "Offline placeholder definition of assoc:VpnAccount (fake provider)."
+  },
+  {
+   "element": "assoc:VpnPool",
+   "definition": "Offline placeholder definition of assoc:VpnPool (fake provider)."
+  }
+ ]
+}

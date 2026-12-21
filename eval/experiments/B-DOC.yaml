@@ -1,0 +1,32 @@
+id: B-DOC
+title: "B-DOC: does the LCO context help once the language no longer documents itself?"
+question: Do stages 2 and 3 follow the decisions better with the full LCO context when the language carries no user info?
+# D-085. Documentation ablation of B-ADH. B-ADH found no effect of the context: every probe held in every
+# context mode. One explanation (untested so far) is that the reference language carries its own rationale in
+# its user info fields, so the artefact alone already tells stages 2 and 3 what the decisions say. B-DOC repeats
+# B-ADH with the same cases, probes (frozen, D-079), reference decisions and context modes, but stage 1 is the
+# reference language with every user info removed (reference_documentation: stripped). Element names, steps,
+# distributions, defenses and associations are unchanged. With the user info gone, the stage-1 approval asks the
+# cheap model for a glossary of every element (D-019), so no_decisions and full carry a model-written glossary
+# and artifact_only carries none; full - no_decisions is the contribution of the recorded decisions,
+# no_decisions - artifact_only that of the glossary and digest. Read together with B-ADH (documented language).
+generation: lifecycle
+cases: [L1, L2, L3]
+factors:
+  provider: [main]
+  retrieval: ["off"]
+  context_mode: [full, artifact_only, no_decisions]
+fixed_stage: reference
+reference_documentation: stripped
+repetitions: 3
+pilot:
+  cases: [L1, L2, L3]
+  conditions: [full, artifact_only]
+hypotheses:
+  - "H-DOC1: in at least one case of L1-L3 the median probe adherence (held share) with full exceeds that with artifact_only by more than the range of the repetitions of both conditions (the effect B-ADH did not show appears once the language does not document itself)."
+  - "H-DOC2: per case, the artifact_only adherence of B-DOC is lower than that of B-ADH; the difference is the part of the adherence that the language's own documentation carries."
+  - "H-DOC3: no_decisions lies between artifact_only and full; full - no_decisions is the contribution of the recorded design decisions, no_decisions - artifact_only that of the model-written glossary and the digest."
+  - "Reporting rule: if H-DOC1 does not hold (every probe holds in every mode again), this is reported as a result: the probes do not depend on the user info, and the explanation 'the artefact carries its own rationale' is not supported by B-DOC."
+  - "Reporting rule: validity (stages passed) and reference agreement are reported per mode as in B-ADH; probes that hold in about 100 % of the artifact_only units are marked as non-discriminating, not removed."
+scorers: [probes, validity, reference, cost, context_size]
+judges: []

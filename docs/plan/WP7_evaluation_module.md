@@ -397,6 +397,13 @@ frontend/src/routes/eval/…
   compares artifact sha256, score records and judge call records; result for 168f143 in
   `docs/notes/commit_reconstruction_A-ROLE_A-CAL.md`.
   *Check:* `tests/unit/test_replay_export.py` (identical replay; a changed judge prompt is detected).
+- [x] **M36 Documentation ablation B-DOC / B-DOC-OVR and info-field measurement (D-085).** Templates
+  `B-DOC` and `B-DOC-OVR` (B-ADH / B-OVR on the reference language without user info,
+  `reference_documentation: stripped`), offline glossary fixtures, tables C, P, D named after the use case,
+  both in the paper suite; `eval/tools/measure_info_fields.py` with `eval/measurements/info_fields.json` and
+  `docs/notes/info_fields.md`; protocol §1, §3, §4, §5 updated. The runs with the main model are the owner's.
+  *Check:* `tests/unit/test_eval_lifecycle.py` (B-DOC per case, B-DOC-OVR, stripping, fixtures current),
+  `test_templates_are_the_use_cases` (unchanged manifest hash of B-ADH), `measure_info_fields.py --check`.
 
 ## 8. Definition of done
 M1–M9 ticked; the six use cases (D-079) runnable from UI and CLI with the fake provider; tables A and B

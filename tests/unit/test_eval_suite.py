@@ -39,7 +39,7 @@ def client(tmp_path: Path) -> TestClient:
 def test_the_suite_covers_the_six_use_cases_in_protocol_order(client):
     templates = {t["id"] for t in client.get("/v1/eval/templates").json()}
     assert set(PAPER_ORDER) == templates
-    assert PAPER_ORDER == ("A-CAL", "A-SYN", "A-ROLE", "A-SEM", "B-ADH", "B-OVR")
+    assert PAPER_ORDER == ("A-CAL", "A-SYN", "A-ROLE", "A-SEM", "B-ADH", "B-OVR", "B-DOC", "B-DOC-OVR")
     assert client.get("/v1/eval/suite").json()["status"] == "idle"
 
 

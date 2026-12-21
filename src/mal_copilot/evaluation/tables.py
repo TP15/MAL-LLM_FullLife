@@ -543,11 +543,30 @@ def table_c(
         notes.append("Probes are drafts (not frozen); values are preliminary (B-ADH pilot).")
     return Table(
         "C",
-        "Lifecycle cases: probe adherence, validity and reference agreement per context mode (B-ADH)",
+        "Lifecycle cases: probe adherence, validity and reference agreement per context mode "
+        f"({_use_case(doc)})",
         columns,
         rows,
-        footer(doc, *notes),
+        footer(doc, *_documentation_note(doc), *notes),
     )
+
+
+def _use_case(doc: ExperimentDoc, default: str = "B-ADH") -> str:
+    """The use case of a lifecycle table: B-DOC / B-DOC-OVR on the language without user info (D-085)."""
+    spec = doc.manifest.spec
+    if spec.reference_documentation != "stripped":
+        return default
+    return "B-DOC-OVR" if spec.perturbation else "B-DOC"
+
+
+def _documentation_note(doc: ExperimentDoc) -> list[str]:
+    if doc.manifest.spec.reference_documentation != "stripped":
+        return []
+    return [
+        "Documentation ablation (D-085): stage 1 is the reference language with every user info removed "
+        "(names, steps, distributions and associations unchanged); its glossary is written by the cheap "
+        "model and is part of the context in full and no_decisions, not in artifact_only."
+    ]
 
 
 # ---- table P: probes per context mode (B-ADH) --------------------------------------------------------------
@@ -618,7 +637,13 @@ def table_p(engine: ExperimentEngine, experiment_id: str, pilot: bool = False) -
         "parentheses). A probe that holds in at least 95 % of the artifact_only units does not discriminate "
         "between the context modes; it is reported, not removed (D-079).",
     ]
-    return Table("P", "Lifecycle cases: probes per context mode (B-ADH)", columns, rows, footer(doc, *notes))
+    return Table(
+        "P",
+        f"Lifecycle cases: probes per context mode ({_use_case(doc)})",
+        columns,
+        rows,
+        footer(doc, *_documentation_note(doc), *notes),
+    )
 
 
 # ---- table D: override at the gate (B-OVR) -----------------------------------------------------------------
@@ -724,10 +749,10 @@ def table_d(
     extra = [d for d, _ in adh]
     return Table(
         "D",
-        "Override at the gate: overridden decision, probe and citations (B-OVR)",
+        f"Override at the gate: overridden decision, probe and citations ({_use_case(doc, 'B-OVR')})",
         columns,
         rows,
-        footer(doc, *notes, extra=extra),
+        footer(doc, *_documentation_note(doc), *notes, extra=extra),
     )
 
 

@@ -9,9 +9,11 @@ import pytest
 
 from mal_copilot.evaluation.cases import CaseRegistry
 from mal_copilot.evaluation.experiments import ExperimentEngine
+from mal_copilot.evaluation.language import language_elements
 from mal_copilot.evaluation.probes import load_probes, predicates, probe_input, reference_decisions
 from mal_copilot.evaluation.scoring import current_records
 from mal_copilot.evaluation.store import EvalStore, MemoryKV
+from mal_copilot.lco.models import StageId
 
 ROOT = Path(__file__).resolve().parents[2]
 EVAL = ROOT / "eval"
@@ -174,3 +176,65 @@ def test_l2_l3_fixtures_reproduce_the_references(engine, case_id):
     assert ref["p_success_max_abs_deviation"] == 0.0
     probes = next(v for (u, scorer), v in values.items() if scorer == "probes" and u.startswith(case_id))
     assert probes["probes"] == probes["holds"] and probes["frozen"] is True
+
+
+# ---- B-DOC: documentation ablation (D-085) -----------------------------------------------------------
+
+
+@pytest.mark.parametrize("case_id", ["L1", "L2", "L3"])
+def test_b_doc_opens_the_reference_language_without_user_info(engine, repo, blobs, case_id):
+    """B-DOC: same decisions and probes as B-ADH, but the shared stage 1 carries no user info; its glossary is
+    written by the (fake) cheap model, and no assembled context of a unit contains a reference user info."""
+    from mal_copilot.lco.models import ArtifactKind
+
+    values = _run(engine, "B-DOC", case_id)
+    doc = engine.get("B-DOC")
+    parent = repo.get_run(doc.unit(f"fixed:{case_id}").run_id)
+    source_artifact = parent.latest_artifact(StageId.DSL, ArtifactKind.MAL_SOURCE)
+    assert source_artifact is not None
+    source = blobs.get(source_artifact.blob_uri, source_artifact.sha256).decode()
+    assert "info" not in source  # no user/developer/modeler info left
+    reference = CASES.get(case_id).reference_text("reference_language")
+    assert language_elements(source) == language_elements(reference)  # only the documentation is gone
+    refs = reference_decisions(CASES.get(case_id))
+    assert refs is not None and all(
+        d.summary in [x.summary for x in parent.decisions] for d in refs.decisions
+    )
+    glossary = parent.glossary_for(StageId.DSL)
+    assert glossary and all("placeholder" in g.definition for g in glossary)
+    for mode in ("full", "artifact_only", "no_decisions"):
+        probes = values[(f"{case_id}|{mode}|1", "probes")]
+        assert probes["frozen"] is True and probes["not_applicable"] == 0
+        assert values[(f"{case_id}|{mode}|1", "validity")]["all_stages_passed"] is True
+
+
+def test_b_doc_ovr_overrides_on_the_undocumented_language(engine):
+    values = _run(engine, "B-DOC-OVR")
+    member = values[("L1|default|1", "context_membership")]
+    assert member["invalidated"] == 1 and member["holds"] is True
+    assert values[("L1|default|1", "override_probe")]["overridden"] is True
+
+
+def test_strip_documentation_and_info_coverage():
+    from mal_copilot.evaluation.documentation import comment_lines, info_coverage, strip_documentation
+    from mal_copilot.evaluation.language import compiled_spec, langspec_to_model
+    from mal_copilot.stages.stage1_dsl.transpile import json_to_mal
+
+    spec = compiled_spec(CASES.get("L1").reference_text("reference_language"))
+    assert spec is not None
+    cov = info_coverage(spec)
+    assert cov["assets"] == {"total": 8, "user": 8, "developer": 0, "modeler": 0, "any": 8}
+    bare = json_to_mal(strip_documentation(langspec_to_model(spec)))
+    bare_spec = compiled_spec(bare)
+    assert bare_spec is not None
+    assert all(row["any"] == 0 for row in info_coverage(bare_spec).values())
+    src = 'asset A // c\n  user info: "a // b"\n/* x\n y */ z\n'
+    assert comment_lines(src) == 3
+
+
+def test_undocumented_fixtures_are_current():
+    import subprocess
+    import sys
+
+    tool = EVAL / "tools" / "build_undocumented_fixtures.py"
+    assert subprocess.run([sys.executable, str(tool), "--check"], capture_output=True).returncode == 0

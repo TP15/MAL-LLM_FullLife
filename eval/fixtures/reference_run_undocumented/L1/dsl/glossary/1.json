@@ -1,0 +1,124 @@
+{
+ "definitions": [
+  {
+   "element": "Credentials",
+   "definition": "Offline placeholder definition of Credentials (fake provider)."
+  },
+  {
+   "element": "Credentials.#mfa",
+   "definition": "Offline placeholder definition of Credentials.#mfa (fake provider)."
+  },
+  {
+   "element": "Credentials.steal",
+   "definition": "Offline placeholder definition of Credentials.steal (fake provider)."
+  },
+  {
+   "element": "Credentials.use",
+   "definition": "Offline placeholder definition of Credentials.use (fake provider)."
+  },
+  {
+   "element": "Data",
+   "definition": "Offline placeholder definition of Data (fake provider)."
+  },
+  {
+   "element": "Data.#encrypted",
+   "definition": "Offline placeholder definition of Data.#encrypted (fake provider)."
+  },
+  {
+   "element": "Data.exfiltrate",
+   "definition": "Offline placeholder definition of Data.exfiltrate (fake provider)."
+  },
+  {
+   "element": "Data.read",
+   "definition": "Offline placeholder definition of Data.read (fake provider)."
+  },
+  {
+   "element": "DatabaseServer",
+   "definition": "Offline placeholder definition of DatabaseServer (fake provider)."
+  },
+  {
+   "element": "Machine",
+   "definition": "Offline placeholder definition of Machine (fake provider)."
+  },
+  {
+   "element": "Machine.#patched",
+   "definition": "Offline placeholder definition of Machine.#patched (fake provider)."
+  },
+  {
+   "element": "Machine.authenticate",
+   "definition": "Offline placeholder definition of Machine.authenticate (fake provider)."
+  },
+  {
+   "element": "Machine.compromise",
+   "definition": "Offline placeholder definition of Machine.compromise (fake provider)."
+  },
+  {
+   "element": "Machine.connect",
+   "definition": "Offline placeholder definition of Machine.connect (fake provider)."
+  },
+  {
+   "element": "Machine.exploitVulnerability",
+   "definition": "Offline placeholder definition of Machine.exploitVulnerability (fake provider)."
+  },
+  {
+   "element": "Machine.login",
+   "definition": "Offline placeholder definition of Machine.login (fake provider)."
+  },
+  {
+   "element": "Network",
+   "definition": "Offline placeholder definition of Network (fake provider)."
+  },
+  {
+   "element": "Network.access",
+   "definition": "Offline placeholder definition of Network.access (fake provider)."
+  },
+  {
+   "element": "Server",
+   "definition": "Offline placeholder definition of Server (fake provider)."
+  },
+  {
+   "element": "User",
+   "definition": "Offline placeholder definition of User (fake provider)."
+  },
+  {
+   "element": "User.#securityAwarenessTraining",
+   "definition": "Offline placeholder definition of User.#securityAwarenessTraining (fake provider)."
+  },
+  {
+   "element": "User.clickLink",
+   "definition": "Offline placeholder definition of User.clickLink (fake provider)."
+  },
+  {
+   "element": "User.receivePhishing",
+   "definition": "Offline placeholder definition of User.receivePhishing (fake provider)."
+  },
+  {
+   "element": "Workstation",
+   "definition": "Offline placeholder definition of Workstation (fake provider)."
+  },
+  {
+   "element": "assoc:CredentialAccess",
+   "definition": "Offline placeholder definition of assoc:CredentialAccess (fake provider)."
+  },
+  {
+   "element": "assoc:CredentialCache",
+   "definition": "Offline placeholder definition of assoc:CredentialCache (fake provider)."
+  },
+  {
+   "element": "assoc:DataStorage",
+   "definition": "Offline placeholder definition of assoc:DataStorage (fake provider)."
+  },
+  {
+   "element": "assoc:NetworkAccess",
+   "definition": "Offline placeholder definition of assoc:NetworkAccess (fake provider)."
+  },
+  {
+   "element": "assoc:Ownership",
+   "definition": "Offline placeholder definition of assoc:Ownership (fake provider)."
+  },
+  {
+   "element": "assoc:Usage",
+   "definition": "Offline placeholder definition of assoc:Usage (fake provider)."
+  }
+ ]
+}

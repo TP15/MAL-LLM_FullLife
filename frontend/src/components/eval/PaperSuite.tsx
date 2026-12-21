@@ -13,7 +13,7 @@ import { formatTime } from "@/lib/format";
 import type { EvalExperiment, EvalSuite, EvalSuiteStep, EvalTemplate } from "@/lib/types";
 
 /** Run order of the protocol (docs/evaluation_protocol.md §5); the server sorts the same way (D-080). */
-export const PAPER_ORDER = ["A-CAL", "A-SYN", "A-ROLE", "A-SEM", "B-ADH", "B-OVR"];
+export const PAPER_ORDER = ["A-CAL", "A-SYN", "A-ROLE", "A-SEM", "B-ADH", "B-OVR", "B-DOC", "B-DOC-OVR"];
 
 export function useSuite() {
   return useQuery({

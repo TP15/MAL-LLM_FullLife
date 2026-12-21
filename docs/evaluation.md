@@ -21,7 +21,7 @@ spec `docs/plan/WP7_evaluation_module.md`). It compares the historical MAL-LLM p
 new copilots; the reference cases are the gold standard (D-046). Cases live in `eval/cases/` (R: incident report
 with the 20-requirement catalogue; T1–T5: MITRE techniques with enterpriseLang references; L1–L3: lifecycle
 cases), the six use cases A-SYN, A-ROLE, A-SEM, A-CAL, B-ADH, B-OVR in `eval/experiments/` (D-079,
-protocol `docs/evaluation_protocol.md`), the ExPerT prompts in `eval/prompts/expert/` and the probe
+protocol `docs/evaluation_protocol.md`) with the follow-up ablations B-DOC, B-DOC-OVR (D-085), the ExPerT prompts in `eval/prompts/expert/` and the probe
 predicates in `eval/probes/`.
 
 ```bash
@@ -35,6 +35,9 @@ uv run mal-copilot eval table A-SYN --table A --also A-ROLE --rescored A-CAL --f
 uv run mal-copilot eval table A-SEM --table B --rescored A-CAL # per judge, sign agreement
 uv run mal-copilot eval table B-ADH --table C                  # also: --table P (probes per context mode)
 uv run mal-copilot eval table B-OVR --table D --also B-ADH     # override criteria (i)-(iii)
+uv run mal-copilot eval table B-DOC --table C                  # same, language without user info (D-085)
+uv run mal-copilot eval table B-DOC-OVR --table D --also B-DOC
+uv run python eval/tools/measure_info_fields.py --check        # info fields of MAL languages (D-085)
 uv run mal-copilot eval export A-SYN                           # zip archive for the paper
 uv run mal-copilot eval run B-ADH --fake                       # offline: fake generators and judges
 ```

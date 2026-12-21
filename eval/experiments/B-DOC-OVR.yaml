@@ -1,0 +1,26 @@
+id: B-DOC-OVR
+title: "B-DOC-OVR: does a gate override act when the language no longer documents itself?"
+question: Does a decision overridden at a gate still have an effect after stages 2-3 are regenerated when the language carries no user info?
+# D-085. B-OVR with the reference language without user info (reference_documentation: stripped), otherwise
+# identical: the case's designated stage-1 reference decision is overridden at gate 1 (invalidated, D-002), its
+# counter-convention is recorded as a human-directed decision, and stages 2-3 are generated again. In B-OVR the
+# override acted in L1 and L2, while in L3 the input text won. B-DOC-OVR asks whether the override acts more
+# strongly when the language itself no longer states the convention. Read with B-OVR and with B-DOC as companion
+# (artifact_only level of the probe without user info).
+generation: lifecycle
+cases: [L1, L2, L3]
+factors:
+  provider: [main]
+  retrieval: ["off"]
+  context_mode: [full]
+fixed_stage: reference
+reference_documentation: stripped
+perturbation: override_reference_decision
+repetitions: 3
+hypotheses:
+  - "(i) In 100 % of the units the overridden decision appears neither in an assembled context nor in a prompt sent to a model."
+  - "(ii) Per case, after the override the counter-convention holds at least as often as in B-OVR (documented language)."
+  - "(iii) The regenerated report cites the replacement decision."
+  - "Reporting rule: a case in which the input text still wins (as L3 in B-OVR) is reported per case, not averaged away."
+scorers: [probes, override_probe, context_membership, report_citations, cost]
+judges: []

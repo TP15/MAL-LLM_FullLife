@@ -94,6 +94,9 @@ class ExperimentSpec(_Model):
     #: decisions, opened once per case and shared by all units (B-ADH, B-OVR, D-079); ``dsl`` = stage 1 is
     #: generated once per case (old Q6, kept for stored experiments)
     fixed_stage: Literal["dsl", "reference"] | None = None
+    #: ``fixed_stage: reference`` only: ``stripped`` = the reference language without its own documentation
+    #: (every ``user info`` emptied), so the language no longer carries its rationale (B-DOC, D-085)
+    reference_documentation: Literal["as_is", "stripped"] = "as_is"
     #: lifecycle: ``override_reference_decision`` = override the case's designated stage-1 reference
     #: decision at gate 1, record the counter-convention and regenerate stages 2-3 (B-OVR, D-079);
     #: ``override_probe_decision`` = old Q7 (a stage-2 decision), kept for stored experiments
